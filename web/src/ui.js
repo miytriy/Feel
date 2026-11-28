@@ -129,7 +129,7 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     .tip-box.up { top: auto; bottom: calc(100% + 8px); transform: translateY(4px); }
     .tip-box b { display: block; margin-bottom: 2px; color: #ffe600; font-size: 15px; }
     .tip:hover .tip-box, .tip:focus-visible .tip-box { opacity: 1; transform: none; }
-    @keyframes feel-sel-glow { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+    @keyframes feel-sel-glow { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
     @keyframes feel-note-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
     @keyframes feel-log-in { from { opacity: 0; transform: translateX(-110%); } 35% { opacity: 1; } to { opacity: 1; transform: translateX(0); } }
 @keyframes feel-log-out { from { opacity: 1; } to { opacity: 0; } }

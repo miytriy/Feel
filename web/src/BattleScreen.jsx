@@ -38,6 +38,8 @@ const FONT = '"Hiragino Sans","Noto Sans JP",system-ui,sans-serif'
 const TEAM_COLOR = { get A() { return ME === 'A' ? C.player : C.enemy }, get B() { return ME === 'A' ? C.enemy : C.player } }
 const DOWN_RED = '#ff6a6a' // 現在の値が、最大値より低いときの色(体力。盤面と情報パネル)
 const UP_GREEN = '#4ee08a' // 最大値が元より上がったステータスの色(盤面)
+// 能力の対象になるユニットの周りの光(11/28 動画の枠の黄色い光): 枠に沿った濃い帯 + 外へにじむ光。黄緑がかった黄色
+const GLOW_YELLOW = '228,216,46'
 const DOWN_ORANGE = '#ffa23c' // 体力が、ダメージ以外の手段(最大HPの低下など)で元の最大値より低いときの色
 // 体力の数字の色(11/28): 元の最大値より低い → ダメージで減っていれば赤 / ダメージ以外(HP減少効果・最大HPの低下)で最後に減ったならオレンジ(engine の hpDown)。元の最大値と同じ → 白。元より高い → 緑
 const hpStyle = (hp, unit, white = false) => {
@@ -582,7 +584,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
     >
       {!gone && unit.rarity && <RarityFrame rarity={unit.rarity} big={big} />}
       {checked && !gone && <span aria-hidden="true" data-testid="picked-check" style={{ position: 'absolute', top: -9, right: -9, width: big ? 30 : 26, height: big ? 30 : 26, borderRadius: '50%', background: C.active, color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: big ? 18 : 16, fontWeight: 900, lineHeight: 1, boxShadow: '0 1px 6px rgba(0,0,0,0.55)', border: '2px solid #fff', pointerEvents: 'none', zIndex: 4 }}>✓</span>}
-      {selectable && lift && !gone && <span aria-hidden="true" data-testid="sel-glow" style={{ position: 'absolute', inset: -4, borderRadius: big ? 13 : 11, border: `2px solid ${C.active}`, boxShadow: `0 0 14px 3px ${alpha(C.active, 75)}, inset 0 0 10px 1px ${alpha(C.active, 45)}`, pointerEvents: 'none', zIndex: 3, willChange: 'opacity', animation: 'feel-sel-glow 1.1s ease-in-out infinite' }} />}
+      {selectable && lift && !gone && <span aria-hidden="true" data-testid="sel-glow" style={{ position: 'absolute', inset: -3, borderRadius: big ? 12 : 10, border: `${big ? 3.5 : 3}px solid rgba(${GLOW_YELLOW},0.8)`, boxShadow: `0 0 7px 3px rgba(${GLOW_YELLOW},0.55), 0 0 16px 7px rgba(${GLOW_YELLOW},0.28), inset 0 0 7px 1px rgba(${GLOW_YELLOW},0.4)`, pointerEvents: 'none', zIndex: 3, willChange: 'opacity', animation: 'feel-sel-glow 1.1s ease-in-out infinite' }} />}
       {fx && fx.die === 'destroy' && <span key={`dg-${tick}`} aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', background: '#fff', pointerEvents: 'none', zIndex: 4, opacity: 0, animation: 'feel-d-glow 0.27s ease-in forwards', willChange: 'opacity' }} />}
       {fx && fx.die === 'destroy' && (
         // 破壊の演出: 白熱のフラッシュ → 赤い円(縁は桃色の輪、外側に暗い赤のにじみ。墓場が増えるときは、黒いドクロ入り)→ 透ける白い破片が散り、ドクロが溶け、円が赤いもやになって、火の粉と暗いかけらを散らして消える
