@@ -565,6 +565,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       style={{
         minWidth: 0, boxSizing: 'border-box', padding: big ? 10 : 4, ...(big ? { minHeight: 112 } : { height: 106, overflow: 'visible' }), // 戦闘画面が動かないように、スマホ幅のカードは高さを固定 borderRadius: big ? 10 : 8, fontSize: big ? 13 : 10, lineHeight: 1.3,
         background: C.card,
+        borderRadius: big ? 9 : 7, // 黄色い光(inset -3 / 角丸 12・10)と同じ中心の丸み。レア度の枠・破壊の光は inherit で追従
         opacity: 1,
         border: `2px solid ${selected || checked ? C.active : selectable ? C.ink : active ? TEAM_COLOR[unit.team] : inspected ? C.mute : C.line}`,
         boxShadow: selected ? `0 0 0 3px ${alpha(C.active, 33)}` : active ? `0 0 0 3px ${alpha(TEAM_COLOR[unit.team], 20)}` : 'none',
