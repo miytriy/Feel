@@ -40,6 +40,8 @@ const DOWN_RED = '#ff6a6a' // 現在の値が、最大値より低いときの�
 const UP_GREEN = '#4ee08a' // 最大値が元より上がったステータスの色(盤面)
 // 能力の対象になるユニットの周りの光(11/28 動画の枠の黄色い光): 枠に沿った濃い帯 + 外へにじむ光。黄緑がかった黄色
 const GLOW_YELLOW = '228,216,46'
+// '#rrggbb' → 'r,g,b'(光の色に使う)。自分のチームの黄色は、動画の黄緑がかった黄色にそろえる
+const teamRgb = (hex) => (hex === C.player ? GLOW_YELLOW : [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)).join(','))
 const DOWN_ORANGE = '#ffa23c' // 体力が、ダメージ以外の手段(最大HPの低下など)で元の最大値より低いときの色
 // 体力の数字の色(11/28): 元の最大値より低い → ダメージで減っていれば赤 / ダメージ以外(HP減少効果・最大HPの低下)で最後に減ったならオレンジ(engine の hpDown)。元の最大値と同じ → 白。元より高い → 緑
 const hpStyle = (hp, unit, white = false) => {
@@ -548,6 +550,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
     const r = el.getBoundingClientRect()
     setNumBox({ tick, l: r.left, t: r.top, w: el.offsetWidth, h: el.offsetHeight, s: el.offsetWidth ? r.width / el.offsetWidth : 1 })
   }, [tick, showNums])
+  const glowRgb = active ? teamRgb(TEAM_COLOR[unit.team]) : GLOW_YELLOW // 手番のユニット: チームの色(自分=黄色)の光 / 対象にできるユニット: 黄色の光
   return (
     <div
       ref={rootRef}
@@ -567,8 +570,8 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         background: C.card,
         borderRadius: big ? 9 : 7, // 黄色い光(inset -3 / 角丸 12・10)と同じ中心の丸み。レア度の枠・破壊の光は inherit で追従
         opacity: 1,
-        border: `2px solid ${unit.rarity && !gone && !selected && !checked && !selectable && !active && !inspected ? 'transparent' : selected || checked ? C.active : selectable ? C.ink : active ? TEAM_COLOR[unit.team] : inspected ? C.mute : C.line}`, // レア度の枠があるカードは、ふだんの縁を透明にして、レア度の枠を縁の代わりにする(二重にしない)
-        boxShadow: selected ? `0 0 0 3px ${alpha(C.active, 33)}` : active ? `0 0 0 3px ${alpha(TEAM_COLOR[unit.team], 20)}` : 'none',
+        border: `2px solid ${unit.rarity && !gone && !selected && !checked && !selectable && !inspected ? 'transparent' : selected || checked ? C.active : selectable ? C.ink : inspected ? C.mute : C.line}`, // レア度の枠があるカードは、ふだんの縁を透明にして、レア度の枠を縁の代わりにする(二重にしない)
+        boxShadow: selected ? `0 0 0 3px ${alpha(C.active, 33)}` : 'none',
         cursor: 'pointer', position: 'relative',
         transition: 'transform 0.18s ease-out', willChange: selectable && lift ? 'transform' : undefined,
         ...(selectable && lift && !gone ? { transform: 'translateY(-8px)', zIndex: 1 } : {}), // 能力の対象にできるユニットだけ、少し上がる(オレンジの光もつく。通常攻撃の対象では上がらない。動かすのは transform だけ)
@@ -585,7 +588,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
     >
       {!gone && unit.rarity && <RarityFrame rarity={unit.rarity} big={big} />}
       {checked && !gone && <span aria-hidden="true" data-testid="picked-check" style={{ position: 'absolute', top: -9, right: -9, width: big ? 30 : 26, height: big ? 30 : 26, borderRadius: '50%', background: C.active, color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: big ? 18 : 16, fontWeight: 900, lineHeight: 1, boxShadow: '0 1px 6px rgba(0,0,0,0.55)', border: '2px solid #fff', pointerEvents: 'none', zIndex: 4 }}>✓</span>}
-      {selectable && lift && !gone && <span aria-hidden="true" data-testid="sel-glow" style={{ position: 'absolute', inset: -5, borderRadius: big ? 12 : 10, border: `3px solid rgba(${GLOW_YELLOW},0.8)`, boxShadow: `0 0 7px 3px rgba(${GLOW_YELLOW},0.55), 0 0 16px 7px rgba(${GLOW_YELLOW},0.28), inset 0 0 0 1px rgba(${GLOW_YELLOW},0.9)`, pointerEvents: 'none', zIndex: 3, willChange: 'opacity', animation: 'feel-sel-glow 1.1s ease-in-out infinite' }} />}
+      {((selectable && lift) || active) && !gone && <span aria-hidden="true" data-testid={active ? 'active-glow' : 'sel-glow'} style={{ position: 'absolute', inset: -5, borderRadius: big ? 12 : 10, border: `3px solid rgba(${glowRgb},0.8)`, boxShadow: `0 0 7px 3px rgba(${glowRgb},0.55), 0 0 16px 7px rgba(${glowRgb},0.28), inset 0 0 0 1px rgba(${glowRgb},0.9)`, pointerEvents: 'none', zIndex: 3, willChange: 'opacity', animation: 'feel-sel-glow 1.1s ease-in-out infinite' }} />}
       {fx && fx.die === 'destroy' && <span key={`dg-${tick}`} aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', background: '#fff', pointerEvents: 'none', zIndex: 4, opacity: 0, animation: 'feel-d-glow 0.27s ease-in forwards', willChange: 'opacity' }} />}
       {fx && fx.die === 'destroy' && (
         // 破壊の演出: 白熱のフラッシュ → 赤い円(縁は桃色の輪、外側に暗い赤のにじみ。墓場が増えるときは、黒いドクロ入り)→ 透ける白い破片が散り、ドクロが溶け、円が赤いもやになって、火の粉と暗いかけらを散らして消える
