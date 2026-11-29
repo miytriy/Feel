@@ -27,9 +27,9 @@ export default function SwapFx({ big = false }) { // atk / hp は受け取るだ
         {!thin && <span style={{ ...base, background: crescent(rgb, 1.0 * peak, glow, len), WebkitMaskImage: MASK_HALO, maskImage: MASK_HALO }} />}
         <span style={{ ...base, background: crescent(rgb, peak, '255,255,255', len), WebkitMaskImage: MASK_CORE, maskImage: MASK_CORE }} />
         {!thin && <span style={{ ...base, background: crescent(rgb, 0.7 * peak, glow, len), WebkitMaskImage: MASK_L2, maskImage: MASK_L2 }} />}
-        <span style={base}>
-          <span style={{ position: 'absolute', left: `${50 + 45 * Math.sin((HEAD * len * Math.PI) / 180)}%`, top: `${50 - 45 * Math.cos((HEAD * len * Math.PI) / 180)}%`, width: dot, height: dot, marginLeft: -dot / 2, marginTop: -dot / 2, borderRadius: '50%', background: `radial-gradient(circle, #fff 0%, #fff 35%, rgba(${rgb},0.95) 62%, rgba(${rgb},0) 100%)`, boxShadow: `0 0 ${dot}px ${dot / 3}px rgba(${rgb},0.85)`, opacity: peak > 0.9 ? 1 : 0.85 }} />
-        </span>
+        {!thin && <span style={base}>
+          <span style={{ position: 'absolute', left: `${50 + 45 * Math.sin((HEAD * len * Math.PI) / 180)}%`, top: `${50 - 45 * Math.cos((HEAD * len * Math.PI) / 180)}%`, width: dot, height: dot, marginLeft: -dot / 2, marginTop: -dot / 2, borderRadius: '50%', background: `radial-gradient(circle, #fff 0%, #fff 35%, rgba(${rgb},0.95) 62%, rgba(${rgb},0) 100%)`, boxShadow: `0 0 ${dot}px ${dot / 3}px rgba(${rgb},0.85)`, opacity: 1 }} />
+        </span>}
       </>
     )
   }
@@ -48,15 +48,9 @@ export default function SwapFx({ big = false }) { // atk / hp は受け取るだ
       {/* 斜めに交差する細い弧(青と赤) */}
       {arc(BLUE, '200,225,255', 60, 330, 112, 70, MS - 40, { peak: 0.8, sy: 0.6, thin: true })}
       {arc(RED, '255,200,215', -120, 150, 112, 70, MS - 40, { peak: 0.8, sy: 0.6, thin: true })}
-      {arc(BLUE, '200,225,255', 150, 420, 100, 110, MS - 80, { peak: 0.6, sy: 0.45, thin: true })}
-      {arc(RED, '255,200,215', -30, 240, 100, 110, MS - 80, { peak: 0.6, sy: 0.45, thin: true })}
       {/* 流れる細い線(長い尾・いろいろな傾き) */}
       {arc(BLUE, '230,240,255', 20, 340, 126, 50, MS - 20, { peak: 0.7, sy: 0.75, len: 1.35, thin: true })}
       {arc(RED, '255,225,235', -160, 160, 126, 50, MS - 20, { peak: 0.7, sy: 0.75, len: 1.35, thin: true })}
-      {arc(BLUE, '230,240,255', 100, 400, 108, 90, MS - 60, { peak: 0.55, sy: 0.35, len: 1.4, thin: true })}
-      {arc(RED, '255,225,235', -80, 220, 108, 90, MS - 60, { peak: 0.55, sy: 0.35, len: 1.4, thin: true })}
-      {arc(BLUE, '230,240,255', 200, 470, 92, 130, MS - 100, { peak: 0.5, sy: 0.55, len: 1.2, thin: true })}
-      {arc(RED, '255,225,235', 20, 290, 92, 130, MS - 100, { peak: 0.5, sy: 0.55, len: 1.2, thin: true })}
       {SPARKS.map(([x, y, d, c], n) => (
         <span key={n} style={{ ...abs, left: `${x}%`, top: `${y}%`, width: (big ? 6 : 4.5) + (n % 3), height: (big ? 6 : 4.5) + (n % 3), borderRadius: '50%', background: `radial-gradient(circle, #fff 0%, #fff 30%, rgba(${c === 1 ? RED : c === 0 ? BLUE : '210,225,255'},0.9) 65%, rgba(${c === 1 ? RED : c === 0 ? BLUE : '210,225,255'},0) 100%)`, opacity: 0, animation: ani('feel-swap-spark', 520, d) }} />
       ))}
