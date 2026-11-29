@@ -845,7 +845,7 @@ function placeCrest(state, source, def, onEnemy = false) {
 
 // 墓場(チーム共有): ユニットが破壊されたとき +1(11/28。被弾時の増加は廃止)
 const GRAVE_PER_DEATH = 1
-// ユニットの絞り込み: filter: { name, type, class, field, follower, keyword }(書いたものすべてに合うユニットだけ)
+// ユニットの絞り込み: filter: { name, type, class, field, follower, keyword, minSpd(いまの速度がこれ以上), damaged(ダメージを受けている=HPが最大HP未満) }(書いたものすべてに合うユニットだけ)
 //   効果の filter は「対象」を、パッシブの filter は「出た / 倒れたユニット(ctx.other)」を絞る。
 //   古い書き方(効果: onlyName / onlyType / onlyClass / onlyField、パッシブ: enterName / enterType / enterFollower / deathKeyword)も、同じ filter として読む
 //   新しい絞り込みを足すときは、matchUnit に1行足すだけ
@@ -863,6 +863,8 @@ const matchUnit = (u, f) => !!u
   && (!f.field || u.field === f.field) // 'main' = 場のキャラクターだけ / 'summon' = 召喚物(アミュレットも)だけ
   && (!f.follower || !u.isAmulet) // フォロワー(キャラ + 召喚物。アミュレットは含まない)
   && (!f.keyword || hasKw(u, f.keyword))
+  && (!f.minSpd || u.spd >= f.minSpd)
+  && (!f.damaged || (u.alive && u.hp < u.maxHp))
 const hasFilter = (f) => Object.keys(f).length > 0
 
 // 効果に払うコスト(足りなければ、その効果は働かない)。新しいコストは、COSTS に1つ足すだけ
@@ -1292,6 +1294,15 @@ function runEffects(state, source, effects, ctx = {}) {
       for (const nu of entered) afterEnter(state, nu)
       continue
     }
+    if (e.type === 'copyFollower') { // 選んだ自分のフォロワー(キャラ・召喚物)と同名のものを、自分の場に召喚する。setSpd: 召喚したものの速度をその値にする(満員なら出せない)
+      const src = ctx.chosen ? getUnit(state, ctx.chosen) : null
+      if (src && src.alive && !src.isAmulet && src.team === source.team) {
+        const def = e.setSpd ? { ...src.charDef, stats: { ...src.charDef.stats, spd: e.setSpd } } : src.charDef
+        const nu = summon(state, source, def, { defer: true })
+        if (nu) afterEnter(state, nu)
+      } else state.log.push(`${source.name}の効果: コピーできるフォロワーがいなかった`)
+      continue
+    }
     if (e.type === 'copyAmulet') { // 選んだ自分のアミュレットと同名のアミュレットを、もう1つ場に出す(満員なら出せない)
       // from: 'destroyed' = このバトル中に破壊された自分のアミュレットから(maxSpd: 元の速度が最大のものの中から)ランダムに1つ。消滅したものは含まない
       let src = ctx.chosen ? getUnit(state, ctx.chosen) : null
@@ -1418,6 +1429,19 @@ function runEffects(state, source, effects, ctx = {}) {
           emit(state, 'buff', { target: t.uid, stat: e.stat, text: `${statLabel(e.stat)}${bf.flat ? ` ${bf.flat >= 0 ? '+' : ''}${bf.flat}${e.stat === 'dmgUp' ? '%' : ''}` : ''}${bf.pct ? ` ${bf.pct >= 0 ? '+' : ''}${bf.pct}%` : ''}`.replace(/\s+/g, ' ') })
           state.log.push(`${t.name}の${statLabel(e.stat)}が上がった`)
           break
+        case 'swapStats': { // 攻撃力と体力を入れ替える: 攻撃力 = いまのHP / 最大HP・HP = いまの攻撃力(HPは満タン)。アミュレットには体力がない
+          if (t.isAmulet || !t.alive) break
+          const oldAtk = Math.round(t.atk)
+          const oldHp = Math.round(t.hp)
+          t.buffs.push({ stat: 'atk', pct: 0, flat: oldHp - oldAtk, turns: null }) // 攻撃力を、いまのHPにそろえる(ずっと続く)
+          recalc(state)
+          changeMaxHp(state, t, oldAtk - t.maxHp, source) // 最大HPを、元の攻撃力にそろえる
+          t.hp = t.maxHp
+          recalc(state)
+          emit(state, 'swap', { target: t.uid }) // 画面は、このイベントで入れ替えの演出(青と赤の円弧)を流す
+          state.log.push(`${t.name}の攻撃力と体力が入れ替わった(攻撃力${oldHp} / 体力${oldAtk})`)
+          break
+        }
         case 'countdown': { // カウントダウンを amount(負の数で減らす)だけ動かす。0になったら破壊される(カウントダウンを持つものだけ)
           if (t.countdown == null) break
           t.countdown += e.amount ?? -1
@@ -1715,6 +1739,11 @@ export function attackableTargets(state, actor) {
 }
 
 function traitTargets(state, actor, trait) {
+  const all = traitTargetsAll(state, actor, trait)
+  if (!trait.filter) return all
+  return all.filter((id) => matchUnit(getUnit(state, id), trait.filter)) // 特性の filter: 選べる対象を絞る(例: ロイヤルで速度90以上のフォロワー)
+}
+function traitTargetsAll(state, actor, trait) {
   switch (trait.target) {
     case 'allyOne': return alliesOf(state, actor).map((u) => u.uid)
     case 'otherAllyOne': return alliesOf(state, actor).filter((u) => u.uid !== actor.uid).map((u) => u.uid)

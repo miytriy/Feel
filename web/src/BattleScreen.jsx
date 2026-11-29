@@ -1306,6 +1306,7 @@ const initialPlay = (st) => {
   const evs = insertFinisher(reorderBoost(pullDestroy(foldEnterKeywords((st && st.events) || []))))
   return evs.length ? { events: evs, i: 0, prevActive: null, prevAbility: null, prevUnits: null } : null
 }
+const SWAP_APPLY_MS = 220 // 攻撃力・体力の入れ替え(SwapFx)で、青と赤の円弧が入れ替わる(約半周した)時に、数字が切り替わる
 const BUFF_APPLY_MS = 50 // 強化の演出(BuffFx)で、カード全体が白く光る時(動画: 光ると同時に数字が変わる)。グループの始まりから数える
 const LIGHT_FX = new Set(['heal', 'buff', 'keyword', 'countdown']) // 重ねて流してよい軽い演出
 const LIGHT_RATIO = 0.4
@@ -1543,6 +1544,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     else if (e.type === 'heal' && e.amount > 0) line = { team: tm(e.target), text: `${nm(e.target)}が ${e.amount} 回復` }
     else if (e.type === 'summon') line = { team: e.team, text: `${e.name}が登場` }
     else if (e.type === 'buff') line = { team: tm(e.target), text: `${nm(e.target)}の${e.text}` }
+    else if (e.type === 'swap') line = { team: tm(e.target), text: `${nm(e.target)}の攻撃力と体力が入れ替わった` }
     else if (e.type === 'keyword') line = { team: tm(e.target), text: `${nm(e.target)}は【${e.label}】を得た` }
     else if (e.type === 'ability') line = { team: e.team, text: `${/^.+?【.+】$/.test(e.name || '') ? bracket(e.name) : `【${e.kind}】`}${e.owner}${e.name && !/^.+?【.+】$/.test(e.name) ? ` ― ${e.name}` : ''}${e.desc ? `：${e.desc}` : ''}` }
     return line
@@ -1581,9 +1583,10 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   useEffect(() => {
     if (!play) return
     const g = groupEnd(play.events, play.i)
-    if (!play.events.slice(play.i, g + 1).some((x) => x.type === 'buff')) return
+    const grpEv = play.events.slice(play.i, g + 1)
+    if (!grpEv.some((x) => x.type === 'buff' || x.type === 'swap')) return
     const { events, i } = play
-    const t = setTimeout(() => setBuffReady({ events, i }), BUFF_APPLY_MS)
+    const t = setTimeout(() => setBuffReady({ events, i }), grpEv.some((x) => x.type === 'swap') ? SWAP_APPLY_MS : BUFF_APPLY_MS)
     return () => clearTimeout(t)
   }, [play && play.events, play && play.i]) // eslint-disable-line react-hooks/exhaustive-deps
   // 再生を1つずつ進める
@@ -1883,7 +1886,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     gEnd = groupEnd(play.events, gStart)
     ev = play.events[gEnd] // まとまった出来事は、最後の時点の盤面を見せる(体力の変化が一気に出る)
     const grpAll = play.events.slice(gStart, gEnd + 1)
-    const buffTargets = new Set(grpAll.filter((x) => x.type === 'buff').map((x) => x.target))
+    const buffTargets = new Set(grpAll.filter((x) => x.type === 'buff' || x.type === 'swap').map((x) => x.target))
     const hpTouched = new Set(grpAll.filter((x) => x.type === 'damage' || x.type === 'heal' || x.type === 'finisher').map((x) => x.target))
     const buffLate = buffTargets.size > 0 && !(buffReady && buffReady.events === play.events && buffReady.i === play.i)
     const preById = Object.fromEntries((play.prevUnits || []).map((x) => [x.uid, x]))
