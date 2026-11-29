@@ -13,23 +13,28 @@ const SPARKS = Array.from({ length: 24 }, (_, n) => {
 })
 // 輪の太さの切り抜き(同心円)
 const ring = (a, b, c, d) => `radial-gradient(circle closest-side, transparent ${a}%, #000 ${b}%, #000 ${c}%, transparent ${d}%)`
-const MASK_HALO = ring(56, 78, 93, 100) // 弧のまわりのうっすらした光
-const MASK_CORE = ring(76, 83, 95, 98) // くっきりした細い芯
-const MASK_L2 = ring(68, 74, 84, 88) // 内側の細い線
 
 export default function SwapFx({ big = false }) { // atk / hp は受け取るだけ(使わない)
   // 三日月の弧: 真ん中が太く、両端は細く消える。進む側の先端が白く明るい
   // 軌跡: 後ろへ長く細く消え、先端(進む側)に向かって太く明るくなり、先端でぷつっと切れる(そこに光の点を置く)
   const HEAD = 140
-  const crescent = (rgb, k, head, len = 1) => `conic-gradient(from 0deg, rgba(${rgb},0) 0deg, rgba(${rgb},${0.12 * k}) ${30 * len}deg, rgba(${rgb},${0.45 * k}) ${75 * len}deg, rgba(${rgb},${0.85 * k}) ${115 * len}deg, rgba(${head},${k}) ${HEAD * len}deg, rgba(${head},0) ${(HEAD + 7) * len}deg)`
-  const arc = (rgb, glow, a0, a1, w, delay, ms, { anim = 'feel-swap-arc', peak = 1, sy = 1, len = 1, thin = false } = {}) => {
+    const arc = (rgb, glow, a0, a1, w, delay, ms, { anim = 'feel-swap-arc', peak = 1, sy = 1, len = 1, thin = false } = {}) => {
     const dot = (thin ? 6 : 19) * (big ? 1.2 : 1)
     const base = { ...abs, left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `-${w / 2}%`, marginTop: `-${w / 2}%`, borderRadius: '50%', opacity: 0, '--a0': `${a0}deg`, '--a1': `${a1}deg`, '--s0': 0.95, '--s1': 1.05, '--sy': sy, animation: ani(anim, ms, delay, 'cubic-bezier(0.3, 0.1, 0.2, 1)') }
+    // 軌跡は後ろへ向かって細くなる: 太さの違う帯を5枚重ね、太い帯ほど先端側だけに出す(先端の太さ = 点の大きさ)
+    const LAYERS = 5
+    const trail = Array.from({ length: LAYERS }, (_, k) => {
+      const f = k / (LAYERS - 1) // 0 = 一番細い(全長) … 1 = 一番太い(先端だけ)
+      const half = 3 + 9 * f, c = 90, start = HEAD * len * (0.02 + 0.62 * f), end = HEAD * len
+      const mask = ring(c - half - 3, c - half, c + half, c + half + 3)
+      const bg = `conic-gradient(from 0deg, rgba(${rgb},0) ${start}deg, rgba(${rgb},${(0.2 + 0.18 * f) * peak}) ${start + (end - start) * 0.35}deg, rgba(${rgb},${(0.55 + 0.2 * f) * peak}) ${end - 4}deg, rgba(${glow},${peak}) ${end}deg, rgba(${glow},0) ${end + 7 * len}deg)`
+      return <span key={k} style={{ ...base, background: bg, WebkitMaskImage: mask, maskImage: mask }} />
+    })
     return (
       <>
-        {!thin && <span style={{ ...base, background: crescent(rgb, 1.0 * peak, glow, len), WebkitMaskImage: MASK_HALO, maskImage: MASK_HALO }} />}
-        <span style={{ ...base, background: crescent(rgb, peak, '255,255,255', len), WebkitMaskImage: MASK_CORE, maskImage: MASK_CORE }} />
-        {!thin && <span style={{ ...base, background: crescent(rgb, 0.7 * peak, glow, len), WebkitMaskImage: MASK_L2, maskImage: MASK_L2 }} />}
+        {trail}
+        {/* 白い芯の細い線(全長) */}
+        <span style={{ ...base, background: `conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,${0.7 * peak}) ${HEAD * len - 2}deg, rgba(255,255,255,0) ${(HEAD + 7) * len}deg)`, WebkitMaskImage: ring(86, 89, 91, 94), maskImage: ring(86, 89, 91, 94) }} />
         {!thin && <span style={base}>
           <span style={{ position: 'absolute', left: `${50 + 45 * Math.sin((HEAD * len * Math.PI) / 180)}%`, top: `${50 - 45 * Math.cos((HEAD * len * Math.PI) / 180)}%`, width: dot, height: dot, marginLeft: -dot / 2, marginTop: -dot / 2, borderRadius: '50%', background: `radial-gradient(circle, #fff 0%, #fff 35%, rgba(${rgb},0.95) 62%, rgba(${rgb},0) 100%)`, boxShadow: `0 0 ${dot}px ${dot / 3}px rgba(${rgb},0.85)`, opacity: 1 }} />
         </span>}
