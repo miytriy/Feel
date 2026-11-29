@@ -346,3 +346,9 @@ Feel のすべてのエフェクト・アニメーションは、スマホでも
 - 筋の輪: repeating-conic-gradient の細い筋を薄い輪に切り抜き、4本を逆回転させながら 0.5→1.4倍に広げる(keyframes: feel-swap-strand)。
 - 結晶の破片: ひし形10個が外へ飛び散りながら回る(feel-swap-shard)。
 - 動かすのは transform / opacity のみ。青と赤の球・白紫の核は従来どおり。
+
+## 入れ替え演出(SwapFx)— 参照を「下の手札の赤青エフェクト」に作り直し
+- 元動画(11/29)の、手札のユニット上の赤青の演出に合わせた。以前の白紫の核・渦の筋・結晶は削除。
+- 構成: 横の光の筋 → 青い三日月の弧(時計回り・白い芯つき)→ 縦の細い光の筋 → 赤い弧(内側から逆回り)→ 赤い光がカードに残る。光の粒つき。
+- 三日月は conic-gradient(真ん中が太く、両端は細く消える)を輪に切り抜いて回す。keyframes: feel-swap-arc / streak / hline / wash / spark。
+- 動かすのは transform / opacity のみ。再生1000ms固定、数字の切り替えは300ms(SWAP_APPLY_MS)。
