@@ -16,14 +16,20 @@ const MASK_L2 = ring(78, 81, 83, 86) // 内側の細い線
 
 export default function SwapFx({ big = false }) { // atk / hp は受け取るだけ(使わない)
   // 三日月の弧: 真ん中が太く、両端は細く消える。進む側の先端が白く明るい
-  const crescent = (rgb, k, head, len = 1) => `conic-gradient(from 0deg, rgba(${rgb},0) 0deg, rgba(${rgb},${0.2 * k}) ${27 * len}deg, rgba(${rgb},${0.8 * k}) ${78 * len}deg, rgba(${rgb},${k}) ${98 * len}deg, rgba(${head},${k}) ${117 * len}deg, rgba(${rgb},${0.5 * k}) ${134 * len}deg, rgba(${rgb},0) ${152 * len}deg)`
+  // 軌跡: 後ろへ長く細く消え、先端(進む側)に向かって太く明るくなり、先端でぷつっと切れる(そこに光の点を置く)
+  const HEAD = 140
+  const crescent = (rgb, k, head, len = 1) => `conic-gradient(from 0deg, rgba(${rgb},0) 0deg, rgba(${rgb},${0.12 * k}) ${30 * len}deg, rgba(${rgb},${0.45 * k}) ${75 * len}deg, rgba(${rgb},${0.85 * k}) ${115 * len}deg, rgba(${head},${k}) ${HEAD * len}deg, rgba(${head},0) ${(HEAD + 7) * len}deg)`
   const arc = (rgb, glow, a0, a1, w, delay, ms, { anim = 'feel-swap-arc', peak = 1, sy = 1, len = 1, thin = false } = {}) => {
+    const dot = (thin ? 6 : 12) * (big ? 1.2 : 1)
     const base = { ...abs, left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `-${w / 2}%`, marginTop: `-${w / 2}%`, borderRadius: '50%', opacity: 0, '--a0': `${a0}deg`, '--a1': `${a1}deg`, '--s0': 0.95, '--s1': 1.05, '--sy': sy, animation: ani(anim, ms, delay, 'cubic-bezier(0.3, 0.1, 0.2, 1)') }
     return (
       <>
         {!thin && <span style={{ ...base, background: crescent(rgb, 1.0 * peak, glow, len), WebkitMaskImage: MASK_HALO, maskImage: MASK_HALO }} />}
         <span style={{ ...base, background: crescent(rgb, peak, '255,255,255', len), WebkitMaskImage: MASK_CORE, maskImage: MASK_CORE }} />
         {!thin && <span style={{ ...base, background: crescent(rgb, 0.7 * peak, glow, len), WebkitMaskImage: MASK_L2, maskImage: MASK_L2 }} />}
+        <span style={base}>
+          <span style={{ position: 'absolute', left: `${50 + 45 * Math.sin((HEAD * len * Math.PI) / 180)}%`, top: `${50 - 45 * Math.cos((HEAD * len * Math.PI) / 180)}%`, width: dot, height: dot, marginLeft: -dot / 2, marginTop: -dot / 2, borderRadius: '50%', background: `radial-gradient(circle, #fff 0%, #fff 35%, rgba(${rgb},0.95) 62%, rgba(${rgb},0) 100%)`, boxShadow: `0 0 ${dot}px ${dot / 3}px rgba(${rgb},0.85)`, opacity: peak > 0.9 ? 1 : 0.85 }} />
+        </span>
       </>
     )
   }
