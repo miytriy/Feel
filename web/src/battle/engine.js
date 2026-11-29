@@ -1429,17 +1429,16 @@ function runEffects(state, source, effects, ctx = {}) {
           emit(state, 'buff', { target: t.uid, stat: e.stat, text: `${statLabel(e.stat)}${bf.flat ? ` ${bf.flat >= 0 ? '+' : ''}${bf.flat}${e.stat === 'dmgUp' ? '%' : ''}` : ''}${bf.pct ? ` ${bf.pct >= 0 ? '+' : ''}${bf.pct}%` : ''}`.replace(/\s+/g, ' ') })
           state.log.push(`${t.name}の${statLabel(e.stat)}が上がった`)
           break
-        case 'swapStats': { // 攻撃力と体力を入れ替える: 攻撃力 = いまのHP / 最大HP・HP = いまの攻撃力(HPは満タン)。アミュレットには体力がない
+        case 'swapStats': { // 攻撃力と体力の数値の行き来。mode: 'swap'(省略時。入れ替え: 攻撃力 = いまのHP / 最大HP・HP = いまの攻撃力) / 'atkToHp'(攻撃力の数値が体力へ。最大HP・HP = いまの攻撃力。攻撃力はそのまま) / 'hpToAtk'(体力の数値が攻撃力へ。攻撃力 = いまのHP。体力はそのまま)。HPは満タンになる。アミュレットには体力がない
           if (t.isAmulet || !t.alive) break
+          const mode = e.mode === 'atkToHp' || e.mode === 'hpToAtk' ? e.mode : 'swap'
           const oldAtk = Math.round(t.atk)
           const oldHp = Math.round(t.hp)
-          t.buffs.push({ stat: 'atk', pct: 0, flat: oldHp - oldAtk, turns: null }) // 攻撃力を、いまのHPにそろえる(ずっと続く)
-          recalc(state)
-          changeMaxHp(state, t, oldAtk - t.maxHp, source) // 最大HPを、元の攻撃力にそろえる
-          t.hp = t.maxHp
-          recalc(state)
-          emit(state, 'swap', { target: t.uid }) // 画面は、このイベントで入れ替えの演出(青と赤の円弧)を流す
-          state.log.push(`${t.name}の攻撃力と体力が入れ替わった(攻撃力${oldHp} / 体力${oldAtk})`)
+          if (mode !== 'atkToHp') { t.buffs.push({ stat: 'atk', pct: 0, flat: oldHp - oldAtk, turns: null }); recalc(state) } // 攻撃力を、いまのHPにそろえる(ずっと続く)
+          if (mode !== 'hpToAtk') { changeMaxHp(state, t, oldAtk - t.maxHp, source); t.hp = t.maxHp; recalc(state) } // 最大HP・HPを、元の攻撃力にそろえる
+          const dir = mode === 'atkToHp' ? 'atk-to-hp' : mode === 'hpToAtk' ? 'hp-to-atk' : 'both'
+          emit(state, 'swap', { target: t.uid, dir }) // 画面は、dir でエフェクトを使い分ける(both=青と赤 / atk-to-hp=青だけ / hp-to-atk=赤だけ)
+          state.log.push(mode === 'swap' ? `${t.name}の攻撃力と体力が入れ替わった(攻撃力${oldHp} / 体力${oldAtk})` : mode === 'atkToHp' ? `${t.name}の体力が攻撃力と同じ${oldAtk}になった` : `${t.name}の攻撃力が体力と同じ${oldHp}になった`)
           break
         }
         case 'countdown': { // カウントダウンを amount(負の数で減らす)だけ動かす。0になったら破壊される(カウントダウンを持つものだけ)
