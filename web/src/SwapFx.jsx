@@ -1,6 +1,6 @@
 // 攻撃力と体力の入れ替えの演出(元動画: 11/29 下の手札のユニットの、赤青のエフェクトだけ。縦の光の筋は強化エフェクトなので含めない)。青 = 攻撃力 / 赤 = 体力
-// ①カード全体が青い光に包まれ、青い三日月の弧が、白く光る先端を先にして半周する(光の粒が舞う)
-// ②数字が切り替わる約0.3秒のあたりで、青から赤へ。カードが赤い光に包まれ、赤い弧が太く渦を巻いて、ゆっくり消えていく。約1秒。
+// ①青の弧は左から、赤の弧は右から、2本同時に、白く光る先端を先にして時計回りに270°回る(光の粒が舞う)
+// ②数字が切り替わる約0.3秒のあたりで、カードの光が青から赤へ移り、弧がゆっくり消えていく。約1秒。
 // 描くのはCSSの勾配だけ(画像なし)。動かすのは transform と opacity だけ(GPUで合成されるので、60fps以上でなめらか)。
 const BLUE = '70,150,255'
 const RED = '255,64,84'
@@ -15,7 +15,7 @@ const MASK_CORE = 'radial-gradient(circle closest-side, transparent 80%, #000 87
 export default function SwapFx({ big = false }) { // atk / hp は受け取るだけ(使わない)
   // 三日月の弧: 真ん中が太く、両端は細く消える。先端(進む側)は白く明るい。太いぼんやりした光の上に、細い白い芯の線を重ねる
   const arc = (rgb, glow, a0, a1, s0, s1, w, delay, ms, peak = 1) => {
-    const crescent = (k, head) => `conic-gradient(from 0deg, rgba(${rgb},0) 0deg, rgba(${rgb},${0.2 * k}) 35deg, rgba(${rgb},${0.8 * k}) 100deg, rgba(${rgb},${k}) 125deg, rgba(${head},${k}) 150deg, rgba(${rgb},${0.5 * k}) 172deg, rgba(${rgb},0) 196deg)`
+    const crescent = (k, head) => `conic-gradient(from 0deg, rgba(${rgb},0) 0deg, rgba(${rgb},${0.2 * k}) 27deg, rgba(${rgb},${0.8 * k}) 78deg, rgba(${rgb},${k}) 98deg, rgba(${head},${k}) 117deg, rgba(${rgb},${0.5 * k}) 134deg, rgba(${rgb},0) 152deg)`
     const base = { ...abs, left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `-${w / 2}%`, marginTop: `-${w / 2}%`, borderRadius: '50%', opacity: 0, '--a0': `${a0}deg`, '--a1': `${a1}deg`, '--s0': s0, '--s1': s1, animation: ani('feel-swap-arc', ms, delay, 'cubic-bezier(0.25, 0.1, 0.2, 1)') }
     return (
       <>
@@ -29,14 +29,13 @@ export default function SwapFx({ big = false }) { // atk / hp は受け取るだ
   )
   return (
     <span aria-hidden="true" data-testid="fx-swap" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8, overflow: 'visible' }}>
-      {wash(BLUE, 0.5, 0, 520)}
-      {wash(RED, 0.62, 260, 740)}
-      {/* 青い弧(攻撃力): 時計回りに半周 */}
-      {arc(BLUE, '210,235,255', -70, 115, 0.9, 1.08, 128, 0, 600)}
-      {arc(BLUE, '190,225,255', -35, 150, 0.82, 1.0, 104, 70, 540, 0.6)}
-      {/* 赤い弧(体力): 逆回りに渦を巻く */}
-      {arc(RED, '255,215,225', 210, 25, 0.9, 1.06, 124, 250, 680)}
-      {arc(RED, '255,200,210', 245, 60, 0.8, 1.0, 102, 320, 620, 0.65)}
+      {wash(BLUE, 0.4, 0, 520)}
+      {wash(RED, 0.55, 260, 740)}
+      {/* 青(攻撃力)は左から、赤(体力)は右から。2本同時に時計回りで270°回る(白い先端が進む向き) */}
+      {arc(BLUE, '210,235,255', 120, 390, 0.95, 1.06, 128, 40, 760)}
+      {arc(BLUE, '190,225,255', 95, 365, 0.86, 1.0, 104, 90, 720, 0.6)}
+      {arc(RED, '255,215,225', -60, 210, 0.95, 1.06, 128, 40, 760)}
+      {arc(RED, '255,200,210', -85, 185, 0.86, 1.0, 104, 90, 720, 0.6)}
       {SPARKS.map(([x, y, d, c], n) => (
         <span key={n} style={{ ...abs, left: `${x}%`, top: `${y}%`, width: big ? 4 : 3, height: big ? 4 : 3, borderRadius: '50%', background: '#fff', boxShadow: `0 0 6px 1px rgba(${c ? RED : BLUE},0.95)`, opacity: 0, animation: ani('feel-swap-spark', 520, d) }} />
       ))}
