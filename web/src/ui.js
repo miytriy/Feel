@@ -78,7 +78,6 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-buff-veil { 0% { opacity: 0; } 10% { opacity: 1; } 35% { opacity: 0.7; } 100% { opacity: 0; } }
     @keyframes feel-buff-ring { 0% { opacity: 0; transform: translateY(130%) scale(0.86, 0.8); } 14% { opacity: 1; } 70% { opacity: 0.85; } 100% { opacity: 0; transform: translateY(-210%) scale(1.1, 1); } }
     @keyframes feel-buff-ring3 { 0% { opacity: 0; transform: rotate(0deg) scale(0.6); } 15% { opacity: 0.75; } 70% { opacity: 0.6; } 100% { opacity: 0; transform: rotate(calc(var(--dir, 1) * 300deg)) scale(1.08); } }
-    @keyframes feel-sw-arc { 0% { opacity: 0; transform: rotate(var(--from)); } 14% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--to)); } }
     @keyframes feel-sm-haze { 0% { opacity: 0; transform: scale(0.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
     @keyframes feel-sm-dot { 0% { opacity: 0; transform: scale(0.4); } 40% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.6); } }
     @keyframes feel-sm-shock { 0% { opacity: 0.9; transform: scale(0.45); } 100% { opacity: 0; transform: scale(1.6); } }
@@ -89,6 +88,13 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-sm-spark { 0% { opacity: 0; transform: translateY(4px) scale(0.5); } 30% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-10px) scale(0.6); } }
     @keyframes feel-buff-rise { 0% { opacity: 0; transform: translateY(20%); } 25% { opacity: var(--o, 1); } 70% { opacity: calc(var(--o, 1) * 0.8); } 100% { opacity: 0; transform: translateY(-8%); } }
     @keyframes feel-buff-spark { 0% { opacity: 0; transform: translateY(0) scale(0.4); } 25% { opacity: 1; transform: translateY(-3px) scale(1); } 50% { opacity: 0.4; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px) scale(0.6); } }
+    @keyframes feel-swap-core { 0% { opacity: 0; transform: scale(0.2); } 30% { opacity: 0.85; transform: scale(0.75); } 45% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.12); } }
+    @keyframes feel-swap-ring { 0% { opacity: 0; transform: scale(0.3); } 18% { opacity: 1; } 100% { opacity: 0; transform: scale(1.18); } }
+    @keyframes feel-swap-burst { 0% { opacity: 1; transform: scale(0.55); } 100% { opacity: 0; transform: scale(1.5); } }
+    @keyframes feel-swap-tail { 0% { opacity: 0; transform: rotate(0deg); } 14% { opacity: 1; } 72% { opacity: 1; } 100% { opacity: 0; transform: rotate(200deg); } }
+    @keyframes feel-swap-orbit { 0% { opacity: 0; transform: rotate(var(--from)); } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: rotate(calc(var(--from) + 200deg)); } }
+    @keyframes feel-swap-flash { 0% { opacity: 0; transform: scale(0.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3); } }
+    @keyframes feel-swap-spark { 0% { opacity: 0; transform: translateY(0) scale(0.4); } 25% { opacity: 1; transform: translateY(-4px) scale(1); } 100% { opacity: 0; transform: translateY(-16px) scale(0.5); } }
     @keyframes feel-flag-cool { 0% { opacity: 0; } 38% { opacity: 0; } 70% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes feel-kw-cycle-2 { 0% { opacity: 0; } 9.00% { opacity: 1; } 41.00% { opacity: 1; } 50.00% { opacity: 0; } 100% { opacity: 0; } }
     @keyframes feel-kw-cycle-3 { 0% { opacity: 0; } 6.00% { opacity: 1; } 27.33% { opacity: 1; } 33.33% { opacity: 0; } 100% { opacity: 0; } }

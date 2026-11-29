@@ -1306,7 +1306,7 @@ const initialPlay = (st) => {
   const evs = insertFinisher(reorderBoost(pullDestroy(foldEnterKeywords((st && st.events) || []))))
   return evs.length ? { events: evs, i: 0, prevActive: null, prevAbility: null, prevUnits: null } : null
 }
-const SWAP_APPLY_MS = 220 // 攻撃力・体力の入れ替え(SwapFx)で、青と赤の円弧が入れ替わる(約半周した)時に、数字が切り替わる
+const SWAP_APPLY_MS = 300 // 攻撃力・体力の入れ替え(SwapFx): 青と赤の光が入れ替わり、閃光が出る時に、数字が切り替わる
 const BUFF_APPLY_MS = 50 // 強化の演出(BuffFx)で、カード全体が白く光る時(動画: 光ると同時に数字が変わる)。グループの始まりから数える
 const LIGHT_FX = new Set(['heal', 'buff', 'keyword', 'countdown']) // 重ねて流してよい軽い演出
 const LIGHT_RATIO = 0.4
@@ -1314,8 +1314,8 @@ const HIT_RATIO = 0.5 // 攻撃・被弾(ダメージだけのまとまり)は�
 const ABILITY_LIGHT_RATIO = 0.3 // 能力の表示のすぐあとの強化(動画のルミナスナイト → ギルダリアの間 約0.42秒)
 const ABILITY_DMG_RATIO = 0.55 // 能力の表示のすぐあとのダメージ(動画: 旗の光 → 次の周まで約0.65秒)
 // 演出の長さが決まっている(参考動画の再現で、動きの長さが固定の)ものは、待ち時間で短く・長くしない。短くすると、演出が途中で切れる
-const FIXED_MS = new Set(['vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
-const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 480, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300 }
+const FIXED_MS = new Set(['swap', 'vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
+const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 1000, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300 }
 
 // 案内所 → CPU戦 → チーム を通って来たとき(flow)は、levelInit / teamInit / spellsInit が渡され、すぐ対戦が始まる。onBackLevel: レベルを選ぶ画面へ / onBackTeam: チームを選ぶ画面へ
 // DPTテスト場(自分で操作して測る): いまの計測値。合計ダメージ ÷ 自分のターン数
