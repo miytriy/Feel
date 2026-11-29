@@ -794,12 +794,12 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         </div>
       )}
       {/* 左寄せ: 下の中央に出るアイコン(旗など)と重ならないように */}
-      {/* カードの下: 名前 → HPバー → [HPアイコン]HP → [攻撃アイコン]攻撃力(11/27 のデザイン) */}
+      {/* カードの下: 名前 → HPバー → [攻撃アイコン]攻撃力 → [HPアイコン]HP(11/30 から攻撃力が先) */}
       <div style={{ marginTop: 2, color: C.mute, ...(dying && !unit.isAmulet ? { animation: `feel-d-fade2 ${vanishing ? '0.03s ease-in 0.04s' : '0.2s ease-in 0.3s'} forwards`, willChange: 'opacity' } : {}) }}>
         {unit.isAmulet ? (unit.alive ? (unit.earthCount > 0 ? `土の印 ${unit.earthCount}` : '体力なし') : '消えた') : unit.alive || dying ? (
           <>
-            <div data-testid="unit-hp" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 6, gap: 2 }}><SI k="hp" /><span style={hpStyle(hpShown, unit, true)}><AnimNum value={Math.ceil(unit.alive || vanishing ? hpShown : 0)} ms={300} /></span></div>
             <div data-testid="unit-atk" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 6, gap: 2 }}><SI k="atk" /><span style={unit.atk > unit.base?.atk ? { color: UP_GREEN, fontWeight: 700 } : undefined}><AnimNum value={Math.round(unit.atk)} ms={300} /></span></div>
+            <div data-testid="unit-hp" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 6, gap: 2 }}><SI k="hp" /><span style={hpStyle(hpShown, unit, true)}><AnimNum value={Math.ceil(unit.alive || vanishing ? hpShown : 0)} ms={300} /></span></div>
           </>
         ) : ''}
       </div>
