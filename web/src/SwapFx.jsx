@@ -11,7 +11,7 @@ const RED = '255,76,104'
 
 // 円弧: 真円を回す(つぶさない)。マスクで両端を細く尖らせる
 const Arc = ({ color, core, from, to, delay, ms, w, t, big, thin }) => {
-  const mask = 'conic-gradient(from -90deg, rgba(0,0,0,0) 0deg, rgba(0,0,0,0.12) 22deg, rgba(0,0,0,0.45) 50deg, rgba(0,0,0,0.9) 84deg, #000 100deg, rgba(0,0,0,0.7) 124deg, rgba(0,0,0,0.25) 152deg, rgba(0,0,0,0) 180deg, rgba(0,0,0,0) 360deg)' // 両端がなだらかに消える(先が尖って見えない)
+  const mask = 'conic-gradient(from -245deg, rgba(0,0,0,0) 0deg, rgba(0,0,0,0.1) 50deg, rgba(0,0,0,0.26) 110deg, rgba(0,0,0,0.5) 170deg, rgba(0,0,0,0.8) 225deg, #000 248deg, rgba(0,0,0,0.6) 266deg, rgba(0,0,0,0.18) 280deg, rgba(0,0,0,0) 292deg, rgba(0,0,0,0) 360deg)' // 先(進む側)は短くなだらかに消え、後ろへ、長い軌跡が尾を引く(約250°)
   return (
     <span style={{ ...abs, left: `${50 - w / 2}%`, top: '50%', width: `${w}%`, aspectRatio: '1', marginTop: `-${w / 2}%` }}>
       <span style={{ ...abs, inset: 0, ['--from']: `${from}deg`, ['--to']: `${to}deg`, animation: ani('feel-sw-arc', ms, delay, 'cubic-bezier(0.35, 0.05, 0.25, 1)') }}>
