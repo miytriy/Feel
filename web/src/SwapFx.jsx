@@ -13,9 +13,9 @@ const SPARKS = Array.from({ length: 24 }, (_, n) => {
 })
 // 輪の太さの切り抜き(同心円)
 const ring = (a, b, c, d) => `radial-gradient(circle closest-side, transparent ${a}%, #000 ${b}%, #000 ${c}%, transparent ${d}%)`
-const MASK_HALO = ring(66, 84, 93, 100) // 弧のまわりのうっすらした光
-const MASK_CORE = ring(82, 87, 94, 97) // くっきりした細い芯
-const MASK_L2 = ring(78, 81, 83, 86) // 内側の細い線
+const MASK_HALO = ring(56, 78, 93, 100) // 弧のまわりのうっすらした光
+const MASK_CORE = ring(76, 83, 95, 98) // くっきりした細い芯
+const MASK_L2 = ring(68, 74, 84, 88) // 内側の細い線
 
 export default function SwapFx({ big = false }) { // atk / hp は受け取るだけ(使わない)
   // 三日月の弧: 真ん中が太く、両端は細く消える。進む側の先端が白く明るい
@@ -23,7 +23,7 @@ export default function SwapFx({ big = false }) { // atk / hp は受け取るだ
   const HEAD = 140
   const crescent = (rgb, k, head, len = 1) => `conic-gradient(from 0deg, rgba(${rgb},0) 0deg, rgba(${rgb},${0.12 * k}) ${30 * len}deg, rgba(${rgb},${0.45 * k}) ${75 * len}deg, rgba(${rgb},${0.85 * k}) ${115 * len}deg, rgba(${head},${k}) ${HEAD * len}deg, rgba(${head},0) ${(HEAD + 7) * len}deg)`
   const arc = (rgb, glow, a0, a1, w, delay, ms, { anim = 'feel-swap-arc', peak = 1, sy = 1, len = 1, thin = false } = {}) => {
-    const dot = (thin ? 6 : 12) * (big ? 1.2 : 1)
+    const dot = (thin ? 6 : 15) * (big ? 1.2 : 1)
     const base = { ...abs, left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `-${w / 2}%`, marginTop: `-${w / 2}%`, borderRadius: '50%', opacity: 0, '--a0': `${a0}deg`, '--a1': `${a1}deg`, '--s0': 0.95, '--s1': 1.05, '--sy': sy, animation: ani(anim, ms, delay, 'cubic-bezier(0.3, 0.1, 0.2, 1)') }
     return (
       <>
