@@ -28,6 +28,7 @@ const LIST = [
   ['必殺(後半)', '白い閃光 → 輪と光の筋 → ガラスのような破片が飛び散る → 暗い紫のもやと星(約0.5秒)。ダメージの数字と一緒に出る。', 900, (p) => ({ unit: { ...baseUnit, hp: p ? 55 : 100 }, fx: p ? { kind: 'damage', text: '30 15', crit: false, finisher: true, parts: [{ text: '30', dmgType: 'physical' }, { text: '15', dmgType: 'finisher' }], hasMain: true } : null })],
   ['回復', '緑の大きな数字。白い光の球が広がり、緑の球になって消える。', 1350, (p) => ({ unit: { ...baseUnit, hp: 100 }, fx: p ? { kind: 'heal', text: '+30' } : null })],
   ['強化', '攻撃力などが上がる。', 900, (p) => ({ unit: baseUnit, fx: p ? { kind: 'buff', text: '攻撃力+30↑', buffs: [{ stat: 'atk', label: '攻撃力', val: '+30' }] } : null })],
+  ['攻撃力・体力の入れ替え', '参考動画の再現(11/29)。青(攻撃力)と赤(体力)の光の輪と三日月が、カードの上で左右に入れ替わる。細い縦線と光の粒つき(約0.55秒)。', 620, (p) => ({ unit: baseUnit, fx: p ? { kind: 'swap', text: '' } : null })],
   ['能力付与', '【守護】などの能力を得る。', 900, (p) => ({ unit: baseUnit, fx: p ? { kind: 'keyword', text: '【守護】獲得' } : null })],
   ['召喚', 'ユニットが場に出る。', 800, (p) => ({ unit: baseUnit, fx: p ? { kind: 'summon', text: '登場!' } : null })],
   ['攻撃を防ぐ', 'バリアや回避で、ダメージが入らない。', 800, (p) => ({ unit: baseUnit, fx: p ? { kind: 'block', text: '' } : null })],

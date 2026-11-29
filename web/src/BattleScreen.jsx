@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { FinisherA, FinisherB } from './FinisherFx.jsx'
 import { HealFx } from './HealFx.jsx'
 import BuffFx from './BuffFx.jsx'
+import SwapFx from './SwapFx.jsx'
 import SummonFx from './SummonFx.jsx'
 import RarityFrame from './RarityFrame.jsx'
 import { CountdownFx } from './CountdownFx.jsx'
@@ -699,6 +700,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       {fx && fx.kind === 'damage' && fx.finisher && <FinisherB key={`fb-${tick}`} />}
       {fx && fx.kind === 'buff' && <BuffFx key={`bfx-${tick}`} big={big} />}
       {fx && fx.kind === 'summon' && <SummonFx key={`smfx-${tick}`} big={big} />}
+      {fx && fx.kind === 'swap' && <SwapFx key={`swfx-${tick}`} big={big} />}
       {fx && fx.kind === 'keyword' && (
         // 強化・能力付与のエフェクト: カードの周りに光(強化=金 / 付与=水色)が広がり、記号(▲ / ✦)が昇る
         <span key={`aura-${tick}`} aria-hidden="true" data-testid="fx-keyword" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 7 }}>
@@ -771,7 +773,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
                 {fx.parts.map((pt, n) => <DmgNum key={n} part={pt} crit={fx.crit && n === 0 && pt.dmgType !== 'finisher'} big={big} />)}
               </span>
             </div>, document.body) : null
-        ) : fx.kind === 'buff' || fx.kind === 'summon' ? null : ( // 強化の文字(攻撃アイコン+200 など)は廃止(強化のエフェクトだけ出す。数字は、カードの数字が変わる)
+        ) : fx.kind === 'buff' || fx.kind === 'summon' || fx.kind === 'swap' ? null : ( // 強化の文字(攻撃アイコン+200 など)は廃止(強化のエフェクトだけ出す。数字は、カードの数字が変わる)
         <span key={tick} style={{ position: 'absolute', left: '50%', top: '30%', zIndex: 5, pointerEvents: 'none', fontWeight: 800, fontSize: fx.crit ? (big ? 26 : 20) : (big ? 22 : 17), color: fx.kind === 'heal' ? '#3ddc97' : fx.kind === 'damage' ? '#ff5a5a' : fx.kind === 'buff' ? '#ffd24a' : fx.kind === 'keyword' ? '#66e0ff' : C.player, textShadow: '0 0 3px #000, 0 0 3px #000, 0 0 3px #000', whiteSpace: 'nowrap', animation: 'feel-float 1.2s ease-out forwards' }}>
           {fx.kind === 'buff' && fx.buffs ? fx.buffs.map((b, n) => (
             <span key={n} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, marginRight: n < fx.buffs.length - 1 ? 8 : 0 }}>
@@ -1180,7 +1182,7 @@ const buttonStyle = (primary, disabled) => ({
 // ---- 再生(起きたことを、1つずつ順番に見せる。速さは、設定の「CPUの行動の待ち時間」に合わせる) ----
 // 連続する同じ種類の出来事(複数の召喚・複数への攻撃・複数のヒール)は、1つにまとめて一気に見せる。
 // 返す値は、まとめの最後の番号(まとまらなければ i のまま)。攻撃は、同じ攻撃元・同じ手段のものだけ。同じ相手が2回出たら、そこで区切る
-const GROUP_TYPES = ['damage', 'heal', 'summon', 'buff', 'keyword', 'destroy', 'vanish', 'av', 'finisher', 'countdown']
+const GROUP_TYPES = ['damage', 'heal', 'summon', 'swap', 'buff', 'keyword', 'destroy', 'vanish', 'av', 'finisher', 'countdown']
 let MIX_LIGHT = true // 軽い演出(回復・強化・能力付与・カウントダウン)は、種類がちがっても、続いていれば1つのまとまりにして、いっせいに流す(設定で切り替え)
 function groupEnd(events, i) {
   const e = events[i]
@@ -1312,7 +1314,7 @@ const ABILITY_LIGHT_RATIO = 0.3 // 能力の表示のすぐあとの強化(動�
 const ABILITY_DMG_RATIO = 0.55 // 能力の表示のすぐあとのダメージ(動画: 旗の光 → 次の周まで約0.65秒)
 // 演出の長さが決まっている(参考動画の再現で、動きの長さが固定の)ものは、待ち時間で短く・長くしない。短くすると、演出が途中で切れる
 const FIXED_MS = new Set(['vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
-const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300 }
+const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 620, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300 }
 
 // 案内所 → CPU戦 → チーム を通って来たとき(flow)は、levelInit / teamInit / spellsInit が渡され、すぐ対戦が始まる。onBackLevel: レベルを選ぶ画面へ / onBackTeam: チームを選ぶ画面へ
 // DPTテスト場(自分で操作して測る): いまの計測値。合計ダメージ ÷ 自分のターン数
@@ -1947,6 +1949,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (ev.type === 'vanish') return { kind: 'vanish', text: '' } // 消滅: 青い光になって、円の中心へ収束して消える
     if (ev.type === 'heal') return { kind: 'heal', text: `+${ev.amount}` }
     if (ev.type === 'summon') return { kind: 'summon', text: '登場!' }
+    if (ev.type === 'swap') return { kind: 'swap', text: '' } // 攻撃力・体力の入れ替え(エンジンはこれから。イベント { type: 'swap', target } を出せば、この演出が流れる)
     if (ev.type === 'block') return { kind: 'block', text: '' }
     return null
   }
