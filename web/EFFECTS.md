@@ -414,7 +414,3 @@ Feel のすべてのエフェクト・アニメーションは、スマホでも
 - `dir="both"`(省略時): 入れ替え。青と赤の2本が約270°(従来)。
 - 光の粒は、青のときは青と白、赤のときは赤と白だけ。BattleScreen は、イベント { type: 'swap', dir } の dir を渡す(エンジンはまだ片方向のイベントを出さない)。
 - 動かすのは transform / opacity のみ。
-
-## 入れ替え演出(SwapFx)— エンジンが、どの数値がどこへ行くかで使い分ける
-- エフェクト `swapStats` に `mode` を追加: 省略か `swap` = 入れ替え(dir: both = 青と赤)/ `atkToHp` = 攻撃力の数値が体力へ(dir: atk-to-hp = 青だけ)/ `hpToAtk` = 体力の数値が攻撃力へ(dir: hp-to-atk = 赤だけ)。
-- イベント { type: 'swap', target, dir } の dir を、そのまま SwapFx に渡す。ログの文言も dir ごとに変わる。

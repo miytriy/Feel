@@ -1544,7 +1544,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     else if (e.type === 'heal' && e.amount > 0) line = { team: tm(e.target), text: `${nm(e.target)}が ${e.amount} 回復` }
     else if (e.type === 'summon') line = { team: e.team, text: `${e.name}が登場` }
     else if (e.type === 'buff') line = { team: tm(e.target), text: `${nm(e.target)}の${e.text}` }
-    else if (e.type === 'swap') line = { team: tm(e.target), text: e.dir === 'atk-to-hp' ? `${nm(e.target)}の体力が攻撃力と同じになった` : e.dir === 'hp-to-atk' ? `${nm(e.target)}の攻撃力が体力と同じになった` : `${nm(e.target)}の攻撃力と体力が入れ替わった` }
+    else if (e.type === 'swap') line = { team: tm(e.target), text: `${nm(e.target)}の攻撃力と体力が入れ替わった` }
     else if (e.type === 'keyword') line = { team: tm(e.target), text: `${nm(e.target)}は【${e.label}】を得た` }
     else if (e.type === 'ability') line = { team: e.team, text: `${/^.+?【.+】$/.test(e.name || '') ? bracket(e.name) : `【${e.kind}】`}${e.owner}${e.name && !/^.+?【.+】$/.test(e.name) ? ` ― ${e.name}` : ''}${e.desc ? `：${e.desc}` : ''}` }
     return line
