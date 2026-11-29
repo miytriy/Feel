@@ -88,7 +88,9 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-sm-spark { 0% { opacity: 0; transform: translateY(4px) scale(0.5); } 30% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-10px) scale(0.6); } }
     @keyframes feel-buff-rise { 0% { opacity: 0; transform: translateY(20%); } 25% { opacity: var(--o, 1); } 70% { opacity: calc(var(--o, 1) * 0.8); } 100% { opacity: 0; transform: translateY(-8%); } }
     @keyframes feel-buff-spark { 0% { opacity: 0; transform: translateY(0) scale(0.4); } 25% { opacity: 1; transform: translateY(-3px) scale(1); } 50% { opacity: 0.4; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-14px) scale(0.6); } }
-    @keyframes feel-swap-arc { 0% { opacity: 0; transform: rotate(var(--a0)) scale(var(--s0)); } 16% { opacity: 1; } 60% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a1)) scale(var(--s1)); } }
+    @keyframes feel-swap-arc { 0% { opacity: 0; transform: rotate(var(--a0)) scale(var(--s0), var(--sy, 1)); } 14% { opacity: 1; } 62% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a1)) scale(var(--s1), var(--sy, 1)); } }
+    @keyframes feel-swap-arcb { 0% { opacity: 0; transform: rotate(var(--a0)) scale(var(--s0), var(--sy, 1)); } 14% { opacity: 1; } 40% { opacity: 1; } 56% { opacity: 0; } 100% { opacity: 0; transform: rotate(var(--a1)) scale(var(--s1), var(--sy, 1)); } }
+    @keyframes feel-swap-arcr { 0% { opacity: 0; transform: rotate(var(--a0)) scale(var(--s0), var(--sy, 1)); } 34% { opacity: 0; } 54% { opacity: 1; } 68% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a1)) scale(var(--s1), var(--sy, 1)); } }
     @keyframes feel-swap-wash { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes feel-swap-spark { 0% { opacity: 0; transform: translateY(0) scale(0.4); } 25% { opacity: 1; transform: translateY(-4px) scale(1); } 100% { opacity: 0; transform: translateY(-16px) scale(0.5); } }
     @keyframes feel-flag-cool { 0% { opacity: 0; } 38% { opacity: 0; } 70% { opacity: 1; } 100% { opacity: 0; } }
