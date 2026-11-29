@@ -700,7 +700,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       {fx && fx.kind === 'damage' && fx.finisher && <FinisherB key={`fb-${tick}`} />}
       {fx && fx.kind === 'buff' && <BuffFx key={`bfx-${tick}`} big={big} />}
       {fx && fx.kind === 'summon' && <SummonFx key={`smfx-${tick}`} big={big} />}
-      {fx && fx.kind === 'swap' && <SwapFx key={`swfx-${tick}`} big={big} />}
+      {fx && fx.kind === 'swap' && <SwapFx key={`swfx-${tick}`} big={big} atk={fx.atk} hp={fx.hp} />}
       {fx && fx.kind === 'keyword' && (
         // 強化・能力付与のエフェクト: カードの周りに光(強化=金 / 付与=水色)が広がり、記号(▲ / ✦)が昇る
         <span key={`aura-${tick}`} aria-hidden="true" data-testid="fx-keyword" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 7 }}>
@@ -1949,7 +1949,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (ev.type === 'vanish') return { kind: 'vanish', text: '' } // 消滅: 青い光になって、円の中心へ収束して消える
     if (ev.type === 'heal') return { kind: 'heal', text: `+${ev.amount}` }
     if (ev.type === 'summon') return { kind: 'summon', text: '登場!' }
-    if (ev.type === 'swap') return { kind: 'swap', text: '' } // 攻撃力・体力の入れ替え(エンジンはこれから。イベント { type: 'swap', target } を出せば、この演出が流れる)
+    if (ev.type === 'swap') return { kind: 'swap', text: '', atk: ev.atk, hp: ev.hp } // 攻撃力・体力の入れ替え(エンジンはこれから。イベント { type: 'swap', target } を出せば、この演出が流れる)
     if (ev.type === 'block') return { kind: 'block', text: '' }
     return null
   }

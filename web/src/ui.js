@@ -78,11 +78,11 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-buff-veil { 0% { opacity: 0; } 10% { opacity: 1; } 35% { opacity: 0.7; } 100% { opacity: 0; } }
     @keyframes feel-buff-ring { 0% { opacity: 0; transform: translateY(130%) scale(0.86, 0.8); } 14% { opacity: 1; } 70% { opacity: 0.85; } 100% { opacity: 0; transform: translateY(-210%) scale(1.1, 1); } }
     @keyframes feel-buff-ring3 { 0% { opacity: 0; transform: rotate(0deg) scale(0.6); } 15% { opacity: 0.75; } 70% { opacity: 0.6; } 100% { opacity: 0; transform: rotate(calc(var(--dir, 1) * 300deg)) scale(1.08); } }
-    @keyframes feel-sw-glow { 0% { opacity: 0; transform: scale(0.85); } 22% { opacity: 1; } 60% { opacity: 0.7; } 100% { opacity: 0; transform: scale(1.1); } }
-    @keyframes feel-sw-move { 0% { transform: translateX(var(--from)) rotate(calc(var(--dir, 1) * -24deg)) scaleY(0.36); } 100% { transform: translateX(var(--to)) rotate(calc(var(--dir, 1) * 36deg)) scaleY(0.36); } }
-    @keyframes feel-sw-fade { 0% { opacity: 0; } 22% { opacity: 1; } 65% { opacity: 0.85; } 100% { opacity: 0; } }
+    @keyframes feel-sw-wash { 0% { opacity: 0; } 18% { opacity: 1; } 60% { opacity: 0.7; } 100% { opacity: 0; } }
+    @keyframes feel-sw-wash2 { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes feel-sw-sweep { 0% { opacity: 0; transform: translateX(var(--x0)) rotate(var(--a)); } 20% { opacity: 1; } 70% { opacity: 0.9; } 100% { opacity: 0; transform: translateX(var(--x1)) rotate(var(--b)); } }
-    @keyframes feel-sw-streak { 0% { opacity: 0; } 30% { opacity: 0.75; } 100% { opacity: 0; } }
+    @keyframes feel-sw-streak { 0% { opacity: 0; } 30% { opacity: 0.7; } 100% { opacity: 0; } }
+    @keyframes feel-sw-num { 0% { opacity: 0; transform: translateY(var(--y0)); } 25% { opacity: var(--o); } 75% { opacity: var(--o); } 100% { opacity: 0; transform: translateY(var(--y1)); } }
     @keyframes feel-sw-spark { 0% { opacity: 0; transform: scale(0.4); } 30% { opacity: 1; transform: scale(1); } 60% { opacity: 0.45; } 100% { opacity: 0; transform: scale(0.6); } }
     @keyframes feel-sm-haze { 0% { opacity: 0; transform: scale(0.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
     @keyframes feel-sm-dot { 0% { opacity: 0; transform: scale(0.4); } 40% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.6); } }
