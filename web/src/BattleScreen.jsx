@@ -1314,7 +1314,7 @@ const ABILITY_LIGHT_RATIO = 0.3 // 能力の表示のすぐあとの強化(動�
 const ABILITY_DMG_RATIO = 0.55 // 能力の表示のすぐあとのダメージ(動画: 旗の光 → 次の周まで約0.65秒)
 // 演出の長さが決まっている(参考動画の再現で、動きの長さが固定の)ものは、待ち時間で短く・長くしない。短くすると、演出が途中で切れる
 const FIXED_MS = new Set(['vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
-const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 520, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300 }
+const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 480, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300 }
 
 // 案内所 → CPU戦 → チーム を通って来たとき(flow)は、levelInit / teamInit / spellsInit が渡され、すぐ対戦が始まる。onBackLevel: レベルを選ぶ画面へ / onBackTeam: チームを選ぶ画面へ
 // DPTテスト場(自分で操作して測る): いまの計測値。合計ダメージ ÷ 自分のターン数
