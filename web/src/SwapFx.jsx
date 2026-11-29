@@ -14,10 +14,7 @@ const SPARKS = Array.from({ length: 24 }, (_, n) => {
 // 輪の太さの切り抜き(同心円)
 const ring = (a, b, c, d) => `radial-gradient(circle closest-side, transparent ${a}%, #000 ${b}%, #000 ${c}%, transparent ${d}%)`
 
-// dir: 'both' = 攻撃力と体力が入れ替わる(青と赤の2本) / 'atk-to-hp' = 攻撃力の数値が体力の数値へ行く(青だけ。上→下) / 'hp-to-atk' = 体力の数値が攻撃力の数値へ行く(赤だけ。下→上)
-export default function SwapFx({ big = false, dir = 'both' }) { // atk / hp は受け取るだけ(使わない)
-  const wantBlue = dir !== 'hp-to-atk', wantRed = dir !== 'atk-to-hp'
-  const span = dir === 'both' ? 270 : 200 // 一方向のときは、行き先の位置までの約半周(先頭が着く位置 + 軌跡の余韻)
+export default function SwapFx({ big = false }) { // atk / hp は受け取るだけ(使わない)
   const off = 100 // 青の先頭が攻撃力の数値の位置(上)、赤の先頭が体力の数値の位置(下)から始まるよう、回転の開始角をずらす
   // 三日月の弧: 真ん中が太く、両端は細く消える。進む側の先端が白く明るい
   // 軌跡: 後ろへ長く細く消え、先端(進む側)に向かって太く明るくなり、先端でぷつっと切れる(そこに光の点を置く)
@@ -49,10 +46,10 @@ export default function SwapFx({ big = false, dir = 'both' }) { // atk / hp は�
   return (
     <span aria-hidden="true" data-testid="fx-swap" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8, overflow: 'visible', mixBlendMode: 'screen' }}>
       {/* 青(攻撃力): 左から */}
-      {wantBlue && arc(BLUE, '215,235,255', 120 + off, 120 + off + span, 124, 30, MS, {})}
+      {arc(BLUE, '215,235,255', 120 + off, 390 + off, 124, 30, MS, {})}
       {/* 赤(体力): 右から */}
-      {wantRed && arc(RED, '255,215,225', -60 + off, -60 + off + span, 124, 30, MS)}
-      {SPARKS.filter(([, , , c]) => dir === 'both' || c === 2 || (dir === 'atk-to-hp' ? c === 0 : c === 1)).map(([x, y, d, c], n) => (
+      {arc(RED, '255,215,225', -60 + off, 210 + off, 124, 30, MS)}
+      {SPARKS.map(([x, y, d, c], n) => (
         <span key={n} style={{ ...abs, left: `${x}%`, top: `${y}%`, width: (big ? 6 : 4.5) + (n % 3), height: (big ? 6 : 4.5) + (n % 3), borderRadius: '50%', background: `radial-gradient(circle, #fff 0%, #fff 30%, rgba(${c === 1 ? RED : c === 0 ? BLUE : '210,225,255'},0.9) 65%, rgba(${c === 1 ? RED : c === 0 ? BLUE : '210,225,255'},0) 100%)`, opacity: 0, animation: ani('feel-swap-spark', 520, d) }} />
       ))}
     </span>
