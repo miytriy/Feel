@@ -2,6 +2,7 @@
 // ①青の弧は攻撃力の数値の位置(上)から、赤の弧は体力の数値の位置(下)から、2本同時に、白く光る先端を先にして時計回りに約270°回る。細くくっきりした弧で、白い芯がある
 // ②青と赤は色を変えず、場所を入れ替える(数字が切り替わるのは約0.3秒)。光の粒が輪のまわりに舞って、弧が消えていく。約1秒。
 // 描くのはCSSの勾配だけ(画像なし)。動かすのは transform と opacity だけ(GPUで合成されるので、60fps以上でなめらか)。
+const HEAD = 140 // 弧の中で、先頭(光の点)がある角度
 const BLUE = '80,150,255'
 const RED = '255,70,90'
 const abs = { position: 'absolute', pointerEvents: 'none', willChange: 'transform, opacity' }
@@ -15,10 +16,11 @@ const SPARKS = Array.from({ length: 24 }, (_, n) => {
 const ring = (a, b, c, d) => `radial-gradient(circle closest-side, transparent ${a}%, #000 ${b}%, #000 ${c}%, transparent ${d}%)`
 
 export default function SwapFx({ big = false }) { // atk / hp は受け取るだけ(使わない)
-  const off = 100 // 青の先頭が攻撃力の数値の位置(上)、赤の先頭が体力の数値の位置(下)から始まるよう、回転の開始角をずらす
+  // 発生源: 青 = 左上45°(上から反時計回りに45°の位置)、赤 = 右下(その反対側)。そこから時計回りに225°まわる(青は下、赤は上で止まる)
+  const SPAN = 225, HEAD_BLUE = 315, HEAD_RED = 135 // 先頭の開始角(上から時計回り)
+  const a0Blue = HEAD_BLUE - HEAD, a0Red = HEAD_RED - HEAD // 弧の開始角 = 先頭の角度 - 先頭が弧の中で占める角度(HEAD)
   // 三日月の弧: 真ん中が太く、両端は細く消える。進む側の先端が白く明るい
   // 軌跡: 後ろへ長く細く消え、先端(進む側)に向かって太く明るくなり、先端でぷつっと切れる(そこに光の点を置く)
-  const HEAD = 140
     const arc = (rgb, glow, a0, a1, w, delay, ms, { anim = 'feel-swap-arc', peak = 1, sy = 1, len = 1, thin = false } = {}) => {
     const dot = (thin ? 6 : 19) * (big ? 1.2 : 1)
     const base = { ...abs, left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `-${w / 2}%`, marginTop: `-${w / 2}%`, borderRadius: '50%', opacity: 0, '--a0': `${a0}deg`, '--a1': `${a1}deg`, '--s0': 0.95, '--s1': 1.05, '--sy': sy, animation: ani(anim, ms, delay, 'cubic-bezier(0.3, 0.1, 0.2, 1)') }
@@ -46,9 +48,9 @@ export default function SwapFx({ big = false }) { // atk / hp は受け取るだ
   return (
     <span aria-hidden="true" data-testid="fx-swap" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8, overflow: 'visible', mixBlendMode: 'screen' }}>
       {/* 青(攻撃力): 左から */}
-      {arc(BLUE, '215,235,255', 120 + off, 390 + off, 124, 30, MS, {})}
+      {arc(BLUE, '215,235,255', a0Blue, a0Blue + SPAN, 124, 30, MS, {})}
       {/* 赤(体力): 右から */}
-      {arc(RED, '255,215,225', -60 + off, 210 + off, 124, 30, MS)}
+      {arc(RED, '255,215,225', a0Red, a0Red + SPAN, 124, 30, MS)}
       {SPARKS.map(([x, y, d, c], n) => (
         <span key={n} style={{ ...abs, left: `${x}%`, top: `${y}%`, width: (big ? 6 : 4.5) + (n % 3), height: (big ? 6 : 4.5) + (n % 3), borderRadius: '50%', background: `radial-gradient(circle, #fff 0%, #fff 30%, rgba(${c === 1 ? RED : c === 0 ? BLUE : '210,225,255'},0.9) 65%, rgba(${c === 1 ? RED : c === 0 ? BLUE : '210,225,255'},0) 100%)`, opacity: 0, animation: ani('feel-swap-spark', 520, d) }} />
       ))}
