@@ -23,7 +23,7 @@ export default function SwapFx({ big = false }) { // atk / hp は受け取るだ
   const HEAD = 140
   const crescent = (rgb, k, head, len = 1) => `conic-gradient(from 0deg, rgba(${rgb},0) 0deg, rgba(${rgb},${0.12 * k}) ${30 * len}deg, rgba(${rgb},${0.45 * k}) ${75 * len}deg, rgba(${rgb},${0.85 * k}) ${115 * len}deg, rgba(${head},${k}) ${HEAD * len}deg, rgba(${head},0) ${(HEAD + 7) * len}deg)`
   const arc = (rgb, glow, a0, a1, w, delay, ms, { anim = 'feel-swap-arc', peak = 1, sy = 1, len = 1, thin = false } = {}) => {
-    const dot = (thin ? 6 : 15) * (big ? 1.2 : 1)
+    const dot = (thin ? 6 : 19) * (big ? 1.2 : 1)
     const base = { ...abs, left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `-${w / 2}%`, marginTop: `-${w / 2}%`, borderRadius: '50%', opacity: 0, '--a0': `${a0}deg`, '--a1': `${a1}deg`, '--s0': 0.95, '--s1': 1.05, '--sy': sy, animation: ani(anim, ms, delay, 'cubic-bezier(0.3, 0.1, 0.2, 1)') }
     return (
       <>
