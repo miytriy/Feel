@@ -9,6 +9,20 @@ const abs = { position: 'absolute', pointerEvents: 'none', willChange: 'transfor
 const ani = (name, ms, delay = 0, ease = 'ease-out') => `${name} ${ms}ms ${ease} ${delay}ms both`
 const SPARKS = [[16, 30, 160], [84, 26, 200], [30, 76, 240], [72, 70, 120], [50, 14, 280], [10, 56, 320], [90, 52, 260], [58, 86, 340], [38, 22, 180], [66, 36, 300]]
 
+// 細い光の筋が何重にも渦を巻く輪(元動画の特徴): 細い筋の連なりを、薄い輪の形に切り抜いて、回しながら広げる
+const STRANDS = [[0.55, 1.3, 150, 0.0, 100, 1], [0.5, 1.4, -190, 0.04, 110, 0.9], [0.62, 1.22, 120, 0.08, 96, 0.8], [0.45, 1.5, -150, 0.12, 118, 0.6]]
+const SHARDS = [[-52, -40, 20, 4], [56, -34, 140, 2], [-60, 14, 70, 3], [62, 22, 200, 5], [-30, 62, 110, 3], [28, 66, 30, 4], [-20, -66, 160, 2], [8, -62, 50, 5], [-66, -10, 100, 3], [68, -8, 10, 2]]
+const strand = (k, big) => {
+  const [s0, s1, r, d, w, o] = k
+  const mask = 'radial-gradient(circle closest-side, transparent 86%, #000 91%, #000 93%, transparent 98%)'
+  return (
+    <span key={`${r}${d}`} style={{ ...abs, left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `-${w / 2}%`, marginTop: `-${w / 2}%`, borderRadius: '50%',
+      background: `repeating-conic-gradient(from ${r}deg, rgba(255,255,255,0.95) 0deg, rgba(210,195,255,0.55) 0.7deg, rgba(150,130,255,0.18) 2deg, rgba(150,130,255,0.18) ${2.6 + w / 60}deg, rgba(255,255,255,0.8) ${2.7 + w / 60}deg, rgba(180,160,255,0.1) ${4.4 + w / 60}deg), radial-gradient(circle, transparent 0, rgba(170,150,255,0.35) 100%)`,
+      WebkitMaskImage: mask, maskImage: mask, opacity: 0, '--s0': s0, '--s1': s1, '--r': `${r}deg`, '--o': o,
+      animation: ani('feel-swap-strand', 820, d * 1000, 'cubic-bezier(0.2, 0.7, 0.25, 1)') }} />
+  )
+}
+
 export default function SwapFx({ big = false }) { // atk / hp は受け取るだけ(使わない)
   // 渦の尾: 円の縁だけを、色のついた弧にして、半周ぶん回す(弧の先が明るく、後ろへ消えていく)
   const tail = (rgb, from, delay, len = 1, w = 112, a = 1, head = '255,255,255') => (
@@ -30,6 +44,11 @@ export default function SwapFx({ big = false }) { // atk / hp は受け取るだ
       {/* 光の輪: 細かい光が連なった輪が、中心から広がる(2本) */}
       <span style={{ ...abs, left: '50%', top: '50%', width: '104%', aspectRatio: '1', marginLeft: '-52%', marginTop: '-52%', borderRadius: '50%', border: `${big ? 2 : 1.5}px solid rgba(${CORE},0.95)`, boxShadow: `0 0 8px 1px rgba(150,130,255,0.8), inset 0 0 8px rgba(${CORE},0.5)`, opacity: 0, animation: ani('feel-swap-ring', 700, 0, 'cubic-bezier(0.2, 0.7, 0.25, 1)') }} />
       <span style={{ ...abs, left: '50%', top: '50%', width: '104%', aspectRatio: '1', marginLeft: '-52%', marginTop: '-52%', borderRadius: '50%', border: `${big ? 2 : 1.5}px solid rgba(255,255,255,0.95)`, boxShadow: `0 0 12px 3px rgba(${CORE},0.9)`, opacity: 0, animation: ani('feel-swap-burst', 520, 300, 'cubic-bezier(0.15, 0.7, 0.25, 1)') }} />
+      {STRANDS.map((k) => strand(k, big))}
+      {/* 結晶の破片: 外へ飛び散る */}
+      {SHARDS.map(([x, y, rot, sz], n) => (
+        <span key={`sh${n}`} style={{ ...abs, left: '50%', top: '50%', width: sz * (big ? 4 : 3), height: sz * (big ? 8 : 6), marginLeft: -sz * 2, marginTop: -sz * 4, clipPath: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)', background: n % 2 ? 'linear-gradient(#fff, rgba(170,150,255,0.9))' : 'linear-gradient(#fff, rgba(120,190,255,0.9))', opacity: 0, '--dx': `${x * 2.4}%`, '--dy': `${y * 2.4}%`, '--rot': `${rot}deg`, animation: ani('feel-swap-shard', 700, 200 + n * 25, 'cubic-bezier(0.15, 0.7, 0.25, 1)') }} />
+      ))}
       {/* 青(攻撃力)と赤(体力): それぞれ尾を引きながら、半周して入れ替わる */}
       {tail(BLUE, 66, 60)}
       {tail(RED, 246, 60)}

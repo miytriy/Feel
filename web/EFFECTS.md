@@ -340,3 +340,9 @@ Feel のすべてのエフェクト・アニメーションは、スマホでも
 - 尾は約204°と長く、先端は白、後ろへ消える。外側に薄い第2の尾(長さ0.8・濃さ0.55)を重ねて軌跡を強調。
 - 動かすのは transform / opacity のみ(keyframes: feel-swap-core/ring/burst/tail/orbit/flash/spark)。
 - 再生時間は EVENT_MS.swap = 1000(FIXED_MS)、数字が切り替わるのは SWAP_APPLY_MS = 300ms。
+
+## 入れ替え演出(SwapFx)— 元動画に近づける追加
+- 元動画の特徴「細い光の筋が何重にも渦を巻く輪」「結晶の破片が飛ぶ」を追加。
+- 筋の輪: repeating-conic-gradient の細い筋を薄い輪に切り抜き、4本を逆回転させながら 0.5→1.4倍に広げる(keyframes: feel-swap-strand)。
+- 結晶の破片: ひし形10個が外へ飛び散りながら回る(feel-swap-shard)。
+- 動かすのは transform / opacity のみ。青と赤の球・白紫の核は従来どおり。
