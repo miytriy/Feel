@@ -11,13 +11,13 @@ const RED = '255,76,104'
 
 // 円弧: 真円を回す(つぶさない)。マスクで両端を細く尖らせる
 const Arc = ({ color, core, from, to, delay, ms, w, t, big, thin }) => {
-  const mask = 'conic-gradient(from -90deg, transparent 0deg, #000 70deg, #000 110deg, transparent 180deg, transparent 360deg)'
+  const mask = 'conic-gradient(from -90deg, rgba(0,0,0,0) 0deg, rgba(0,0,0,0.12) 22deg, rgba(0,0,0,0.45) 50deg, rgba(0,0,0,0.9) 84deg, #000 100deg, rgba(0,0,0,0.7) 124deg, rgba(0,0,0,0.25) 152deg, rgba(0,0,0,0) 180deg, rgba(0,0,0,0) 360deg)' // 両端がなだらかに消える(先が尖って見えない)
   return (
     <span style={{ ...abs, left: `${50 - w / 2}%`, top: '50%', width: `${w}%`, aspectRatio: '1', marginTop: `-${w / 2}%` }}>
       <span style={{ ...abs, inset: 0, ['--from']: `${from}deg`, ['--to']: `${to}deg`, animation: ani('feel-sw-arc', ms, delay, 'cubic-bezier(0.35, 0.05, 0.25, 1)') }}>
         {/* マスクは外側の大きい四角にかけ、光(影)がはみ出しても切れないようにする。輪はその内側 */}
         <span style={{ ...abs, inset: big ? -26 : -20, WebkitMaskImage: mask, maskImage: mask }}>
-          <span style={{ ...abs, inset: big ? 26 : 20, borderRadius: '50%', border: `${thin ? 2 : t * (big ? 1.3 : 1)}px solid rgba(${core},0.98)`, boxShadow: thin ? `0 0 8px 1px rgba(${color},0.8)` : `0 0 ${big ? 18 : 14}px 4px rgba(${color},0.9), inset 0 0 ${big ? 14 : 11}px 3px rgba(${color},0.8)` }} />
+          <span style={{ ...abs, inset: big ? 26 : 20, borderRadius: '50%', background: `radial-gradient(circle closest-side, rgba(${color},0) 62%, rgba(${color},${thin ? 0.14 : 0.28}) 76%, rgba(${core},${thin ? 0.62 : 0.88}) 90%, rgba(${color},${thin ? 0.16 : 0.38}) 97%, rgba(${color},0) 100%)`, boxShadow: `0 0 ${big ? 22 : 16}px ${thin ? 1 : 3}px rgba(${color},${thin ? 0.35 : 0.45}), inset 0 0 ${big ? 20 : 14}px 2px rgba(${color},${thin ? 0.18 : 0.3})` }} />
         </span>
       </span>
     </span>
