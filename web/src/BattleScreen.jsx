@@ -700,7 +700,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       {fx && fx.kind === 'damage' && fx.finisher && <FinisherB key={`fb-${tick}`} />}
       {fx && fx.kind === 'buff' && <BuffFx key={`bfx-${tick}`} big={big} />}
       {fx && fx.kind === 'summon' && <SummonFx key={`smfx-${tick}`} big={big} />}
-      {fx && fx.kind === 'swap' && <SwapFx key={`swfx-${tick}`} big={big} atk={fx.atk} hp={fx.hp} />}
+      {fx && fx.kind === 'swap' && <SwapFx key={`swfx-${tick}`} big={big} order="atk-top" atk={fx.atk} hp={fx.hp} />}
       {fx && fx.kind === 'keyword' && (
         // 強化・能力付与のエフェクト: カードの周りに光(強化=金 / 付与=水色)が広がり、記号(▲ / ✦)が昇る
         <span key={`aura-${tick}`} aria-hidden="true" data-testid="fx-keyword" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 7 }}>

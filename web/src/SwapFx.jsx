@@ -1,6 +1,6 @@
 // 攻撃力と体力の入れ替えの演出(元動画: 11/30 手札のユニットの、赤青のエフェクトだけ。縦の光の筋は強化エフェクトなので含めない)。青 = 攻撃力 / 赤 = 体力
-// ①青の弧は左から、赤の弧は右から、2本同時に、白く光る先端を先にして時計回りに約270°回る。細くくっきりした弧で、白い芯がある
-// ②青と赤は色を変えず、場所を入れ替える(数字が切り替わるのは約0.3秒)。細い弧が斜めに交差し、光の粒が舞って、弧が消えていく。約1秒。
+// ①青の弧は(攻撃力の位置=上)から、赤の弧は(体力の位置=下)から、2本同時に、白く光る先端を先にして時計回りに約270°回る。細くくっきりした弧で、白い芯がある
+// ②青と赤は色を変えず、場所を入れ替える(数字が切り替わるのは約0.3秒)。光の粒が輪のまわりに舞って、弧が消えていく。約1秒。
 // 描くのはCSSの勾配だけ(画像なし)。動かすのは transform と opacity だけ(GPUで合成されるので、60fps以上でなめらか)。
 const BLUE = '80,150,255'
 const RED = '255,70,90'
@@ -14,7 +14,9 @@ const SPARKS = Array.from({ length: 24 }, (_, n) => {
 // 輪の太さの切り抜き(同心円)
 const ring = (a, b, c, d) => `radial-gradient(circle closest-side, transparent ${a}%, #000 ${b}%, #000 ${c}%, transparent ${d}%)`
 
-export default function SwapFx({ big = false }) { // atk / hp は受け取るだけ(使わない)
+// order: ステータスの並び。'atk-top' = 攻撃力が上・体力が下(盤面。青が上から・赤が下から) / 'hp-top' = 体力が上・攻撃力が下(反転: 赤が上から・青が下から)
+export default function SwapFx({ big = false, order = 'atk-top' }) { // atk / hp は受け取るだけ(使わない)
+  const off = order === 'hp-top' ? -80 : 100 // 先端の位置: 青の先頭が上(0°)か下(180°)から始まるよう、回転の開始角をずらす
   // 三日月の弧: 真ん中が太く、両端は細く消える。進む側の先端が白く明るい
   // 軌跡: 後ろへ長く細く消え、先端(進む側)に向かって太く明るくなり、先端でぷつっと切れる(そこに光の点を置く)
   const HEAD = 140
@@ -45,9 +47,9 @@ export default function SwapFx({ big = false }) { // atk / hp は受け取るだ
   return (
     <span aria-hidden="true" data-testid="fx-swap" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8, overflow: 'visible', mixBlendMode: 'screen' }}>
       {/* 青(攻撃力): 左から */}
-      {arc(BLUE, '215,235,255', 120, 390, 124, 30, MS, {})}
+      {arc(BLUE, '215,235,255', 120 + off, 390 + off, 124, 30, MS, {})}
       {/* 赤(体力): 右から */}
-      {arc(RED, '255,215,225', -60, 210, 124, 30, MS)}
+      {arc(RED, '255,215,225', -60 + off, 210 + off, 124, 30, MS)}
       {SPARKS.map(([x, y, d, c], n) => (
         <span key={n} style={{ ...abs, left: `${x}%`, top: `${y}%`, width: (big ? 6 : 4.5) + (n % 3), height: (big ? 6 : 4.5) + (n % 3), borderRadius: '50%', background: `radial-gradient(circle, #fff 0%, #fff 30%, rgba(${c === 1 ? RED : c === 0 ? BLUE : '210,225,255'},0.9) 65%, rgba(${c === 1 ? RED : c === 0 ? BLUE : '210,225,255'},0) 100%)`, opacity: 0, animation: ani('feel-swap-spark', 520, d) }} />
       ))}
