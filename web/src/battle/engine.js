@@ -1,5 +1,5 @@
 import { applyRelics } from './relicRules.js'
-import { SEASON_BONUS, newSeason, seasonMods, seasonComboUp, seasonComboReset, seasonEnter, seasonBoost, seasonMpMax, seasonGrave, seasonDestroyed, seasonHealed } from './season.js'
+import { SEASON_BONUS, newSeason, seasonMods, seasonComboUp, seasonComboReset, seasonEnter, seasonEnhance, setSeasonRng, seasonInit, seasonSummonMax, seasonDrain, seasonFairies, seasonConv, seasonSkillHit, seasonPierce, seasonNightmareHit, seasonMpExtra, seasonBoost, seasonMpMax, seasonGrave, seasonDestroyed, seasonHealed, seasonCountdown, seasonArtifact } from './season.js'
 import ghostToken from './characters/nightmare/tokens/nightmare_token_02.js' // テスト戦の「ゴースト無限湧き」用
 import EARTH_SHARD from './amulet/witch/1/witch_amulet_01.js' // 土の印がないときに召喚される「大地の魔片」
 // Feel Battle - バトルの処理(段階4: アーマー・墓場・召喚物・アミュレット・遺物 を追加。段階3までの進化・EP・信仰値・カウントダウン・クレスト・連携・奥義・アクセラレートを含む)
@@ -21,7 +21,7 @@ const MAX_ACTIONS_PER_TURN = 30 // 1ターンに使える特性・進化の回�
 const MAX_TURNS = 1500 // これを超えたら引き分け(膠着対策)
 const MAGIC_CONVERSION = 0.7 // 魔力参照の攻撃は、攻撃力の70%を魔力に変換する
 const FINISHER_RATE = 0.15 // 必殺: 相手の最大HPの15%
-const STATS = ['atk', 'mag', 'def', 'spd', 'critRate', 'critDmg', 'dmgResist', 'dmgUp'] // dmgUp = 与ダメージ(%。+15なら、与えるダメージが1.15倍。効果だけで増える)
+const STATS = ['atk', 'mag', 'def', 'spd', 'critRate', 'critDmg', 'dmgResist', 'dmgUp', 'physUp'] // dmgUp = 与ダメージ(%。+15なら、与えるダメージが1.15倍。効果だけで増える)
 
 // 画面表示用: キーワード能力の名前と説明
 // ---------- クラス特性 ----------
@@ -214,7 +214,7 @@ function artifactActions(state, actor) {
   const team = actor.team
   const mp = state.mp[team]
   const out = []
-  const full = summonsOf(state, actor).length >= SUMMON_MAX
+  const full = summonsOf(state, actor).length >= seasonSummonMax(state, actor.team, SUMMON_MAX)
   for (const art of state.artifacts[team]) {
     const mats = state.artifacts[team].filter((x) => x !== art) // 素材にできるのは、手持ちの別のアーティファクト
     if (!art.def.noField && !full && mp >= art.cost) out.push({ type: 'playArtifact', artifact: art.slot })
@@ -252,7 +252,7 @@ function doPlayArtifact(state, actor, action, opts) {
   state.artifacts[team].splice(i, 1)
   state.log.push(`${team === 'A' ? '自分' : '相手'}のアーティファクト【${art.name}】を場に出す(MP${art.cost})`)
   const u = summon(state, actor, art.def)
-  if (u) u.artifact = true
+  if (u) { u.artifact = true; seasonArtifact(state, team, art.name) } // シーズン補正(ネメシス)
   recalc(state)
 }
 
@@ -285,7 +285,7 @@ function growSpell(state, team, sp, n) {
   return sp
 }
 function boostSpells(state, team, n, except = null) {
-  if (n > 0) seasonBoost(state, team, seasonRng) // シーズン補正(ウィッチ)
+  if (n > 0 && seasonBoost(state, team, seasonRng)) recalc(state) // シーズン補正(ウィッチ)
   for (const sp of [...state.spells[team]]) {
     if (!sp.onBoost || sp === except) continue
     growSpell(state, team, sp, n)
@@ -348,6 +348,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
     casting: null, lastAbility: null, abilitySeq: 0, means: '', // means = いま働いている攻撃手段の名前(スキル名・特性名など。画面の「○○の△△!」用)
     events: [], rec: opts.record !== false, // events = 直近の行動で起きたことの記録(画面で1つずつ再生する用)
   }
+  seasonInit(state) // シーズン補正②: 体力アップ(ネメシス・ニュートラル)
   for (const t of ['A', 'B']) for (const cls of state.season[t].classes) state.log.push(`${t === 'A' ? '自分' : '相手'}側にシーズン補正【${SEASON_BONUS[cls].name}】が付与された`)
   startRound(state)
   recalc(state)
@@ -475,6 +476,7 @@ function recalc(state) {
   for (const u of state.units) {
     const mods = [...u.buffs, ...(crestMods.get(u.uid) || [])]
     mods.push(...seasonMods(state, u)) // シーズン補正(異界の共鳴)
+    u.magConv = seasonConv(state, u, MAGIC_CONVERSION) // ウィッチ(追加②): 魔力への変換効率
     if (u.ct === 'ビショップ') mods.push({ stat: 'def', pct: 18 }) // ビショップ(クラス特性): 自分の場すべての防御力+18%
     if (u.ct === 'ネメシス' && hasTypeName(u, '人形')) mods.push({ stat: 'spd', pct: 3 }) // ネメシス(クラス特性): 「人形」の速度+3%
     for (const p of u.passiveObjs) {
@@ -508,14 +510,14 @@ function recalc(state) {
 
 // ---------- ダメージ ----------
 
-export function refStatValue(unit, skill) {
-  return skill.stat === 'mag' ? unit.atk * MAGIC_CONVERSION + unit.mag : unit.atk
+export function refStatValue(unit, skill, conv = MAGIC_CONVERSION) {
+  return skill.stat === 'mag' ? unit.atk * conv + unit.mag : unit.atk
 }
 
 // opts.expected = true なら、クリティカルを確率の平均で計算する(CPUの思考用)
 export function calcDamage(attacker, defender, skill, opts = {}) {
   const rng = opts.rng || Math.random
-  const base = refStatValue(attacker, skill) * skill.mult + (skill.add || 0)
+  const base = refStatValue(attacker, skill, attacker.magConv || MAGIC_CONVERSION) * skill.mult + (skill.add || 0)
 
   const critChance = Math.min(1, Math.max(0, attacker.critRate / 100))
   let critMul = 1
@@ -575,6 +577,7 @@ function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'p
   dealDamage(target, amount, isTrue, dmgType)
   if (!target.alive) target.killedBy = source.uid
   emit(state, 'damage', { src: source.uid, target: target.uid, amount: Math.round(amount), means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType })
+  seasonNightmareHit(state, source, target, amount) // シーズン補正②(ナイトメア)
   return amount
 }
 
@@ -606,7 +609,7 @@ function heal(state, unit, amount) {
   if (gained > 0) {
     state.log.push(`${unit.name}は${gained}回復した`)
     emit(state, 'heal', { target: unit.uid, amount: gained })
-    seasonHealed(state, unit) // シーズン補正(ビショップ)
+    if (seasonHealed(state, unit)) recalc(state) // シーズン補正(ビショップ)
     fireCrestsOnHeal(state, unit.team)
   } else if (amount > 0) {
     emit(state, 'heal', { target: unit.uid, amount: 0 }) // 体力が満タンで増えなくても、回復の演出は流す(ログ・クレストの「回復したとき」は働かない)
@@ -950,7 +953,7 @@ function summonEarth(state, source, amount) {
 // 元いた場所(場のキャラ / 召喚物フィールド)に、入場直後の状態で戻る。召喚物フィールドが満員のときは、召喚物は選ばれない
 function reanimate(state, source, speed, opts) {
   const rng = opts?.rng || Math.random
-  const full = summonsOf(state, source).length >= SUMMON_MAX
+  const full = summonsOf(state, source).length >= seasonSummonMax(state, source.team, SUMMON_MAX)
   // 蘇生できるのは、破壊されたフォロワー(キャラクター・召喚物。アミュレットは含まない)のうち、元の速度(base.spd)がちょうど speed のもの
   const cands = state.units.filter((u) => !u.alive && !u.vanished && !u.isAmulet && u.team === source.team && Math.round(u.base.spd) === speed && !(u.field === 'summon' && full))
   if (!cands.length) { state.log.push(`【リアニメイト_${speed}】蘇生できるものがいなかった`); return null }
@@ -971,7 +974,7 @@ function reanimate(state, source, speed, opts) {
 
 // 召喚: 召喚物フィールド(最大5体)に出す。満員なら出せない(opts.overflow があるときだけ、上限を超えて出られる)
 function summon(state, source, def, opts = {}) {
-  if (!opts.overflow && summonsOf(state, source).length >= SUMMON_MAX) {
+  if (!opts.overflow && summonsOf(state, source).length >= seasonSummonMax(state, source.team, SUMMON_MAX)) {
     state.log.push(`召喚物フィールドが満員で、${def.name}は出せなかった`)
     return null
   }
@@ -1334,6 +1337,7 @@ function runEffects(state, source, effects, ctx = {}) {
     if (e.type === 'mpMax') { // 自分のMP最大値を増やす(上限 MP_CAP まで。いまのMPは変わらない)
       const mm0 = state.mpMax[source.team]
       state.mpMax[source.team] = Math.min(MP_CAP, state.mpMax[source.team] + (e.amount ?? 1))
+      seasonMpExtra(state, source.team, mm0, state.mpMax[source.team], MP_CAP)
       if (seasonMpMax(state, source.team, mm0, state.mpMax[source.team], AWAKEN_MP)) recalc(state)
       state.log.push(`MP最大値が${state.mpMax[source.team]}になった`)
       continue
@@ -1417,6 +1421,7 @@ function runEffects(state, source, effects, ctx = {}) {
         case 'countdown': { // カウントダウンを amount(負の数で減らす)だけ動かす。0になったら破壊される(カウントダウンを持つものだけ)
           if (t.countdown == null) break
           t.countdown += e.amount ?? -1
+          if ((e.amount ?? -1) < 0 && t.isAmulet && seasonCountdown(state, t.team)) recalc(state) // シーズン補正(ビショップ)
           emit(state, 'countdown', { target: t.uid, amount: e.amount ?? -1 })
           state.log.push(`${t.name}のカウントダウンが${t.countdown <= 0 ? 0 : t.countdown}になった`)
           if (t.countdown <= 0) { t.hp = 0; t.alive = false; t.killedBy = source.uid }
@@ -1687,7 +1692,7 @@ function resolveDeaths(state, opts) {
       state.deaths = (state.deaths || []).filter((d) => d.turn === state.turns)
       state.deaths.push({ turn: state.turns, team: u.team, type: u.type, atk: u.charDef?.stats?.atk ?? u.base.atk, hp: u.charDef?.stats?.hp ?? u.baseMaxHp })
       state.graveyard[u.team] += GRAVE_PER_DEATH; seasonGrave(state, u.team, GRAVE_PER_DEATH) // ユニットが破壊されると墓場が1増える
-      seasonDestroyed(state, u) // シーズン補正(ナイトメア)
+      if (seasonDestroyed(state, u)) recalc(state) // シーズン補正(ナイトメア)
       const killer = u.killedBy ? getUnit(state, u.killedBy) : null
       fire(state, 'lastWord', u, { other: killer, opts })
       // 場のキャラが倒れたら、同じチームの生き残り(自分以外)の「味方が戦闘不能になったとき」が働く
@@ -1732,7 +1737,7 @@ function accelActions(state, actor) {
 // 使えるスペル(プレイヤー能力)。自分のキャラの通常のターン中、まだ使っていない枠で、MPが足りているもの
 function spellActions(state, actor) {
   const mp = state.mp[actor.team]
-  const full = summonsOf(state, actor).length >= SUMMON_MAX
+  const full = summonsOf(state, actor).length >= seasonSummonMax(state, actor.team, SUMMON_MAX)
   return state.spells[actor.team]
     .filter((sp) => !sp.used && mp >= sp.cost)
     .filter((sp) => !(full && sp.effects.every((e) => e.type === 'summon'))) // 召喚物が満員なら、召喚だけのスペルは使えない
@@ -1809,6 +1814,7 @@ function startRound(state, opts) {
   for (const team of ['A', 'B']) {
     const mm1 = state.mpMax[team]
     state.mpMax[team] = Math.min(MP_CAP, state.mpMax[team] + 1 + (state.round === 1 && state.classTrait?.[team] === 'ドラゴン' ? 1 : 0)) // ドラゴン(クラス特性): ラウンド1の最大MP増加量+1
+    seasonMpExtra(state, team, mm1, state.mpMax[team], MP_CAP) // シーズン補正②(ドラゴン)
     seasonMpMax(state, team, mm1, state.mpMax[team], AWAKEN_MP) // シーズン補正(ドラゴン)。この後の recalc で反映される
     state.mp[team] = state.mpMax[team]
     if (state.round === EP_GRANT_ROUND) state.ep[team] = Math.min(EP_MAX, state.ep[team] + EP_GRANT)
@@ -1845,6 +1851,7 @@ function beginTurn(state, unit, opts) {
   // カウントダウン: 自分のターン開始時に1つ進み、0になったら破壊される
   if (unit.countdown != null) {
     unit.countdown -= 1
+    if (unit.isAmulet && seasonCountdown(state, unit.team)) recalc(state) // シーズン補正(ビショップ)
     emit(state, 'countdown', { target: unit.uid, amount: -1 }) // 演出: 青い球と白い光(カウントダウンが進むたび)
     if (unit.countdown <= 0) {
       state.log.push(`${unit.name}のカウントダウンが0になり、破壊された`)
@@ -1876,6 +1883,10 @@ function endTurn(state, actor) {
     fire(state, 'turnEnd', actor, {})
     resolveDeaths(state)
   }
+  for (const f of seasonFairies(state, actor.team)) { // シーズン補正②(エルフ): 自分のターン終了時に、フェアリーがすべて進化する
+    if (f.alive && !f.evolved) doEvolve(state, f, {}, true)
+  }
+  resolveDeaths(state)
   for (const u of inFireOrder(state.units)) { // 【味方のターン終了時】: 味方のキャラのターンが終わるとき、場の味方(キャラ・召喚物・アミュレット)の能力が働く
     if (!u.alive || u.team !== actor.team) continue
     fire(state, 'allyTurnEnd', u, { other: actor })
@@ -2128,9 +2139,19 @@ function doSkill(state, actor, targetUid, opts) {
       if (wasAlive) state.log.push(`【必殺】${target.name}は破壊された`)
       for (const e of state.events) if (e.type === 'damage' && e.target === target.uid && e.src === actor.uid) e.noNum = true // 必殺の破壊が働いたときは、ダメージの数字を画面に出さない(計算・ログは、そのまま)
     }
-    if (hasKw(actor, 'drain')) heal(state, actor, total)
+    if (hasKw(actor, 'drain') || seasonDrain(state, actor)) heal(state, actor, total)
   } else {
     state.log.push(`${actor.name}の「${skill.name}」!`)
+  }
+  { // シーズン補正②: ビショップの装破ダメージ(防御力の75%。防御・アーマー・耐性を無視)・ロイヤルの次回強化・ウィッチの耐性ダウン
+    const pierce = seasonPierce(state, actor, target)
+    if (pierce > 0) {
+      target.hp -= pierce; target.hpDown = 'damage'
+      if (target.hp <= 0) { target.hp = 0; target.alive = false; target.killedBy = actor.uid }
+      emit(state, 'damage', { src: actor.uid, target: target.uid, amount: pierce, means: '装破', dmgType: 'finisher' })
+      state.log.push(`【装破】${target.name}に${pierce}の装破ダメージ`)
+    }
+    if (seasonSkillHit(state, actor, target, skill)) recalc(state)
   }
   resolveDeaths(state, opts)
   if (actor.field === 'main') countLink(state, actor, opts) // 連携は場のキャラのスキルだけ数える
@@ -2181,6 +2202,7 @@ function doTrait(state, actor, action, opts) {
   recalc(state)
   state.log.push(`${actor.name}の特性【${trait.name}】(MP${trait.cost})`)
   noteAbility(state, '特性', actor.name, trait.name, trait.desc, actor.team, trait.log, actor.uid)
+  if (isEnhance(trait)) seasonEnhance(state, actor.team) // シーズン補正(ロイヤル)。エンハンス1回につき1回(下位の累積では増えない)
   // 【エンハンス】は、上位を発動すると、下位(同じキャラの、コストが低いエンハンス)もすべて発動する(汎用の仕様)。下位 → 上位の順に効果を行い、下位も、このターンは使い済みにする
   const lowers = isEnhance(trait) ? actor.traits.filter((t) => isEnhance(t) && t.id !== trait.id && t.cost < trait.cost).sort((a, b) => a.cost - b.cost) : []
   for (const lo of lowers) {
@@ -2277,6 +2299,7 @@ function applyChooseMany(prev, action, opts) {
 export function applyAction(prev, action, opts = {}) {
   if (action && action.type === 'chooseMany') return applyChooseMany(prev, action, opts)
   seasonRng = opts.rng || Math.random
+  setSeasonRng(seasonRng)
   const state = applyActionInner(prev, action, opts)
   if (state !== prev && state.active && !state.pending && !state.winner) { // 自分のターン中に自分が再出場したら、スキルを使わせずにターンを終える
     const actor = getActiveUnit(state)
