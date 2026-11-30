@@ -34,5 +34,14 @@ export function validateSpell(def, opts = {}) {
       if (e && e.choose && !['enemyOne', 'enemyFieldOne', 'enemyFollowerOne', 'enemyCharOne', 'allyFollowerOne', 'allyFieldOne'].includes(e.target)) add(`効果${i + 1}: スペルでは「対象を選ぶ(choose)」は、相手1体(enemyOne)・相手の場1体(enemyFieldOne)・相手のフォロワー1体(enemyFollowerOne)・自分のフォロワー1体(allyFollowerOne)・自分の場1体(allyFieldOne)のときだけ使えます`)
     })
   }
+  if (def.enhance != null) { // 【エンハンス_N】: { cost: N(MP。スペルのコストより大きい数), desc, log, effects: [ふつうの効果のあとに、追加で働く効果] }
+    const en = def.enhance
+    if (typeof en !== 'object' || Array.isArray(en)) add('enhance はオブジェクトで書いてください')
+    else {
+      if (typeof en.cost !== 'number' || !Number.isFinite(en.cost) || en.cost <= (def.cost ?? 0)) add('enhance.cost(MP)は、スペルのコストより大きい数字で書いてください')
+      if (!Array.isArray(en.effects) || en.effects.length === 0) add('enhance.effects は1つ以上の配列で書いてください')
+      else errs.push(...validateEffects(en.effects, `${label}のエンハンス`))
+    }
+  }
   return errs
 }

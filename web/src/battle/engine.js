@@ -175,7 +175,7 @@ export const MAX_SPELL_SLOTS = 3 // スペルセットで有効化できる回�
 
 function makeSpell(def, i) {
   markFollowers(def)
-  const sp = { slot: `sp${i}`, id: def.id, name: def.name, cost: def.cost ?? 0, baseDesc: def.desc ?? '', desc: def.desc ?? '', baseEffects: def.effects, effects: def.effects, log: def.log, onBoost: def.onBoost || null, x: def.onBoost?.startX ?? 1, used: false }
+  const sp = { slot: `sp${i}`, id: def.id, name: def.name, cost: def.cost ?? 0, baseDesc: def.desc ?? '', desc: def.desc ?? '', baseEffects: def.effects, effects: def.effects, log: def.log, onBoost: def.onBoost || null, enhance: def.enhance || null, x: def.onBoost?.startX ?? 1, used: false }
   refreshSpell(sp)
   return sp
 }
@@ -642,6 +642,20 @@ function fireCrestsOnEnter(state, u) {
       if (!source) continue
       crest.enterUsed = true
       runCrestPassive(state, crest, p, source, { other: u })
+    }
+  }
+}
+
+// クレストの【味方がアミュレットをアクトしたとき】(trigger: 'allyAmuletAct')。filter: { keyword: 'evidence' } を付けると、そのキーワード(証拠など)を持つアミュレットのアクトだけ
+function fireCrestsOnAmuletAct(state, actor, opts) {
+  if (!actor || !actor.isAmulet) return
+  for (const crest of [...(state.crests?.[actor.team] || [])]) {
+    for (const p of crest.passives) {
+      if (p.trigger !== 'allyAmuletAct') continue
+      if (p.filter?.keyword && !hasKw(actor, p.filter.keyword)) continue
+      const source = crestSource(state, crest)
+      if (!source) continue
+      runCrestPassive(state, crest, p, source, { other: actor, opts })
     }
   }
 }
@@ -1810,7 +1824,7 @@ function spellActions(state, actor) {
   return state.spells[actor.team]
     .filter((sp) => !sp.used && mp >= sp.cost)
     .filter((sp) => !(full && sp.effects.every((e) => e.type === 'summon'))) // 召喚物が満員なら、召喚だけのスペルは使えない
-    .map((sp) => ({ type: 'spell', spell: sp.slot }))
+    .flatMap((sp) => [{ type: 'spell', spell: sp.slot }, ...(sp.enhance && mp >= sp.enhance.cost ? [{ type: 'spell', spell: sp.slot, enhance: true }] : [])]) // 【エンハンス_N】: MPがNあるときは、エンハンスして使う選択肢も出る
 }
 
 // 今行動するユニットが選べる行動の一覧
@@ -2282,6 +2296,7 @@ function doTrait(state, actor, action, opts) {
   }
   runEffects(state, actor, trait.effects, { opts, chosen: action.target })
   // アミュレットの【アクト】をしたとき: 同じ側の場のキャラの【味方がアミュレットをアクトしたとき】が働く
+  if (actor.isAmulet) fireCrestsOnAmuletAct(state, actor, opts) // クレストの【味方がアミュレットをアクトしたとき】
   if (actor.isAmulet) for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team === actor.team && !x.isAmulet && x.field === 'main'))) fire(state, 'allyAmuletAct', a, { other: actor, opts })
   countCombos(state, actor, opts)
   resolveDeaths(state, opts)
@@ -2290,14 +2305,16 @@ function doTrait(state, actor, action, opts) {
 
 // スペルを使う: MPを払い、効果を行う。キャラの行動(スキル・特性)は消費しない。特性として数えられる(奥義ゲージ・コンボが増える)
 function doSpell(state, actor, action, opts) {
-  const sp = state.spells[actor.team].find((x) => x.slot === action.spell)
+  const sp0 = state.spells[actor.team].find((x) => x.slot === action.spell)
+  const enh = action.enhance && sp0.enhance ? sp0.enhance : null // 【エンハンス_N】で使うとき: コストは N、効果は「ふつうの効果 + エンハンスの効果」
+  const sp = enh ? { ...sp0, cost: enh.cost, effects: [...sp0.effects, ...enh.effects], desc: `${sp0.desc} ${enh.desc || ''}`.trim(), log: [sp0.log, enh.log].filter(Boolean).join(' ') || undefined } : sp0
   state.mp[actor.team] -= sp.cost
   state.traitCount[actor.team] += 1
-  sp.used = true
+  sp0.used = true
   // スペルブーストが起きるとき(1) スペルという能力を発動したとき(基本): 発動したスペル自身は除く、スペルセットの【スペルブースト時】持ちと、場の【スペルブースト時】持ちのキャラが、1回スペルブーストする
   //   (2) 「スペルブーストする」という能力が働いたとき → runEffects の boost / boostPick
   state.boost[actor.team] += 1
-  boostSpells(state, actor.team, 1, sp)
+  boostSpells(state, actor.team, 1, sp0)
   boostFieldUnits(state, actor.team, 1)
   state.log.push(`${actor.team === 'A' ? '自分' : '相手'}のスペル【${sp.name}】(MP${sp.cost})`)
   state.casting = sp.name

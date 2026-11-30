@@ -2053,6 +2053,15 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
             >
               ✦{sp.name}(MP{sp.cost}){!usable ? ` ${why}` : ''}
             </button>
+            {sp.enhance && ( // 【エンハンス_N】: MPがNあるとき、エンハンスして使う
+              <button
+                onClick={() => act({ type: 'spell', spell: sp.slot, enhance: true })}
+                disabled={!spellActs.some((a) => a.spell === sp.slot && a.enhance)}
+                style={{ ...buttonStyle(false, !spellActs.some((a) => a.spell === sp.slot && a.enhance)), marginLeft: 6, padding: '6px 10px', fontSize: 13 }}
+              >
+                【エンハンス_{sp.enhance.cost}】(MP{sp.enhance.cost})
+              </button>
+            )}
             <button type="button" aria-label="Wikiで見る" title="Wikiで見る" onClick={() => setWikiSpell(sp.id)} style={{ ...buttonStyle(false, false), marginLeft: 6, padding: '2px 9px', fontSize: 13, borderRadius: 999 }}>?</button>{/* 説明は長いので出さず、Wikiへ */}
           </div>
         )
