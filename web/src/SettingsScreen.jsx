@@ -99,7 +99,7 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
   // マスターパスワードの機能: シーズン補正の付け替え(自分・相手)。null=編成から自動
   const [seasonOv, setSeasonOv] = useState(loadSeasonOverride)
   const toggleSeason = (who, c) => setSeasonOv((o) => { const cur = o[who] || []; const next = { ...o, [who]: cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c] }; saveSeasonOverride(next); return next })
-  const autoSeason = (who) => setSeasonOv((o) => { const next = { ...o, [who]: o[who] ? null : [] }; saveSeasonOverride(next); return next })
+  const setSeasonList = (who, list) => setSeasonOv((o) => { const next = { ...o, [who]: list }; saveSeasonOverride(next); return next }) // null=自動 / []=無効(補正なし) / [クラス…]=そのクラスだけ有効
   const [leaving, setLeaving] = useState(false)
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -195,7 +195,8 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
                 ))}
                 {r.type === 'season' && (
                   <span className="st-seg" role="group" aria-label={r.label}>
-                    <button type="button" aria-pressed={!seasonOv[r.who]} className={!seasonOv[r.who] ? 'on' : ''} onClick={() => autoSeason(r.who)}>自動</button>
+                    <button type="button" aria-pressed={!seasonOv[r.who]} className={!seasonOv[r.who] ? 'on' : ''} onClick={() => setSeasonList(r.who, null)}>自動</button>
+                    <button type="button" aria-pressed={!!seasonOv[r.who] && !seasonOv[r.who].length} className={seasonOv[r.who] && !seasonOv[r.who].length ? 'on' : ''} onClick={() => setSeasonList(r.who, [])}>無効</button>
                     {SEASON_CLASSES.map((c) => { const on = !!seasonOv[r.who]?.includes(c); return <button key={c} type="button" aria-pressed={on} className={on ? 'on' : ''} onClick={() => toggleSeason(r.who, c)}>{c}</button> })}
                   </span>
                 )}
