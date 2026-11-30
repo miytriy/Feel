@@ -52,6 +52,7 @@
   { "id": "royal_09", "name": "常在戦場・カゲミツ", "class": "ロイヤル", "rarity": "legend", "rotation": "1" },
   { "id": "royal_10", "name": "王断の天宮・スタチウム", "class": "ロイヤル", "rarity": "gold", "rotation": "1" },
   { "id": "royal_10_01", "name": "無垢なる新聞売り", "class": "ロイヤル", "rarity": "bronze", "rotation": "10" },
+  { "id": "royal_10_02", "name": "安穏の好事家", "class": "ロイヤル", "rarity": "gold", "rotation": "10" },
   { "id": "royal_11", "name": "卓越のルミナスメイジ", "class": "ロイヤル", "rarity": "silver", "rotation": "1" },
   { "id": "royal_12", "name": "レヴィオンの迅雷・アルベール", "class": "ロイヤル", "rarity": "legend", "rotation": "1" },
   { "id": "royal_13", "name": "ピースディーラー・エルネスタ", "class": "ロイヤル", "rarity": "bronze", "rotation": "1" },
