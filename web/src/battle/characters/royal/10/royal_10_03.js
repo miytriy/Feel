@@ -10,13 +10,13 @@ export default {
   passives: [
     'rush', // 【突進】
     {
-      // 自分が【証拠】アミュレットを【アクト】したとき: 攻撃力と体力を入れ替えてから、+50/+0
+      // 自分が【証拠】アミュレットを【アクト】したとき: 攻撃力と体力を入れ替えてから、+100/+0
       name: '常時', trigger: 'allyAmuletAct', filter: { keyword: 'evidence' },
-      desc: '自分が証拠・アミュレットを【アクト】したとき、これの攻撃力と体力を入れ替える。これは+50/+0する。',
-      log: 'これの攻撃力と体力を入れ替える。これは+50/+0する。',
+      desc: '自分が証拠・アミュレットを【アクト】したとき、これの攻撃力と体力を入れ替える。これは+100/+0する。',
+      log: 'これの攻撃力と体力を入れ替える。これは+100/+0する。',
       effects: [
         { type: 'swapStats', target: 'self' },
-        { type: 'buff', stat: 'atk', flat: 50, target: 'self' }, // turns を省く = 戦闘中ずっと
+        { type: 'buff', stat: 'atk', flat: 100, target: 'self' }, // turns を省く = 戦闘中ずっと
       ],
     },
     {
