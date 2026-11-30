@@ -700,7 +700,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       {fx && fx.kind === 'damage' && fx.finisher && <FinisherB key={`fb-${tick}`} />}
       {fx && fx.kind === 'buff' && <BuffFx key={`bfx-${tick}`} big={big} />}
       {fx && fx.kind === 'summon' && <SummonFx key={`smfx-${tick}`} big={big} />}
-      {fx && fx.kind === 'swap' && <SwapFx key={`swfx-${tick}`} big={big} atk={fx.atk} hp={fx.hp} />}
+      {fx && (fx.kind === 'swap' || fx.swap) && <SwapFx key={`swfx-${tick}`} big={big} atk={fx.atk} hp={fx.hp} />}
       {fx && fx.kind === 'keyword' && (
         // 強化・能力付与のエフェクト: カードの周りに光(強化=金 / 付与=水色)が広がり、記号(▲ / ✦)が昇る
         <span key={`aura-${tick}`} aria-hidden="true" data-testid="fx-keyword" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 7 }}>
@@ -1942,9 +1942,10 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       if (main.length) parts.push({ text: `${main.reduce((a, x) => a + x.amount, 0)}${crit ? '!!' : ''}`, dmgType: main[0].dmgType || 'physical' })
       return { kind: 'damage', text: parts.map((x) => x.text).join(' '), crit, parts, finisher: fin.length > 0 || allDmg.some((x) => x.means === '必殺'), hasMain: main.length > 0 || allDmg.some((x) => x.means !== '必殺') } // 数字を出さないときも、演出(鎌・光)は出す
     }
-    if (ev.type === 'buff') { // 強化: ステータスは文字ではなくアイコンで見せる(アイコンがないステータスだけ、文字のまま)
+    if (ev.type === 'buff' || (ev.type === 'swap' && mine.some((x) => x.type === 'buff'))) { // 強化: ステータスは文字ではなくアイコンで見せる(アイコンがないステータスだけ、文字のまま)
       const bs = mine.filter((x) => x.type === 'buff')
-      return { kind: 'buff', text: bs.map((x) => `${x.text}↑`).join(' '), buffs: bs.map((x) => ({ stat: x.stat, label: String(x.text).split(' ')[0], val: String(x.text).split(' ').slice(1).join(' ') })) }
+      const sw = mine.find((x) => x.type === 'swap') // 入れ替え + 強化(「入れ替える。これは+100/+0する」など)は、強化のエフェクトを下、入れ替えのエフェクトを上に重ねて流す
+      return { kind: 'buff', swap: !!sw, atk: sw?.atk, hp: sw?.hp, text: bs.map((x) => `${x.text}↑`).join(' '), buffs: bs.map((x) => ({ stat: x.stat, label: String(x.text).split(' ')[0], val: String(x.text).split(' ').slice(1).join(' ') })) }
     }
     if (ev.type === 'keyword') return { kind: 'buff', text: mine.filter((x) => x.type === 'keyword').map((x) => `【${x.label}】`).join('') + '獲得', buffs: [] } // 能力付与のエフェクトは廃止。強化のエフェクトと同じ(水色の枠・✦は出さない)
     if (ev.type === 'evolve') return { kind: 'evolve', text: '' } // 進化: 光の柱・光の輪・舞い上がる光

@@ -29,6 +29,7 @@ const LIST = [
   ['回復', '緑の大きな数字。白い光の球が広がり、緑の球になって消える。', 1350, (p) => ({ unit: { ...baseUnit, hp: 100 }, fx: p ? { kind: 'heal', text: '+30' } : null })],
   ['強化', '攻撃力などが上がる。', 900, (p) => ({ unit: baseUnit, fx: p ? { kind: 'buff', text: '攻撃力+30↑', buffs: [{ stat: 'atk', label: '攻撃力', val: '+30' }] } : null })],
   ['攻撃力・体力の入れ替え', '参考動画の再現(11/29)。青い半円が左から上をまわって右へ、赤い半円が右から上をまわって左へ、円を描くように入れ替わる(約0.5秒)。強化の演出は含まない(動画では同時に流れていた)。', 520, (p) => ({ unit: baseUnit, fx: p ? { kind: 'swap', text: '' } : null })],
+  ['入れ替え + 強化', '攻撃力・体力を入れ替えて、さらに強化もするとき。強化のエフェクトを下、入れ替えのエフェクトを上に重ねて流す。', 900, (p) => ({ unit: baseUnit, fx: p ? { kind: 'buff', swap: true, atk: 30, hp: 60, text: '攻撃力+100↑', buffs: [{ stat: 'atk', label: '攻撃力', val: '+100' }] } : null })],
   ['能力付与', '【守護】などの能力を得る。', 900, (p) => ({ unit: baseUnit, fx: p ? { kind: 'keyword', text: '【守護】獲得' } : null })],
   ['召喚', 'ユニットが場に出る。', 800, (p) => ({ unit: baseUnit, fx: p ? { kind: 'summon', text: '登場!' } : null })],
   ['攻撃を防ぐ', 'バリアや回避で、ダメージが入らない。', 800, (p) => ({ unit: baseUnit, fx: p ? { kind: 'block', text: '' } : null })],
