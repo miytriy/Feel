@@ -476,7 +476,7 @@ export function KeywordIcons({ keys, big, flagTick = 0 }) {
   // どのカードも同じ位相で切り替わるよう、いまの時刻から開始位置をそろえる
   const [phase] = useState(() => (Date.now() % total) / 1000) // 出した時に1回だけ決める(再描画で動きが飛ばないように)
   return (
-    <span aria-hidden="true" data-testid="kw-icons" style={{ position: 'absolute', left: '50%', bottom: big ? -10 : -8, width: size, height: size, marginLeft: -size / 2, zIndex: 5, pointerEvents: 'none', filter: burst ? undefined : 'drop-shadow(0 1px 2px rgba(0,0,0,0.7))' }}>
+    <span aria-hidden="true" data-testid="kw-icons" style={{ position: 'absolute', left: '50%', bottom: big ? -10 : -8, width: size, height: size, marginLeft: -size / 2, zIndex: 3, pointerEvents: 'none', filter: burst ? undefined : 'drop-shadow(0 1px 2px rgba(0,0,0,0.7))' }}>
       {keys.map((k, i) => {
         const { Icon } = KW_ICONS[k]
         return (
