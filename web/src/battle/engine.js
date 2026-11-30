@@ -979,7 +979,7 @@ function summonEarth(state, source, amount) {
   const nu = summon(state, source, EARTH_SHARD, { overflow: true })
   if (!nu) return null
   let total = amount
-  for (const o of olds) { total += o.earthCount || 0; vanishUnit(state, o) }
+  for (const o of olds) { total += o.earthCount || 0; if (o.uid === state.active && state.activeKind !== 'accel') state.handoff = nu.uid; vanishUnit(state, o) }
   nu.earthCount = total
   if (olds.length) state.log.push(`土の印アミュレットが1つにまとまった(土の印 ${total})`)
   recalc(state)
@@ -1027,7 +1027,7 @@ function summon(state, source, def, opts = {}) {
   emit(state, 'summon', { target: u.uid, name: def.name, team: u.team })
   if (evOlds.length) { // 新しい証拠アミュレットが出たら、古いものを消滅させ、その数をすべて新しいものにうつす
     let total = u.evidenceCount || 0
-    for (const o of evOlds) { total += o.evidenceCount || 0; vanishUnit(state, o) }
+    for (const o of evOlds) { total += o.evidenceCount || 0; if (o.uid === state.active && state.activeKind !== 'accel') state.handoff = u.uid; vanishUnit(state, o) }
     u.evidenceCount = total
     state.log.push(`証拠アミュレットが1つにまとまった(証拠 ${total})`)
     syncEvidence(state)
@@ -1919,6 +1919,7 @@ function startRound(state, opts) {
 }
 
 function beginTurn(state, unit, opts) {
+  state.handoff = null
   state.actionsThisTurn = 0
   state.turnSeq = (state.turnSeq || 0) + 1 // ターンの通し番号(oncePerTurn の能力が、ターンごとに1回までを数えるため)
   emit(state, 'turn', { uid: unit.uid, name: unit.name, team: unit.team })
@@ -1956,6 +1957,30 @@ function beginTurn(state, unit, opts) {
   fire(state, 'turnStart', unit, { opts }) // 【自分のターン開始時】(バリア_N など)
   if (!unit.hasActed && !unit.noFanfare) fire(state, 'fanfare', unit, { opts, allowPending: true }) // 最初のターン開始時だけ(選ぶ効果は、プレイヤーが選ぶまで待つ)
   resolveDeaths(state, opts)
+}
+
+// 行動中のアミュレット(証拠・土の印)が、新しいものに統合されて消えたとき: ターンは終わらず、新しいアミュレットが引き継いで、またアクトできる
+// (アクトしたかどうかは、アミュレット1つずつ数える。新しいものは、まだ何もしていない)
+function takeOver(state) {
+  const id = state.handoff
+  state.handoff = null
+  if (!id || state.winner) return null
+  const nu = getUnit(state, id)
+  if (!nu || !nu.alive) return null
+  state.active = nu.uid
+  state.activeKind = 'main'
+  nu.usedTraits = []
+  nu.skillsThisTurn = 0
+  state.actionsThisTurn = 0
+  recalc(state)
+  return nu
+}
+function afterVanishedActor(state, opts) {
+  const nu = takeOver(state)
+  if (!nu) return advance(state, opts)
+  const acts = legalActions(state)
+  if (acts.length === 1 && acts[0].type === 'endTurn' && !state.keepTurn?.[nu.team]) { endTurn(state, nu); return advance(state, opts) }
+  return state
 }
 
 function endTurn(state, actor) {
@@ -2461,7 +2486,8 @@ function applyActionInner(prev, action, opts = {}) {
     }
     if (p.trigger && p.nextPassive != null) fire(state, p.trigger, actor, { opts, allowPending: true }, p.nextPassive) // 続きのパッシブ
     if (!state.pending) resolveDeaths(state, opts)
-    if (checkWinner(state) || !actor.alive) return advance(state, opts)
+    if (checkWinner(state)) return advance(state, opts)
+    if (!actor.alive) return afterVanishedActor(state, opts)
     if (p.spell) return state // スペルのあとも、そのキャラのターンは続く
     const acts = legalActions(state)
     if (acts.length === 1 && acts[0].type === 'endTurn') {
@@ -2490,7 +2516,8 @@ function applyActionInner(prev, action, opts = {}) {
     state.actionsThisTurn += 1
     if (action.type === 'trait') doTrait(state, actor, action, opts)
     else doEvolve(state, actor, opts)
-    if (checkWinner(state) || !actor.alive) return advance(state, opts)
+    if (checkWinner(state)) return advance(state, opts)
+    if (!actor.alive) return afterVanishedActor(state, opts)
     const actions = legalActions(state)
     if (actions.length === 1 && actions[0].type === 'endTurn') {
       endTurn(state, actor)
