@@ -1279,6 +1279,7 @@ function runEffects(state, source, effects, ctx = {}) {
       const amount = e.amount ?? -1
       if (!addEvidence(state, source.team, source, amount)) { state.log.push('場に証拠がなかった'); continue }
       state.log.push(`証拠が${amount >= 0 ? '+' : ''}${amount}(${state.evidence[source.team]})`)
+      emit(state, 'evidence', { amount }) // 証拠の数が変わったことを、画面に見せる(数字が減ってから、次の演出に進む)
       continue
     }
     if (e.type === 'earthSummon') { // 土の印アミュレットを召喚する(amount = 新しいアミュレットの最初の数)

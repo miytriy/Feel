@@ -1209,6 +1209,28 @@ function groupEnd(events, i) {
 // 【必殺】の追加ダメージがあるとき、スキルのダメージの直前に、必殺の演出の前半(黒紫の球 → 鎌 → 白い雲)を挟む。後半(閃光・破片・光の筋)は、そのあとのダメージの再生と一緒に出る
 // 倒れた相手の破壊・消滅の演出は、その相手に最後にダメージが入った直後に出す。間に別のダメージ・能力の表示がはさまると、
 // 「HPが0のまま、しばらく待ってから破壊の演出が出る」「破壊が別のタイミングで出直す」ように見えるため(盤面の状態は、ダメージの時点のものを使う)
+// 同じ出来事(証拠アミュレットのアクトなど)に反応して、複数のユニットが入れ替わるとき: 「能力の表示 → 入れ替え → 強化」が1体ずつ続くのを、
+// 「能力の表示すべて → 入れ替え・強化(まとめて一気に)」に並べ替える。移した能力の表示は、入れ替わる前の盤面で見せる
+function gatherSwaps(evs) {
+  const out = []
+  for (let i = 0; i < evs.length; i++) {
+    const segs = []
+    let j = i
+    while (j < evs.length && evs[j].type === 'ability' && evs[j + 1] && evs[j + 1].type === 'swap') {
+      let k = j + 2
+      while (evs[k] && evs[k].type === 'buff' && evs[k].target === evs[j + 1].target) k++
+      segs.push([j, k]) // [能力の表示, 入れ替え, (強化)...] = evs[j .. k-1]
+      j = k
+    }
+    if (segs.length < 2) { out.push(evs[i]); continue }
+    const first = evs[segs[0][0]]
+    out.push(first)
+    for (const [a] of segs.slice(1)) out.push({ ...evs[a], units: first.units, logLen: first.logLen, mp: first.mp, ep: first.ep })
+    for (const [a, b] of segs) for (let m = a + 1; m < b; m++) out.push(evs[m])
+    i = j - 1
+  }
+  return out
+}
 function pullDestroy(evs) {
   const out = evs.slice()
   const moves = []
@@ -1304,7 +1326,7 @@ function reorderBoost(evs) {
 export const VANISH_SLOW = 1 // 消滅エフェクトの長さの倍率。1 = 0.9秒(ルール画面と同じ基準・56コマで約62fps)。EFFECTS.mdの基準値。
 // 対戦の最初の盤面にも、「起きたこと」(最初のターンのファンファーレ・召喚など)がある。戦闘開始の画面が終わってから、ここから再生する(最初から展開済みで始まらないように)
 const initialPlay = (st) => {
-  const evs = insertFinisher(reorderBoost(pullDestroy(foldEnterKeywords((st && st.events) || []))))
+  const evs = insertFinisher(reorderBoost(gatherSwaps(pullDestroy(foldEnterKeywords((st && st.events) || [])))))
   return evs.length ? { events: evs, i: 0, prevActive: null, prevAbility: null, prevUnits: null } : null
 }
 const SWAP_APPLY_MS = 300 // 攻撃力・体力の入れ替え(SwapFx): 青と赤の光が入れ替わり、閃光が出る時に、数字が切り替わる
@@ -1316,7 +1338,7 @@ const ABILITY_LIGHT_RATIO = 0.3 // 能力の表示のすぐあとの強化(動�
 const ABILITY_DMG_RATIO = 0.55 // 能力の表示のすぐあとのダメージ(動画: 旗の光 → 次の周まで約0.65秒)
 // 演出の長さが決まっている(参考動画の再現で、動きの長さが固定の)ものは、待ち時間で短く・長くしない。短くすると、演出が途中で切れる
 const FIXED_MS = new Set(['swap', 'vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
-const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 1000, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300 }
+const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 1000, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300, evidence: 450 }
 
 // 案内所 → CPU戦 → チーム を通って来たとき(flow)は、levelInit / teamInit / spellsInit が渡され、すぐ対戦が始まる。onBackLevel: レベルを選ぶ画面へ / onBackTeam: チームを選ぶ画面へ
 // DPTテスト場(自分で操作して測る): いまの計測値。合計ダメージ ÷ 自分のターン数
@@ -1645,7 +1667,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     try { const d = collectHistory(state, next); setHist((h) => addHistory(h, d)) } catch (e) { console.error('バトルログの集計に失敗', e) } // 失敗しても、対戦は止めない
     try { addEvents(statsRef.current, next.events || [], (uid) => next.units.find((u) => u.uid === uid)) } catch (e) { console.error('キャリアの集計に失敗', e) } // 記録が失敗しても、対戦は止めない
     if (dptMode && dptMode.refill !== false) for (const u of next.units) if (u.team === OPP() && !next.winner) { if (!u.alive) { u.alive = true; u.vanished = false } u.hp = u.maxHp } // DPTテスト場: 的は、行動のたびに満タンへ戻す(再生は、イベントの記録のとおり)
-    const evs = insertFinisher(reorderBoost(pullDestroy(foldEnterKeywords(next.events || []))))
+    const evs = insertFinisher(reorderBoost(gatherSwaps(pullDestroy(foldEnterKeywords(next.events || [])))))
     setPlay(evs.length ? { events: evs, i: 0, prevActive: state?.active ?? null, prevAbility: state?.lastAbility ?? null, prevUnits: state?.units ?? null } : null)
     setState(next)
   }
