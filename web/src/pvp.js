@@ -2,6 +2,7 @@
 // 切れたら自動でつなぎ直し、認証し直すと、サーバーが「続きの状態」(start resume)を送ってくれる。
 import { auth } from './firebase.js'
 import { getAllCharsToken } from './api.js'
+import { mySeasonOverride } from './seasonOverride.js'
 
 const apiUrl = () => import.meta.env.VITE_API_URL || ''
 export const pvpUrl = () => {
@@ -68,9 +69,9 @@ export function createPvpClient() {
 
   return {
     on(f) { subs.add(f); return () => subs.delete(f) },
-    create(team, format) { pendingFirst = { type: 'create', team, format, unlock: getAllCharsToken() }; closedByUs = false; open() },
-    join(code, team) { pendingFirst = { type: 'join', code, team, unlock: getAllCharsToken() }; closedByUs = false; open() },
-    queue(team, ranked = false, format) { pendingFirst = { type: 'queue', team, ranked, format, unlock: ranked ? '' : getAllCharsToken() }; closedByUs = false; open() }, // ランダムマッチの待ち行列に入る(ranked=true がランク)
+    create(team, format) { pendingFirst = { type: 'create', team, format, unlock: getAllCharsToken(), season: mySeasonOverride() }; closedByUs = false; open() },
+    join(code, team) { pendingFirst = { type: 'join', code, team, unlock: getAllCharsToken(), season: mySeasonOverride() }; closedByUs = false; open() },
+    queue(team, ranked = false, format) { pendingFirst = { type: 'queue', team, ranked, format, unlock: ranked ? '' : getAllCharsToken(), season: ranked ? null : mySeasonOverride() }; closedByUs = false; open() }, // ランダムマッチの待ち行列に入る(ranked=true がランク)
     cancelQueue() { raw({ type: 'queue-cancel' }) },
     action(action) { raw({ type: 'action', action }) },
     surrender() { raw({ type: 'surrender' }) },

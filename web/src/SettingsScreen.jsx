@@ -1,4 +1,5 @@
 import { getAllCharsToken, enableAllChars, clearAllChars } from './api.js'
+import { loadSeasonOverride, saveSeasonOverride, seasonAllowed, SEASON_CLASSES } from './seasonOverride.js'
 import { useEffect, useRef, useState } from 'react'
 import { C, FONT, DISPLAY, useRemembered } from './ui.js'
 import { IconClose, IconAgents, IconRules } from './icons.jsx'
@@ -95,6 +96,10 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
     try { await enableAllChars(apw.trim()); setAllOn(true); setApw('') } catch (e) { setApwMsg(e.message || 'うまくいきませんでした') }
     setApwBusy(false)
   }
+  // マスターパスワードの機能: シーズン補正の付け替え(自分・相手)。null=編成から自動
+  const [seasonOv, setSeasonOv] = useState(loadSeasonOverride)
+  const toggleSeason = (who, c) => setSeasonOv((o) => { const cur = o[who] || []; const next = { ...o, [who]: cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c] }; saveSeasonOverride(next); return next })
+  const autoSeason = (who) => setSeasonOv((o) => { const next = { ...o, [who]: o[who] ? null : [] }; saveSeasonOverride(next); return next })
   const [leaving, setLeaving] = useState(false)
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -112,6 +117,7 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
         { type: 'choice', label: 'ユニットの行動手段がひとつも無いとき、自動でターンを終了する', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.autoEnd === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, autoEnd: k === 'on' }) },
         { type: 'choice', label: '軽い演出(回復・強化・カウントダウンなど)は、終わるのを待たずに次の演出を流す(試験)', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.overlap === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, overlap: k === 'on' }) },
         { type: 'allchars', label: 'カジュアルで全キャラを使う(マスターパスワード)' },
+        ...(unlockLevel >= 1 || allOn || seasonAllowed() ? [{ type: 'season', who: 'mine', label: 'シーズン補正の付け替え: 自分(マスターパスワード)' }, { type: 'season', who: 'enemy', label: 'シーズン補正の付け替え: 相手(CPU戦・テスト戦のみ)' }] : []),
       ],
       note: 'この端末のブラウザに保存されます。',
     },
@@ -187,6 +193,12 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
                     {apwMsg && <span className="st-bad">{apwMsg}</span>}
                   </span>
                 ))}
+                {r.type === 'season' && (
+                  <span className="st-seg" role="group" aria-label={r.label}>
+                    <button type="button" aria-pressed={!seasonOv[r.who]} className={!seasonOv[r.who] ? 'on' : ''} onClick={() => autoSeason(r.who)}>自動</button>
+                    {SEASON_CLASSES.map((c) => { const on = !!seasonOv[r.who]?.includes(c); return <button key={c} type="button" aria-pressed={on} className={on ? 'on' : ''} onClick={() => toggleSeason(r.who, c)}>{c}</button> })}
+                  </span>
+                )}
                 {r.type === 'choice' && (
                   <span className="st-seg" role="radiogroup" aria-label={r.label}>
                     {r.options.map((o) => (

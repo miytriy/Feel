@@ -28,7 +28,9 @@ export function seasonClassesOf(defs) {
   for (const d of defs || []) if (d && !d.amulet && SEASON_BONUS[d.class] && !out.includes(d.class)) out.push(d.class)
   return out
 }
-export const newSeason = (defs) => ({ classes: seasonClassesOf(defs), elf: 0, royal: 0, dragonAwake: false, grave: 0, witchTurn: -1, witchCnt: 0, bishopTurn: -1, a: { elf: 0, royal: 0, witch: 0, dragon: 0, nightmare: 0, bishop: 0, nemesis: 0 } })
+// 付け替え(マスターパスワード権限): 配列ならそのクラスだけ(正しいクラス名のみ・重複なし)、null なら編成から自動
+export const sanitizeSeason = (list) => (Array.isArray(list) ? SEASON_CLASSES.filter((c) => list.includes(c)) : null)
+export const newSeason = (defs, override = null) => ({ classes: sanitizeSeason(override) || seasonClassesOf(defs), elf: 0, royal: 0, dragonAwake: false, grave: 0, witchTurn: -1, witchCnt: 0, bishopTurn: -1, a: { elf: 0, royal: 0, witch: 0, dragon: 0, nightmare: 0, bishop: 0, nemesis: 0 } })
 export const seasonHas = (state, team, cls) => !!state.season?.[team]?.classes.includes(cls)
 
 // ステータス計算に足す補正(recalc から呼ぶ)。{ stat, pct } の一覧を返す

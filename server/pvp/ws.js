@@ -23,6 +23,8 @@ export function attachPvp({ server, auth, db, allowedOrigins = [], config, requi
   let connections = 0
   // マスターパスワードの機能「カジュアルで全キャラを使う」: 端末が持っている通行証を、サーバーが確かめる(ランクでは使えない)
   const allCharsOk = (m, ranked) => { try { return !ranked && !!masterPassword && typeof m.unlock === 'string' && m.unlock.length > 0 && checkToken(m.unlock, masterPassword) } catch { return false } }
+  // マスターパスワードの機能「シーズン補正の付け替え」: 通行証が正しいカジュアルだけ。クラス名の確認はエンジンがする
+  const seasonOf = (m, ranked) => (allCharsOk(m, ranked) && Array.isArray(m.season) ? m.season.slice(0, 8).map(String) : null)
   const ownErr = (msg, guest) => (guest && msg.startsWith('所持していないキャラ') ? 'アカウントがないため、使えるキャラがありません。ログインするか、設定のマスターパスワードで「カジュアルで全キャラを使う」をオンにしてください' : msg)
   // 対戦ルール(形式)の指定。省略はローテーション。遊べないルールなら null
   const formatOf = (reg, f) => { const k = f == null ? reg.rotations.DEFAULT_FORMAT : String(f); const F = reg.rotations.FORMATS[k]; return F && F.open !== false ? k : null }
@@ -151,6 +153,7 @@ export function attachPvp({ server, auth, db, allowedOrigins = [], config, requi
           const built = buildTeam(reg, m.team, { owned: own ? (data.owned || {}) : null, enh: data.enh || {}, relicData: data, format })
           if (built.error) return fail(ownErr(built.error, guest))
           built.owned = own ? (data.owned || {}) : null
+          built.season = seasonOf(m, ranked)
           const bp = ({ ...emptyRank(), ...(data.rank || {}) }).bp
           queue.set(uid, { uid, name, built, bp, ranked, format, since: Date.now(), reg })
           reply({ type: 'queued', bp: ranked ? bp : null, ranked, format, count: queue.size })
@@ -168,6 +171,7 @@ export function attachPvp({ server, auth, db, allowedOrigins = [], config, requi
           const built = buildTeam(reg, m.team, { owned: own ? (data.owned || {}) : null, enh: data.enh || {}, relicData: data, format })
           if (built.error) return fail(ownErr(built.error, guest))
           built.owned = own ? (data.owned || {}) : null
+          built.season = seasonOf(m, false)
           let room
           if (m.type === 'create') {
             let code; do { code = makeCode() } while (rooms.has(code))
