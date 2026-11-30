@@ -995,7 +995,9 @@ function reanimate(state, source, speed, opts) {
 
 // 召喚: 召喚物フィールド(最大5体)に出す。満員なら出せない(opts.overflow があるときだけ、上限を超えて出られる)
 function summon(state, source, def, opts = {}) {
-  if (!opts.overflow && summonsOf(state, source).length >= seasonSummonMax(state, source.team, SUMMON_MAX)) {
+  const isEvidence = (def.passives || []).includes('evidence') // 【証拠】アミュレット: 場にすでにあれば、新しいものに1つにまとまる(古いものは消滅するので、満員でも出せる)
+  const evOlds = isEvidence ? evidenceAmulets(state, source.team) : []
+  if (!opts.overflow && !evOlds.length && summonsOf(state, source).length >= seasonSummonMax(state, source.team, SUMMON_MAX)) {
     state.log.push(`召喚物フィールドが満員で、${def.name}は出せなかった`)
     return null
   }
@@ -1004,6 +1006,13 @@ function summon(state, source, def, opts = {}) {
   applyClassTrait(u, state.classTrait?.[source.team])
   state.units.push(u)
   emit(state, 'summon', { target: u.uid, name: def.name, team: u.team })
+  if (evOlds.length) { // 新しい証拠アミュレットが出たら、古いものを消滅させ、その数をすべて新しいものにうつす
+    let total = u.evidenceCount || 0
+    for (const o of evOlds) { total += o.evidenceCount || 0; vanishUnit(state, o) }
+    u.evidenceCount = total
+    state.log.push(`証拠アミュレットが1つにまとまった(証拠 ${total})`)
+    syncEvidence(state)
+  }
   state.log.push(state.casting ? `スペル【${state.casting}】で${def.name}を${u.isAmulet ? '設置' : '召喚'}した` : `${source.name}は${def.name}を${u.isAmulet ? '設置' : '召喚'}した`)
   if (opts.defer) return u // 複数を一気に召喚するとき: 全員が出てから、場に出たときの能力・付与を働かせる(afterEnter)
   afterEnter(state, u)
