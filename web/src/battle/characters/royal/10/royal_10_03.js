@@ -8,6 +8,7 @@ export default {
   stats: { hp: 604, atk: 512, def: 200, spd: 14 },
   skill: { name: '攻撃', stat: 'atk', type: 'physical', mult: 1.0 }, // 相手単体に攻撃力100%分の物理ダメージ
   passives: [
+    'rush', // 【突進】
     {
       // 自分が【証拠】アミュレットを【アクト】したとき: 攻撃力と体力を入れ替えてから、+50/+0
       name: '常時', trigger: 'allyAmuletAct', filter: { keyword: 'evidence' },
