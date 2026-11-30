@@ -57,6 +57,7 @@ export const KEYWORDS = {
   barrier: { label: 'バリア', desc: '攻撃を一回0ダメージにして壊れる' },
   noAttackFollower: { label: 'フォロワーを攻撃できない', desc: 'スキルでフォロワー(キャラ・召喚物)を攻撃できない(攻撃できる相手がいないので、スキルを発動できない)' },
   silence: { label: 'スキル発動不可', desc: 'スキルを発動できない' },
+  evidence: { label: '証拠', desc: '証拠を持つアミュレットをアクトすることで、最も近い味方1体の行動順が5%アップする。自分の場の証拠の数は合算され、これは相手の能力で選ばれない' },
   earthSign: { label: '土の印', desc: '自分の場の土の印の数は合算される。土の印は土の秘術によって消費される。これは能力で破壊できず、相手の能力で選ばれない' },
 }
 // 能力名を【】でかこむ。『ファンファーレ【コンボ_3】』のように中に【】があるときは、【ファンファーレ】【コンボ_3】と分けて並べる
@@ -163,7 +164,8 @@ function makeUnit(def, team, index, field = 'main', uid = null) {
     evolvable: !(field === 'summon' && def.amulet) && def.evolvable !== false, evolved: false, charDef: def, // 召喚物も進化できる(アミュレットだけ進化しない)。def: 「自分と同じキャラを召喚」のために元の定義を持つ
     accel: def.accelerate ? makeAccel(def.accelerate) : null,
     countdown: def.countdown ?? null,
-    comboCount: 0, boost: 0, earthCount: 0, // earthCount: 【土の印】アミュレットに溜まっている土の印の数
+    comboCount: 0, boost: 0, earthCount: 0, evidenceCount: keywords.includes('evidence') ? (def.evidence ?? 1) : 0, // evidenceCount: 【証拠】アミュレットが持つ証拠の数(最初は1)
+     // earthCount: 【土の印】アミュレットに溜まっている土の印の数
     buffs: [], usedTraits: [],
     hasActed: false, alive: true, deathHandled: false, killedBy: null,
   }
@@ -331,7 +333,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
   const state = {
     units, classTrait, season: { A: newSeason(teamADefs), B: newSeason(teamBDefs) }, ctCarry: { A: { boost: 0, earth: 0 }, B: { boost: 0, earth: 0 } }, totalAV: 0, round: 0, turns: 0, actionsThisTurn: 0,
     mp: { A: 0, B: 0 }, mpMax: { A: 0, B: 0 }, ep: { A: 0, B: 0 },
-    faith: { A: 0, B: 0 }, boost: { A: 0, B: 0 }, earth: { A: 0, B: 0 }, crests: { A: [], B: [] }, graveyard: { A: 0, B: 0 },
+    faith: { A: 0, B: 0 }, boost: { A: 0, B: 0 }, earth: { A: 0, B: 0 }, evidence: { A: 0, B: 0 }, crests: { A: [], B: [] }, graveyard: { A: 0, B: 0 },
     link: { A: 0, B: 0 }, traitCount: { A: 0, B: 0 }, summonSeq: Math.max(startSummons.A, startSummons.B), pending: null,
     active: null, activeKind: null, winner: null, log: ['バトル開始!'],
     comboReset: { A: null, B: null }, comboCount: { A: 0, B: 0 },
@@ -367,13 +369,14 @@ const inFireOrder = (list) => [...list].sort((a, b) => (a.isAmulet ? 1 : 0) - (b
 const summonsOf = (state, u) => state.units.filter((x) => x.alive && x.field === 'summon' && x.team === u.team)
 const SUMMON_MAX = 5 // 召喚物フィールドは最大5体
 // 相手のユニット = 場のキャラクター + 召喚物 + アミュレット(フォロワー = キャラクター + 召喚物。アミュレットは召喚物ではない)
-const enemyUnitsOf = (state, u) => [...enemiesOf(state, u).filter(abilityTargetable), ...state.units.filter((x) => x.alive && x.field === 'summon' && x.team !== u.team && abilityTargetable(x) && !hasKw(x, 'earthSign'))]
+const enemyUnitsOf = (state, u) => [...enemiesOf(state, u).filter(abilityTargetable), ...state.units.filter((x) => x.alive && x.field === 'summon' && x.team !== u.team && abilityTargetable(x) && !untargetable(x))]
 const enemiesSummonsOf = (state, u) => state.units.filter((x) => x.alive && x.field === 'summon' && x.team !== u.team)
+const untargetable = (u) => hasKw(u, 'earthSign') || hasKw(u, 'evidence') // 土の印・証拠は、相手の能力で選ばれない
 const abilityTargetable = (u) => u.alive && !u.stealth && !hasKw(u, 'aura')
 // 単体を選ぶ能力の候補: 相手の場のキャラ + 相手のアミュレット(アミュレットは、単体指定の能力で消滅させられる)
 const enemyOneList = (state, u) => [
   ...enemiesOf(state, u).filter(abilityTargetable),
-  ...state.units.filter((x) => x.alive && x.field === 'summon' && x.isAmulet && x.team !== u.team && !hasKw(x, 'earthSign')),
+  ...state.units.filter((x) => x.alive && x.field === 'summon' && x.isAmulet && x.team !== u.team && !untargetable(x)),
 ]
 
 // 奥義ゲージ = 現在のターン数(ラウンド数) + 特性の発動回数(チーム全体)
@@ -457,6 +460,7 @@ function syncComboReset(state) {
 }
 
 function recalc(state) {
+  if (state.evidence) syncEvidence(state) // 証拠の合計(場に出たり、消えたりしたとき)
   // クレストの常時効果(味方全体 / 相手全体へのバフ)
   const crestMods = new Map()
   for (const team of ['A', 'B']) {
@@ -654,7 +658,7 @@ function fireCrestsOnHeal(state, team) {
 }
 
 // 起きたことの記録(画面で、1つずつ順番に見せるため)。そのときの盤面の要約(体力など)つき。AIの先読み(expected)のときは記録しない
-const SNAP_KEYS = ['atk', 'def', 'spd', 'hp', 'maxHp', 'hpDown', 'alive', 'armor', 'armorRate', 'barrier', 'stealth', 'countdown', 'comboCount', 'evolved', 'earthCount', 'curAV', 'baseAV', 'acts', 'accelActs']
+const SNAP_KEYS = ['atk', 'def', 'spd', 'hp', 'maxHp', 'hpDown', 'alive', 'armor', 'armorRate', 'barrier', 'stealth', 'countdown', 'comboCount', 'evolved', 'earthCount', 'evidenceCount', 'curAV', 'baseAV', 'acts', 'accelActs']
 function crestSlots(state) {
   const o = {}
   for (const t of ['A', 'B']) o[t] = (state.crests?.[t] || []).map((c) => ({ countdown: c.countdown, slot: c.slot && { ...c.slot } }))
@@ -922,6 +926,21 @@ function vanishUnit(state, u, log = true, blast = false) {
 const earthAmulets = (state, team) => state.units.filter((x) => x.alive && x.team === team && x.field === 'summon' && hasKw(x, 'earthSign'))
 function syncEarth(state) {
   for (const t of ['A', 'B']) state.earth[t] = earthAmulets(state, t).reduce((n, u) => n + (u.earthCount || 0), 0)
+}
+// 証拠: 数は【証拠】アミュレット自身が持つ(evidenceCount)。チームの合計(state.evidence)は、場の証拠アミュレットの合計(合算)
+const evidenceAmulets = (state, team) => state.units.filter((x) => x.alive && x.team === team && x.field === 'summon' && hasKw(x, 'evidence'))
+function syncEvidence(state) {
+  for (const t of ['A', 'B']) state.evidence[t] = evidenceAmulets(state, t).reduce((n, u) => n + (u.evidenceCount || 0), 0)
+}
+// 自分の場の証拠を増やす(+)・減らす(-)。減らすときは、これ(source)が証拠を持っていればそれから、なければ左から順に。0になった証拠アミュレットは消滅する
+function addEvidence(state, team, source, amount) {
+  const list = evidenceAmulets(state, team)
+  if (!list.length) return false
+  const am = source && list.includes(source) ? source : list[0]
+  am.evidenceCount = Math.max(0, (am.evidenceCount || 0) + amount)
+  if (am.evidenceCount <= 0) vanishUnit(state, am)
+  syncEvidence(state)
+  return true
 }
 // 土の印を増やす(+)・減らす(-)。アミュレットがなければ、増やすときだけ新しく出す(出せなければ働かない)。0になったらアミュレットは消滅する
 function addEarth(state, team, source, amount) {
@@ -1226,6 +1245,12 @@ function runEffects(state, source, effects, ctx = {}) {
     }
     if (e.type === 'reanimate') { // 蘇生(speed = リアニメイトの数値)
       reanimate(state, source, e.speed, ctx.opts)
+      continue
+    }
+    if (e.type === 'evidence') { // 自分の場の証拠を増やす(+)・減らす(-)
+      const amount = e.amount ?? -1
+      if (!addEvidence(state, source.team, source, amount)) { state.log.push('場に証拠がなかった'); continue }
+      state.log.push(`証拠が${amount >= 0 ? '+' : ''}${amount}(${state.evidence[source.team]})`)
       continue
     }
     if (e.type === 'earthSummon') { // 土の印アミュレットを召喚する(amount = 新しいアミュレットの最初の数)
