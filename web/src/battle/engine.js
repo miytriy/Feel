@@ -997,6 +997,8 @@ function reanimate(state, source, speed, opts) {
 }
 
 // 召喚: 召喚物フィールド(最大5体)に出す。満員なら出せない(opts.overflow があるときだけ、上限を超えて出られる)
+// コピーの召喚: 元のカードの数値ではなく、召喚親(コピー元)の「現在のステータス」(攻撃力・防御力・速度・体力)を引き継ぐ
+const inheritStats = (src, def) => ({ ...def, stats: { ...def.stats, atk: Math.max(0, Math.round(src.atk)), def: Math.max(0, Math.round(src.def)), spd: Math.max(1, Math.round(src.spd)), hp: Math.max(1, Math.round(src.hp)) } })
 function summon(state, source, def, opts = {}) {
   const isEvidence = (def.passives || []).includes('evidence') // 【証拠】アミュレット: 場にすでにあれば、新しいものに1つにまとまる(古いものは消滅するので、満員でも出せる)
   const evOlds = isEvidence ? evidenceAmulets(state, source.team) : []
@@ -1324,7 +1326,7 @@ function runEffects(state, source, effects, ctx = {}) {
       // 複数体は、まず全員を一気に召喚して、そのあとで「場に出たとき」の能力・付与(疾走・守護など)を働かせる
       // 続けて書かれた別々の召喚(例: ゴースト1体・バット1体)も、同じようにまとめて先に出す
       const entered = []
-      const summonOne = (x, def) => { for (let i = 0; i < (x.count ?? 1); i++) { const base = x.randomUnits ? x.randomUnits[Math.floor(rng0() * x.randomUnits.length)] : def; const sdef2 = x.statsFromSelf ? { ...base, stats: { ...base.stats, atk: Math.max(0, Math.round(source.atk)), hp: Math.max(1, Math.round(source.hp)) } } : base; const nu = summon(state, source, sdef2, { defer: true }); if (nu) { if (x.noFanfare) nu.noFanfare = true; if (x.gainKeyword && !nu.keywords.includes(x.gainKeyword)) { nu.keywords.push(x.gainKeyword); state.log.push(`${nu.name}は【${KEYWORDS[x.gainKeyword]?.label || x.gainKeyword}】を持つ`) } entered.push(nu) } } } // gainKeyword: 召喚したキャラが、そのキーワード能力(疾走など)を持つ // randomUnits: 1体ごとに、候補からランダムに選ぶ
+      const summonOne = (x, def) => { for (let i = 0; i < (x.count ?? 1); i++) { const base0 = x.randomUnits ? x.randomUnits[Math.floor(rng0() * x.randomUnits.length)] : def; const base = x.copySelf ? inheritStats(source, base0) : base0; const sdef2 = x.statsFromSelf ? { ...base, stats: { ...base.stats, atk: Math.max(0, Math.round(source.atk)), hp: Math.max(1, Math.round(source.hp)) } } : base; const nu = summon(state, source, sdef2, { defer: true }); if (nu) { if (x.noFanfare) nu.noFanfare = true; if (x.gainKeyword && !nu.keywords.includes(x.gainKeyword)) { nu.keywords.push(x.gainKeyword); state.log.push(`${nu.name}は【${KEYWORDS[x.gainKeyword]?.label || x.gainKeyword}】を持つ`) } entered.push(nu) } } } // gainKeyword: 召喚したキャラが、そのキーワード能力(疾走など)を持つ // randomUnits: 1体ごとに、候補からランダムに選ぶ
       summonOne(e, sdef)
       const simple = (x) => x && x.type === 'summon' && !x.condition && !x.mpCost && !COST_KEYS.some((k) => x[k]) && !x.optional && !x.timesPerType && !x.fromCrest && !x.repGroup && (x.unit || x.randomUnits || x.copySelf)
       while (simple(effects[idx + 1])) { idx++; const x = effects[idx]; summonOne(x, x.copySelf ? source.charDef : x.randomUnits ? x.randomUnits[0] : x.unit) }
@@ -1334,7 +1336,8 @@ function runEffects(state, source, effects, ctx = {}) {
     if (e.type === 'copyFollower') { // 選んだ自分のフォロワー(キャラ・召喚物)と同名のものを、自分の場に召喚する。setSpd: 召喚したものの速度をその値にする(満員なら出せない)
       const src = ctx.chosen ? getUnit(state, ctx.chosen) : null
       if (src && src.alive && !src.isAmulet && src.team === source.team) {
-        const def = e.setSpd ? { ...src.charDef, stats: { ...src.charDef.stats, spd: e.setSpd } } : src.charDef
+        const inh = inheritStats(src, src.charDef) // コピー = 選んだフォロワーの現在ステータスを引き継ぐ
+        const def = e.setSpd ? { ...inh, stats: { ...inh.stats, spd: e.setSpd } } : inh
         const nu = summon(state, source, def, { defer: true })
         if (nu) afterEnter(state, nu)
       } else state.log.push(`${source.name}の効果: コピーできるフォロワーがいなかった`)
