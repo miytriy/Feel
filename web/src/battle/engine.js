@@ -405,6 +405,9 @@ function checkCond(state, unit, c) {
   if (c.mpMax != null && state.mpMax[unit.team] < c.mpMax) return false // 自分のMP最大値が、これ以上のとき
   if (c.acted && !unit.hasActed) return false // 自身が行動したあと(自分のターンを1度終えたあと)
   if (c.evolved != null && unit.evolved !== c.evolved) return false
+  if (c.atkLtHp && !(unit.atk < unit.hp)) return false // 攻撃力が体力(いまのHP)より小さい
+  if (c.atkGtHp && !(unit.atk > unit.hp)) return false // 攻撃力が体力より大きい
+  if (c.atkEqHp && !(Math.round(unit.atk) === Math.round(unit.hp))) return false // 攻撃力と体力が同じ
   if (c.allyEvolved && !state.units.some((x) => x.alive && !x.isAmulet && x.team === unit.team && x.evolved)) return false // 自分の場に、進化後のフォロワー(キャラ・召喚物)がある
   if (c.evolveTurn && state.round < EP_GRANT_ROUND) return false // 進化可能ターン: EPが配られたラウンドから戦闘終了まで
   if (c.crests != null && state.crests[unit.team].length < c.crests) return false
@@ -1321,7 +1324,7 @@ function runEffects(state, source, effects, ctx = {}) {
       // 複数体は、まず全員を一気に召喚して、そのあとで「場に出たとき」の能力・付与(疾走・守護など)を働かせる
       // 続けて書かれた別々の召喚(例: ゴースト1体・バット1体)も、同じようにまとめて先に出す
       const entered = []
-      const summonOne = (x, def) => { for (let i = 0; i < (x.count ?? 1); i++) { const base = x.randomUnits ? x.randomUnits[Math.floor(rng0() * x.randomUnits.length)] : def; const sdef2 = x.statsFromSelf ? { ...base, stats: { ...base.stats, atk: Math.max(0, Math.round(source.atk)), hp: Math.max(1, Math.round(source.hp)) } } : base; const nu = summon(state, source, sdef2, { defer: true }); if (nu) { if (x.gainKeyword && !nu.keywords.includes(x.gainKeyword)) { nu.keywords.push(x.gainKeyword); state.log.push(`${nu.name}は【${KEYWORDS[x.gainKeyword]?.label || x.gainKeyword}】を持つ`) } entered.push(nu) } } } // gainKeyword: 召喚したキャラが、そのキーワード能力(疾走など)を持つ // randomUnits: 1体ごとに、候補からランダムに選ぶ
+      const summonOne = (x, def) => { for (let i = 0; i < (x.count ?? 1); i++) { const base = x.randomUnits ? x.randomUnits[Math.floor(rng0() * x.randomUnits.length)] : def; const sdef2 = x.statsFromSelf ? { ...base, stats: { ...base.stats, atk: Math.max(0, Math.round(source.atk)), hp: Math.max(1, Math.round(source.hp)) } } : base; const nu = summon(state, source, sdef2, { defer: true }); if (nu) { if (x.noFanfare) nu.noFanfare = true; if (x.gainKeyword && !nu.keywords.includes(x.gainKeyword)) { nu.keywords.push(x.gainKeyword); state.log.push(`${nu.name}は【${KEYWORDS[x.gainKeyword]?.label || x.gainKeyword}】を持つ`) } entered.push(nu) } } } // gainKeyword: 召喚したキャラが、そのキーワード能力(疾走など)を持つ // randomUnits: 1体ごとに、候補からランダムに選ぶ
       summonOne(e, sdef)
       const simple = (x) => x && x.type === 'summon' && !x.condition && !x.mpCost && !COST_KEYS.some((k) => x[k]) && !x.optional && !x.timesPerType && !x.fromCrest && !x.repGroup && (x.unit || x.randomUnits || x.copySelf)
       while (simple(effects[idx + 1])) { idx++; const x = effects[idx]; summonOne(x, x.copySelf ? source.charDef : x.randomUnits ? x.randomUnits[0] : x.unit) }
@@ -1930,7 +1933,7 @@ function beginTurn(state, unit, opts) {
   }
   fireCrests(state, unit.team, 'allyTurnStart', unit, opts)
   fire(state, 'turnStart', unit, { opts }) // 【自分のターン開始時】(バリア_N など)
-  if (!unit.hasActed) fire(state, 'fanfare', unit, { opts, allowPending: true }) // 最初のターン開始時だけ(選ぶ効果は、プレイヤーが選ぶまで待つ)
+  if (!unit.hasActed && !unit.noFanfare) fire(state, 'fanfare', unit, { opts, allowPending: true }) // 最初のターン開始時だけ(選ぶ効果は、プレイヤーが選ぶまで待つ)
   resolveDeaths(state, opts)
 }
 
