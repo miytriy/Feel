@@ -2301,7 +2301,7 @@ function doTrait(state, actor, action, opts) {
   runEffects(state, actor, trait.effects, { opts, chosen: action.target })
   // アミュレットの【アクト】をしたとき: 同じ側の場のキャラの【味方がアミュレットをアクトしたとき】が働く
   if (actor.isAmulet) fireCrestsOnAmuletAct(state, actor, opts) // クレストの【味方がアミュレットをアクトしたとき】
-  if (actor.isAmulet) for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team === actor.team && !x.isAmulet && x.field === 'main'))) fire(state, 'allyAmuletAct', a, { other: actor, opts })
+  if (actor.isAmulet) for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team === actor.team && !x.isAmulet))) fire(state, 'allyAmuletAct', a, { other: actor, opts })
   countCombos(state, actor, opts)
   resolveDeaths(state, opts)
   emit(state, 'sync')
