@@ -1490,8 +1490,11 @@ function runEffects(state, source, effects, ctx = {}) {
           const oldHp = Math.round(t.hp)
           t.buffs.push({ stat: 'atk', pct: 0, flat: oldHp - oldAtk, turns: null }) // 攻撃力を、いまのHPにそろえる(ずっと続く)
           recalc(state)
-          changeMaxHp(state, t, oldAtk - t.maxHp, source) // 最大HPを、元の攻撃力にそろえる
-          t.hp = t.maxHp
+          // 最大HPを、元の攻撃力にそろえて、HPは満タンにする。changeMaxHp は通さない(最大HPが減るとき、いまのHPからも同じだけ引かれて、HPが低いと入れ替えただけで倒れてしまうため)
+          const newMax = Math.max(1, oldAtk)
+          if (newMax < t.maxHp) t.hpDown = 'effect' // 最大値が減った(ダメージではないのでオレンジ)
+          t.maxHp = newMax
+          t.hp = newMax
           recalc(state)
           emit(state, 'swap', { target: t.uid }) // 画面は、このイベントで入れ替えの演出(青と赤の円弧)を流す
           state.log.push(`${t.name}の攻撃力と体力が入れ替わった(攻撃力${oldHp} / 体力${oldAtk})`)
