@@ -667,7 +667,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'conic-gradient(from 0deg, rgba(255,230,140,0) 0%, rgba(255,230,140,0.40) 12%, rgba(255,230,140,0) 30%, rgba(255,230,140,0) 55%, rgba(255,230,140,0.32) 68%, rgba(255,230,140,0) 85%)', WebkitMaskImage: 'radial-gradient(circle, transparent 52%, #000 74%)', maskImage: 'radial-gradient(circle, transparent 52%, #000 74%)', animation: 'feel-earth-spin 9s linear infinite' }} />
         </span>
       )}
-      {unit.alive && ((unit.keywords || []).includes('aura') || (unit.keywords || []).includes('earthSign')) && ( // 【土の印】は、オーラと同じ効果(相手の能力で選ばれない)を持つので、オーラのエフェクトも出る
+      {unit.alive && ((unit.keywords || []).includes('aura') || (unit.keywords || []).includes('earthSign') || (unit.keywords || []).includes('evidence')) && ( // 【土の印】【証拠】は、オーラと同じ効果(相手の能力で選ばれない)を持つので、オーラのエフェクトも出る
         // 【オーラ】の盤面エフェクト: 7枚の淡い緑のひし形(1-2-1-2-1の並び)が、上から順に、グラデーションのようにフェードイン → フェードアウトを繰り返す
         <span aria-hidden="true" data-testid="fx-aura-idle" style={{ position: 'absolute', left: '50%', top: '50%', height: '108%', aspectRatio: '0.84', transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 4 }}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
