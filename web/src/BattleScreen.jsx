@@ -810,7 +810,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         </span>
       )}
       {unit.isAmulet && unit.alive && (unit.earthCount > 0 || unit.evidenceCount > 0) && <CountBadge kind={unit.earthCount > 0 ? 'earth' : 'evidence'} value={unit.earthCount > 0 ? unit.earthCount : unit.evidenceCount} big={big} hold={fx && fx.kind === 'merge' ? MERGE_HIT_MS : 0} />}
-      {fx && fx.kind === 'merge' && <MergeFx key={`mg-${tick}`} from={fx.from} big={big} />}}
+      {fx && fx.kind === 'merge' && <MergeFx key={`mg-${tick}`} from={fx.from} big={big} />}
       {cdShown != null && unit.alive && cdShown > 0 && (
         <span key={`cdn-${cdShown}`} aria-hidden="true" data-testid="cd-num" style={{ position: 'absolute', right: big ? -8 : -6, bottom: big ? 2 : 0, zIndex: 8, pointerEvents: 'none', fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 700, lineHeight: 1, fontSize: big ? 56 : 40, color: '#9ff5d0', textShadow: '0 0 6px rgba(80,230,190,0.85), 0 0 14px rgba(60,200,170,0.6), 0 2px 3px rgba(0,30,40,0.9)', WebkitTextStroke: '1px rgba(0,60,60,0.55)', animation: cdFx && !cdOld ? 'feel-cd-num 0.3s ease-out' : undefined }}>{cdShown}</span>
       )}
