@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { seasonOpts } from './seasonOverride.js'
+import MergeFx, { AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
 import { createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, bracket, isEnhance, enhanceBody, fusionFor } from './battle/engine.js'
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
@@ -510,10 +511,17 @@ function FlagBurst({ size = 22 }) {
 
 // アミュレットの数字の札(参考動画の再現): 土の印 = 暗い六角形 + 金の縁 + 白い数字 / 証拠 = 銀青の丸 + 金の縁 + 数字。カードの右下の角にかかる。
 // 数字が変わったときだけ、札が transform で「ぽん」と弾む(動かすのは transform / opacity だけ)
-function CountBadge({ kind, value, big }) {
-  const prev = useRef(value)
+function CountBadge({ kind, value: target, big, hold = 0 }) {
+  // hold > 0 のあいだ(統合の光の玉が飛んでいる間)は、前の数字のまま。着いた瞬間に新しい数字へ切り替えて、弾む
+  const [value, setValue] = useState(target)
   const [pop, setPop] = useState(0)
-  useEffect(() => { if (prev.current !== value) { prev.current = value; setPop((n) => n + 1) } }, [value])
+  useEffect(() => {
+    if (target === value) return undefined
+    const go = () => { setValue(target); setPop((n) => n + 1) }
+    if (hold > 0) { const t = setTimeout(go, hold); return () => clearTimeout(t) }
+    go()
+    return undefined
+  }, [target, hold]) // eslint-disable-line react-hooks/exhaustive-deps
   const size = big ? 46 : 36
   const earth = kind === 'earth'
   const id = `cb-${kind}`
@@ -590,6 +598,9 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
     const r = el.getBoundingClientRect()
     setNumBox({ tick, l: r.left, t: r.top, w: el.offsetWidth, h: el.offsetHeight, s: el.offsetWidth ? r.width / el.offsetWidth : 1 })
   }, [tick, showNums])
+  useLayoutEffect(() => { // 統合の光の玉の出発点: アミュレットが画面にいるあいだ、位置を覚えておく
+    if (unit.isAmulet && unit.alive && rootRef.current) { const r = rootRef.current.getBoundingClientRect(); AMULET_POS[unit.uid] = { x: r.left + r.width / 2, y: r.top + r.height / 2 } }
+  })
   const glowRgb = active ? teamRgb(TEAM_COLOR[unit.team]) : GLOW_YELLOW // 手番のユニット: チームの色(自分=黄色)の光 / 対象にできるユニット: 黄色の光
   return (
     <div
@@ -794,7 +805,8 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           ))}
         </span>
       )}
-      {unit.isAmulet && unit.alive && (unit.earthCount > 0 || unit.evidenceCount > 0) && <CountBadge kind={unit.earthCount > 0 ? 'earth' : 'evidence'} value={unit.earthCount > 0 ? unit.earthCount : unit.evidenceCount} big={big} />}
+      {unit.isAmulet && unit.alive && (unit.earthCount > 0 || unit.evidenceCount > 0) && <CountBadge kind={unit.earthCount > 0 ? 'earth' : 'evidence'} value={unit.earthCount > 0 ? unit.earthCount : unit.evidenceCount} big={big} hold={fx && fx.kind === 'merge' ? MERGE_HIT_MS : 0} />}
+      {fx && fx.kind === 'merge' && <MergeFx key={`mg-${tick}`} from={fx.from} big={big} />}}
       {cdShown != null && unit.alive && cdShown > 0 && (
         <span key={`cdn-${cdShown}`} aria-hidden="true" data-testid="cd-num" style={{ position: 'absolute', right: big ? -8 : -6, bottom: big ? 2 : 0, zIndex: 8, pointerEvents: 'none', fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 700, lineHeight: 1, fontSize: big ? 56 : 40, color: '#9ff5d0', textShadow: '0 0 6px rgba(80,230,190,0.85), 0 0 14px rgba(60,200,170,0.6), 0 2px 3px rgba(0,30,40,0.9)', WebkitTextStroke: '1px rgba(0,60,60,0.55)', animation: cdFx && !cdOld ? 'feel-cd-num 0.3s ease-out' : undefined }}>{cdShown}</span>
       )}
@@ -1377,8 +1389,8 @@ const HIT_RATIO = 0.5 // 攻撃・被弾(ダメージだけのまとまり)は�
 const ABILITY_LIGHT_RATIO = 0.3 // 能力の表示のすぐあとの強化(動画のルミナスナイト → ギルダリアの間 約0.42秒)
 const ABILITY_DMG_RATIO = 0.55 // 能力の表示のすぐあとのダメージ(動画: 旗の光 → 次の周まで約0.65秒)
 // 演出の長さが決まっている(参考動画の再現で、動きの長さが固定の)ものは、待ち時間で短く・長くしない。短くすると、演出が途中で切れる
-const FIXED_MS = new Set(['swap', 'vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
-const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 1000, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300, evidence: 450 }
+const FIXED_MS = new Set(['swap', 'merge', 'vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
+const EVENT_MS = { turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 1000, merge: 1000, block: 800, buff: 900, keyword: 900, evolve: 1000, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300, evidence: 450 }
 
 // 案内所 → CPU戦 → チーム を通って来たとき(flow)は、levelInit / teamInit / spellsInit が渡され、すぐ対戦が始まる。onBackLevel: レベルを選ぶ画面へ / onBackTeam: チームを選ぶ画面へ
 // DPTテスト場(自分で操作して測る): いまの計測値。合計ダメージ ÷ 自分のターン数
@@ -2017,6 +2029,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (ev.type === 'vanish') return { kind: 'vanish', text: '' } // 消滅: 青い光になって、円の中心へ収束して消える
     if (ev.type === 'heal') return { kind: 'heal', text: `+${ev.amount}` }
     if (ev.type === 'summon') return { kind: 'summon', text: '登場!' }
+    if (ev.type === 'merge') return { kind: 'merge', text: '', from: ev.from }
     if (ev.type === 'swap') return { kind: 'swap', text: '', atk: ev.atk, hp: ev.hp } // 攻撃力・体力の入れ替え(エンジンはこれから。イベント { type: 'swap', target } を出せば、この演出が流れる)
     if (ev.type === 'block') return { kind: 'block', text: '' }
     return null

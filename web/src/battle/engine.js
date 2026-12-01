@@ -981,6 +981,7 @@ function summonEarth(state, source, amount) {
   let total = amount
   for (const o of olds) { total += o.earthCount || 0; if (o.uid === state.active && state.activeKind !== 'accel') state.handoff = nu.uid; vanishUnit(state, o) }
   nu.earthCount = total
+  for (const o of olds) emit(state, 'merge', { target: nu.uid, from: o.uid, kind: 'earth', count: total }) // 古い土の印の光が、新しいほうへ飛ぶ演出
   if (olds.length) state.log.push(`土の印アミュレットが1つにまとまった(土の印 ${total})`)
   recalc(state)
   syncEarth(state)
@@ -1029,6 +1030,7 @@ function summon(state, source, def, opts = {}) {
     let total = u.evidenceCount || 0
     for (const o of evOlds) { total += o.evidenceCount || 0; if (o.uid === state.active && state.activeKind !== 'accel') state.handoff = u.uid; vanishUnit(state, o) }
     u.evidenceCount = total
+    for (const o of evOlds) emit(state, 'merge', { target: u.uid, from: o.uid, kind: 'evidence', count: total }) // 古い証拠の光が、新しいほうへ飛ぶ演出
     state.log.push(`証拠アミュレットが1つにまとまった(証拠 ${total})`)
     syncEvidence(state)
   }
