@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { seasonOpts } from './seasonOverride.js'
-import MergeFx, { AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
+import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
 import { createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, bracket, isEnhance, enhanceBody, fusionFor } from './battle/engine.js'
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
@@ -515,9 +515,10 @@ function CountBadge({ kind, value: target, big, hold = 0 }) {
   // hold > 0 のあいだ(統合の光の玉が飛んでいる間)は、前の数字のまま。着いた瞬間に新しい数字へ切り替えて、弾む
   const [value, setValue] = useState(target)
   const [pop, setPop] = useState(0)
+  const [rise, setRise] = useState(0) // 証拠が増えたとき: 上へ登る光
   useEffect(() => {
     if (target === value) return undefined
-    const go = () => { setValue(target); setPop((n) => n + 1) }
+    const go = () => { if (kind === 'evidence' && target > value) setRise((n) => n + 1); setValue(target); setPop((n) => n + 1) }
     if (hold > 0) { const t = setTimeout(go, hold); return () => clearTimeout(t) }
     go()
     return undefined
@@ -526,6 +527,7 @@ function CountBadge({ kind, value: target, big, hold = 0 }) {
   const earth = kind === 'earth'
   const id = `cb-${kind}`
   return (
+    <>
     <span aria-hidden="true" data-testid={`count-badge-${kind}`} style={{ position: 'absolute', right: big ? -13 : -11, bottom: big ? -4 : -3, width: size, height: size, zIndex: 6, pointerEvents: 'none', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.55))' }}>
       <span key={pop} style={{ position: 'absolute', inset: 0, animation: pop ? 'feel-cnt-pop 0.42s cubic-bezier(0.2, 0.8, 0.3, 1)' : undefined, willChange: 'transform' }}>
         <svg viewBox="0 0 100 100" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
@@ -551,6 +553,8 @@ function CountBadge({ kind, value: target, big, hold = 0 }) {
       </span>
       {pop > 0 && <span key={`g${pop}`} style={{ position: 'absolute', inset: -6, borderRadius: '50%', background: earth ? 'radial-gradient(circle, rgba(255,214,140,0.9), rgba(255,170,60,0) 70%)' : 'radial-gradient(circle, rgba(190,210,255,0.95), rgba(150,170,255,0) 70%)', opacity: 0, animation: 'feel-cnt-glow 0.5s ease-out', willChange: 'transform, opacity' }} />}
     </span>
+      {rise > 0 && <CountUpFx key={`up${rise}`} />}
+    </>
   )
 }
 

@@ -1,5 +1,5 @@
 // アミュレットの統合(参考動画の再現): 古い【証拠】【土の印】が消えたあと、その場所から青白い光の輪(玉)が飛んで、新しいアミュレットへ入る。
-// 入った瞬間、紫白の閃光・紫の波紋・上へのびる光の筋が弾け、札の数字が増える(数字の切り替えは BattleScreen の CountBadge が、玉が着くまで待つ)。
+// 玉が着いた瞬間、札の数字が増える(数字の切り替えは BattleScreen の CountBadge が、玉が着くまで待つ)。数が増える光(CountUpFx)は、数字が増えたときに CountBadge が出す。
 // 動かすのは transform と opacity だけ(EFFECTS.md)。玉の出発点は、古いカードが画面にいたときの位置(AMULET_POS)を覚えておく。
 import { useLayoutEffect, useRef } from 'react'
 
@@ -33,17 +33,24 @@ export default function MergeFx({ from, big = false }) {
       </span>
     )
   }
-  const hit = MERGE_HIT_MS / 1000
   return (
     <span ref={ref} aria-hidden="true" data-testid="fx-merge" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 9 }}>
       {[4, 3, 2, 1, 0].map(orb)}
+    </span>
+  )
+}
+
+// 【証拠】の数が増えたときの演出(参考動画の「上へ登る」光): 紫白の閃光・紫の波紋・上へのびる光の筋。統合で数が増えるときも、これが流れる。
+export function CountUpFx() {
+  return (
+    <span aria-hidden="true" data-testid="fx-countup" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 9 }}>
       {/* 着いた瞬間: 紫がかった光が、カードを包む */}
-      <span style={{ position: 'absolute', inset: '-14%', borderRadius: '30%', background: 'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(214,190,255,0.75) 34%, rgba(150,110,255,0.35) 62%, rgba(120,80,255,0) 80%)', opacity: 0, animation: `feel-mg-flash 0.46s ease-out ${hit}s both`, willChange: 'transform, opacity' }} />
+      <span style={{ position: 'absolute', inset: '-14%', borderRadius: '30%', background: 'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(214,190,255,0.75) 34%, rgba(150,110,255,0.35) 62%, rgba(120,80,255,0) 80%)', opacity: 0, animation: `feel-mg-flash 0.46s ease-out 0s both`, willChange: 'transform, opacity' }} />
       {/* 紫の波紋 */}
-      <span style={{ position: 'absolute', left: '50%', top: '50%', width: '120%', aspectRatio: '1', marginLeft: '-60%', marginTop: '-60%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,0,0,0) 52%, rgba(190,150,255,0.85) 60%, rgba(150,110,255,0.4) 68%, rgba(0,0,0,0) 76%)', opacity: 0, animation: `feel-mg-ring 0.55s cubic-bezier(0.1, 0.7, 0.3, 1) ${hit + 0.03}s both`, willChange: 'transform, opacity' }} />
+      <span style={{ position: 'absolute', left: '50%', top: '50%', width: '120%', aspectRatio: '1', marginLeft: '-60%', marginTop: '-60%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,0,0,0) 52%, rgba(190,150,255,0.85) 60%, rgba(150,110,255,0.4) 68%, rgba(0,0,0,0) 76%)', opacity: 0, animation: `feel-mg-ring 0.55s cubic-bezier(0.1, 0.7, 0.3, 1) 0.03s both`, willChange: 'transform, opacity' }} />
       {/* 上へのびる光の筋 */}
       {RAYS.map(([x, h, dl], i) => (
-        <span key={i} style={{ position: 'absolute', left: `${x}%`, bottom: '8%', width: i % 2 ? 3 : 5, height: `${h}%`, marginLeft: -2, borderRadius: 3, background: 'linear-gradient(to top, rgba(235,215,255,0.95), rgba(190,150,255,0.55) 55%, rgba(255,255,255,0))', transformOrigin: '50% 100%', opacity: 0, animation: `feel-mg-ray 0.5s ease-out ${hit + dl / 1000}s both`, willChange: 'transform, opacity' }} />
+        <span key={i} style={{ position: 'absolute', left: `${x}%`, bottom: '8%', width: i % 2 ? 3 : 5, height: `${h}%`, marginLeft: -2, borderRadius: 3, background: 'linear-gradient(to top, rgba(235,215,255,0.95), rgba(190,150,255,0.55) 55%, rgba(255,255,255,0))', transformOrigin: '50% 100%', opacity: 0, animation: `feel-mg-ray 0.5s ease-out ${dl / 1000}s both`, willChange: 'transform, opacity' }} />
       ))}
     </span>
   )
