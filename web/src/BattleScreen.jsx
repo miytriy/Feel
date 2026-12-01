@@ -508,6 +508,44 @@ function FlagBurst({ size = 22 }) {
   )
 }
 
+// アミュレットの数字の札(参考動画の再現): 土の印 = 暗い六角形 + 金の縁 + 白い数字 / 証拠 = 銀青の丸 + 金の縁 + 数字。カードの右下の角にかかる。
+// 数字が変わったときだけ、札が transform で「ぽん」と弾む(動かすのは transform / opacity だけ)
+function CountBadge({ kind, value, big }) {
+  const prev = useRef(value)
+  const [pop, setPop] = useState(0)
+  useEffect(() => { if (prev.current !== value) { prev.current = value; setPop((n) => n + 1) } }, [value])
+  const size = big ? 46 : 36
+  const earth = kind === 'earth'
+  const id = `cb-${kind}`
+  return (
+    <span aria-hidden="true" data-testid={`count-badge-${kind}`} style={{ position: 'absolute', right: big ? -13 : -11, bottom: big ? -4 : -3, width: size, height: size, zIndex: 6, pointerEvents: 'none', filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.55))' }}>
+      <span key={pop} style={{ position: 'absolute', inset: 0, animation: pop ? 'feel-cnt-pop 0.42s cubic-bezier(0.2, 0.8, 0.3, 1)' : undefined, willChange: 'transform' }}>
+        <svg viewBox="0 0 100 100" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
+          <defs>
+            <linearGradient id={`${id}-rim`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6dc9a" /><stop offset="0.5" stopColor="#c99a4a" /><stop offset="1" stopColor="#7a5524" /></linearGradient>
+            <radialGradient id={`${id}-fill`} cx="0.38" cy="0.3" r="0.85">{earth ? <><stop offset="0" stopColor="#3b3346" /><stop offset="1" stopColor="#120e18" /></> : <><stop offset="0" stopColor="#e9eef7" /><stop offset="0.55" stopColor="#a9b8d0" /><stop offset="1" stopColor="#6f82a3" /></>}</radialGradient>
+          </defs>
+          {earth ? (
+            <>
+              <polygon points="2,50 26,5 74,5 98,50 74,95 26,95" fill={`url(#${id}-rim)`} />
+              <polygon points="9,50 29,12 71,12 91,50 71,88 29,88" fill={`url(#${id}-fill)`} />
+              <polygon points="9,50 29,12 71,12 91,50 71,88 29,88" fill="none" stroke="rgba(255,236,190,0.55)" strokeWidth="1.6" />
+            </>
+          ) : (
+            <>
+              <circle cx="50" cy="50" r="48" fill={`url(#${id}-rim)`} />
+              <circle cx="50" cy="50" r="40" fill={`url(#${id}-fill)`} />
+              <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="1.6" />
+            </>
+          )}
+          <text x="50" y="50" textAnchor="middle" dominantBaseline="central" fontFamily='Georgia, "Times New Roman", serif' fontWeight="700" fontSize={String(value).length > 1 ? 48 : 62} fill={earth ? '#fffaf0' : '#f7faff'} stroke={earth ? 'rgba(20,12,30,0.75)' : 'rgba(40,56,92,0.8)'} strokeWidth="2.4" paintOrder="stroke">{value}</text>
+        </svg>
+      </span>
+      {pop > 0 && <span key={`g${pop}`} style={{ position: 'absolute', inset: -6, borderRadius: '50%', background: earth ? 'radial-gradient(circle, rgba(255,214,140,0.9), rgba(255,170,60,0) 70%)' : 'radial-gradient(circle, rgba(190,210,255,0.95), rgba(150,170,255,0) 70%)', opacity: 0, animation: 'feel-cnt-glow 0.5s ease-out', willChange: 'transform, opacity' }} />}
+    </span>
+  )
+}
+
 export function UnitCard({ unit, active, selected, checked = false, selectable, lift = true, inspected, onClick, onFocusCard, big = false, fx = null, hl = false, tick = 0, loss = 0, role = null, flagTick = 0 }) {
   // 破壊: HPの数字とバーが、同じ速さで0へ減っていく。消滅: HPは減らないので、消える直前の値のまま(0にしない)
   const lastHp = useRef(unit.hp)
@@ -756,6 +794,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           ))}
         </span>
       )}
+      {unit.isAmulet && unit.alive && (unit.earthCount > 0 || unit.evidenceCount > 0) && <CountBadge kind={unit.earthCount > 0 ? 'earth' : 'evidence'} value={unit.earthCount > 0 ? unit.earthCount : unit.evidenceCount} big={big} />}
       {cdShown != null && unit.alive && cdShown > 0 && (
         <span key={`cdn-${cdShown}`} aria-hidden="true" data-testid="cd-num" style={{ position: 'absolute', right: big ? -8 : -6, bottom: big ? 2 : 0, zIndex: 8, pointerEvents: 'none', fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 700, lineHeight: 1, fontSize: big ? 56 : 40, color: '#9ff5d0', textShadow: '0 0 6px rgba(80,230,190,0.85), 0 0 14px rgba(60,200,170,0.6), 0 2px 3px rgba(0,30,40,0.9)', WebkitTextStroke: '1px rgba(0,60,60,0.55)', animation: cdFx && !cdOld ? 'feel-cd-num 0.3s ease-out' : undefined }}>{cdShown}</span>
       )}
@@ -797,7 +836,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       {/* 左寄せ: 下の中央に出るアイコン(旗など)と重ならないように */}
       {/* カードの下: 名前 → HPバー → [攻撃アイコン]攻撃力 → [HPアイコン]HP(11/30 から攻撃力が先) */}
       <div style={{ marginTop: 2, color: C.mute, ...(dying && !unit.isAmulet ? { animation: `feel-d-fade2 ${vanishing ? '0.03s ease-in 0.04s' : '0.2s ease-in 0.3s'} forwards`, willChange: 'opacity' } : {}) }}>
-        {unit.isAmulet ? (unit.alive ? (unit.earthCount > 0 ? `土の印 ${unit.earthCount}` : unit.evidenceCount > 0 ? `証拠 ${unit.evidenceCount}` : '体力なし') : '消えた') : unit.alive || dying ? (
+        {unit.isAmulet ? (unit.alive ? (unit.earthCount > 0 || unit.evidenceCount > 0 ? '' : '体力なし') : '消えた') : unit.alive || dying ? (
           <>
             <div data-testid="unit-atk" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 6, gap: 2 }}><SI k="atk" /><span style={unit.atk > unit.base?.atk ? { color: UP_GREEN, fontWeight: 700 } : undefined}><AnimNum value={Math.round(unit.atk)} ms={300} /></span></div>
             <div data-testid="unit-hp" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 6, gap: 2 }}><SI k="hp" /><span style={hpStyle(hpShown, unit, true)}><AnimNum value={Math.ceil(unit.alive || vanishing ? hpShown : 0)} ms={300} /></span></div>

@@ -96,6 +96,8 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-kw-cycle-3 { 0% { opacity: 0; } 6.00% { opacity: 1; } 27.33% { opacity: 1; } 33.33% { opacity: 0; } 100% { opacity: 0; } }
     @keyframes feel-kw-cycle-4 { 0% { opacity: 0; } 4.50% { opacity: 1; } 20.50% { opacity: 1; } 25.00% { opacity: 0; } 100% { opacity: 0; } }
     @keyframes feel-kw-cycle-5 { 0% { opacity: 0; } 3.60% { opacity: 1; } 16.40% { opacity: 1; } 20.00% { opacity: 0; } 100% { opacity: 0; } }
+    @keyframes feel-cnt-pop { 0% { transform: scale(1.55); } 55% { transform: scale(0.92); } 100% { transform: scale(1); } }
+    @keyframes feel-cnt-glow { 0% { opacity: 0.95; transform: scale(0.7); } 100% { opacity: 0; transform: scale(1.9); } }
     @keyframes feel-cd-num { 0% { transform: scale(1.5); filter: brightness(1.8); } 100% { transform: scale(1); filter: brightness(1); } }
     @keyframes feel-cd-rim { 0% { opacity: 0; transform: scale(0.82); } 30% { opacity: 0.9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.05); } }
     @keyframes feel-cd-rays { 0% { transform: scale(0.9); } 55% { transform: scale(1); } 100% { transform: scale(0.55); } }
