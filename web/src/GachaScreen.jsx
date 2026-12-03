@@ -54,14 +54,14 @@ const CSS = `
 .gc-num { width: 100%; margin: 10px 0; padding: 10px 12px; font-size: 16px; border: 2px solid #3a3a3e; background: #fff; color: #111; }
 .gc-bl { font-size: 14px; margin-bottom: 12px; } .gc-bl b { font-family: ${DISPLAY}; font-size: 17px; }
 .gc-exbtns { display: flex; gap: 10px; justify-content: flex-end; } .gc-sub.dk, .gc-sub.ok { background: #2a2a2e; color: #fff; padding: 10px 22px; } .gc-sub.ok { background: ${C.player}; color: #111; } .gc-sub:disabled { opacity: 0.4; cursor: default; }
-.gc-info { align-self: flex-end; text-align: right; } .gc-tabs { justify-content: flex-end; } .gc-lines { text-align: left; display: inline-block; }
+.gc-info { align-self: flex-end; text-align: right; } .gc-tabs { position: absolute; left: 24px; top: 24px; flex-direction: column; gap: 8px; margin: 0; z-index: 2; animation: gc-left 0.5s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; } .gc-lines { text-align: left; display: inline-block; }
 .gc-close { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #f2f2f3; color: #1c1c1f; font-size: 24px; display: grid; place-items: center; cursor: pointer; padding: 0; min-height: 0; transition: background 0.15s, transform 0.15s; }
 .gc-close:hover, .gc-close:focus-visible { background: ${C.player}; transform: rotate(90deg); outline: none; }
 
 .gc-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 14px 4vw calc(16px + env(safe-area-inset-bottom)) 24px; }
 .gc-info { max-width: 460px; animation: gc-right 0.5s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .gc-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-.gc-tabs button { padding: 6px 16px; border: 1px solid ${C.line}; background: transparent; color: ${C.mute}; font-weight: 700; font-size: 14px; cursor: pointer; }
+.gc-tabs button { padding: 12px 22px; text-align: left; min-width: 96px; border: 1px solid ${C.line}; background: transparent; color: ${C.mute}; font-weight: 700; font-size: 14px; cursor: pointer; }
 .gc-tabs button.on { background: ${C.player}; color: #111; border-color: ${C.player}; }
 .gc-tabs button:disabled { opacity: 0.5; cursor: default; }
 .gc-rot { margin-top: 10px; font-size: 15px; font-weight: 700; color: #fff; } .gc-rot small { display: block; margin-top: 2px; font-size: 12px; color: ${C.mute}; font-weight: 400; }
@@ -105,7 +105,7 @@ const CSS = `
 .gc-load span { width: 46px; height: 46px; border: 4px solid rgba(255,255,255,0.2); border-top-color: ${C.player}; border-radius: 50%; animation: gc-spin 0.8s linear infinite; }
 .gc-load p { position: absolute; top: calc(50% + 40px); margin: 0; font-size: 12px; color: #cfcfd5; }
 @media (max-width: 899px) {
-  .gc-info { align-self: stretch; text-align: left; max-width: none; } .gc-tabs { justify-content: flex-start; }
+  .gc-info { margin-left: 112px; } .gc-tabs { left: 14px; } .gc-tabs button { min-width: 0; padding: 10px 12px; font-size: 13px; }
   .gc-top { padding: 10px 12px 4px; padding-top: calc(10px + env(safe-area-inset-top)); }
   .gc-main { padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); }
   .gc-bottom { flex-direction: column-reverse; align-items: stretch; }
@@ -370,12 +370,12 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
         <button type="button" className="gc-close" onClick={close} aria-label="閉じる"><IconClose /></button>
       </div>
       <div className="gc-main">
+        <div className="gc-tabs" role="tablist" aria-orientation="vertical" aria-label="ガチャの種類">
+          {[['pickup', '限定ガチャ'], ['reprint', '復刻ガチャ'], ['normal', '通常ガチャ']].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={banner === k} data-testid={`gc-tab-${k}`} className={banner === k ? 'on' : ''} disabled={!!phase} onClick={() => setBanner(k)}>{label}</button>
+          ))}
+        </div>
         <div className="gc-info">
-          <div className="gc-tabs" role="tablist">
-            {[['normal', '通常'], ['pickup', 'ピックアップ'], ['reprint', '復刻']].map(([k, label]) => (
-              <button key={k} type="button" role="tab" aria-selected={banner === k} data-testid={`gc-tab-${k}`} className={banner === k ? 'on' : ''} disabled={!!phase} onClick={() => setBanner(k)}>{label}</button>
-            ))}
-          </div>
           <span className="gc-tag">{isReprint ? '復刻・常設' : isPickup ? '期間限定' : '常設'}</span>
           <h2 className="gc-name" data-testid="gc-name">{isPickup && bRot ? bRot : bName}</h2>
           <div className="gc-rot">{isReprint ? '対象ユニット復刻ピックアップ' : isPickup ? '対象ユニットピックアップ' : `排出:${bRot || '通常'}`}{endText ? <small data-testid="gc-end">⏱ {endText}</small> : <small>⏱ 常設(終了なし)</small>}</div>
