@@ -105,6 +105,7 @@ const CSS = `
 .gc-load span { width: 46px; height: 46px; border: 4px solid rgba(255,255,255,0.2); border-top-color: ${C.player}; border-radius: 50%; animation: gc-spin 0.8s linear infinite; }
 .gc-load p { position: absolute; top: calc(50% + 40px); margin: 0; font-size: 12px; color: #cfcfd5; }
 @media (max-width: 899px) {
+  .gc-info { align-self: stretch; text-align: left; max-width: none; } .gc-tabs { justify-content: flex-start; }
   .gc-top { padding: 10px 12px 4px; padding-top: calc(10px + env(safe-area-inset-top)); }
   .gc-main { padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); }
   .gc-bottom { flex-direction: column-reverse; align-items: stretch; }
