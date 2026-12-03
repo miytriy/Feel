@@ -54,6 +54,7 @@ const CSS = `
 .gc-num { width: 100%; margin: 10px 0; padding: 10px 12px; font-size: 16px; border: 2px solid #3a3a3e; background: #fff; color: #111; }
 .gc-bl { font-size: 14px; margin-bottom: 12px; } .gc-bl b { font-family: ${DISPLAY}; font-size: 17px; }
 .gc-exbtns { display: flex; gap: 10px; justify-content: flex-end; } .gc-sub.dk, .gc-sub.ok { background: #2a2a2e; color: #fff; padding: 10px 22px; } .gc-sub.ok { background: ${C.player}; color: #111; } .gc-sub:disabled { opacity: 0.4; cursor: default; }
+.gc-pityline { margin-top: 14px; font-size: 15px; font-weight: 700; color: #d6d6dc; } .gc-pityline em { font-style: normal; color: ${C.player}; }
 .gc-info { align-self: flex-end; text-align: right; } .gc-tabs { position: absolute; left: 24px; top: 24px; flex-direction: column; gap: 8px; margin: 0; z-index: 2; animation: gc-left 0.5s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; } .gc-lines { text-align: left; display: inline-block; }
 .gc-close { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #f2f2f3; color: #1c1c1f; font-size: 24px; display: grid; place-items: center; cursor: pointer; padding: 0; min-height: 0; transition: background 0.15s, transform 0.15s; }
 .gc-close:hover, .gc-close:focus-visible { background: ${C.player}; transform: rotate(90deg); outline: none; }
@@ -251,8 +252,8 @@ const revealAt = (items) => {
   return items.map((c) => { const at = t; t += 120 + (c.rarity === 'legend' ? 520 : c.rarity === 'gold' ? 260 : 0); return at })
 }
 
-// 終了の日時(日本時間・UTC+9)
-const fmtEnd = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getUTCMonth() + 1)}/${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}` }
+// 終了の日時(UTC+8 で表示)
+const fmtEnd = (iso) => { const d = new Date(new Date(iso).getTime() + 8 * 3600 * 1000); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getUTCMonth() + 1)}/${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}` }
 const HIST_TABS = [['limited', '限定ガチャ'], ['reprint', '復刻ガチャ'], ['normal', '通常ガチャ']]
 const DETAIL_TABS = [['pickup', 'ピックアップユニット'], ['units', 'ユニット一覧'], ['about', '限定ガチャについて']]
 
@@ -341,7 +342,7 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
     const ms = new Date(endsAt).getTime() - Date.now()
     if (!(ms > 0)) return ''
     const d = Math.floor(ms / 86400000); const h = Math.floor((ms % 86400000) / 3600000)
-    return `${d > 0 ? `残り${d}日` : `残り${h}時間`}　終了:${fmtEnd(endsAt)} (UTC+9)`
+    return `${d > 0 ? `残り${d}日` : `残り${h}時間`}　終了：${fmtEnd(endsAt)} (UTC+8)`
   })()
   const crystals = me ? me.crystals || 0 : 0
   const exN = Math.max(0, Math.floor(Number(exAmt) || 0))
@@ -376,15 +377,9 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
           ))}
         </div>
         <div className="gc-info">
-          <span className="gc-tag">{isReprint ? '復刻・常設' : isPickup ? '期間限定' : '常設'}</span>
           <h2 className="gc-name" data-testid="gc-name">{isPickup && bRot ? bRot : bName}</h2>
-          <div className="gc-rot">{isReprint ? '対象ユニット復刻ピックアップ' : isPickup ? '対象ユニットピックアップ' : `排出:${bRot || '通常'}`}{endText ? <small data-testid="gc-end">⏱ {endText}</small> : <small>⏱ 常設(終了なし)</small>}</div>
-          {isPickup && me && !pickupOk && <div className="gc-rot" style={{ color: C.warn }}>このピックアップは準備中です</div>}
-          <ul className="gc-lines">
-            <li>1回で <em>8体</em> のキャラクターが出ます</li>
-            <li>8体のうち1体は、<em>シルバー以上</em> 確定</li>
-            <li><em>{pityCount}回</em> 以内に、<em>レジェンドユニット</em> 確定(天井){isPickup && <small style={{ display: 'block', color: C.mute, lineHeight: 1.4 }}>{isReprint ? '(復刻の天井は、通常・ピックアップとは別に数えます)' : '(ピックアップの天井は、ローテーションが変わると0に戻ります)'}</small>}</li>
-          </ul>
+          <div className="gc-rot">{isReprint ? '対象ユニット復刻ピックアップ' : isPickup ? '対象ユニットピックアップ' : '通常排出'}<small data-testid="gc-end">{endText ? `⏱ ${endText}` : '⏱ 常設(終了なし)'}</small></div>
+          <div className="gc-pityline" data-testid="gc-pityline"><em>{pityCount}回</em>以内にレジェンドユニット確定</div>
           <div className="gc-bar" aria-label="天井まで">
             <small><span>天井まで</span><span>あと {left} 回</span></small>
             <div><i style={{ width: `${Math.min(100, (have / pityCount) * 100)}%` }} /></div>
@@ -470,7 +465,7 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
             <div className="gc-mbody" data-testid="gc-history-body">
               <div className="gc-note">※ 過去90日以内のガチャ履歴を確認できます。データ反映には最大30分ほどのタイムラグがあります。表示時刻は所属するサーバーのタイムゾーンに準拠しています。</div>
               {histTab === 'limited' && <div className="gc-note">※「限定ガチャ」の報酬履歴は、履歴の記録を始めたバージョンアップデート以降の記録のみ確認できます。</div>}
-              <table className="gc-hist"><thead><tr><th>ガチャ</th><th>名称</th><th>時間 (UTC+9)</th></tr></thead>
+              <table className="gc-hist"><thead><tr><th>ガチャ</th><th>名称</th><th>時間 (UTC+8)</th></tr></thead>
                 <tbody><tr><td colSpan={3} className="empty">履歴はありません(準備中)</td></tr></tbody>
               </table>
             </div>
