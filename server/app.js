@@ -234,6 +234,25 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
     }
   })
 
+  // ガチャ履歴: 過去90日以内の自分の排出を、新しい順に最大500体まで { rows: [{ banner, id, at(ms) }] }。保存してある gacha_logs から作る
+  app.get('/api/gacha/history', requireAuth, async (req, res) => {
+    try {
+      const since = now() - 90 * 24 * 3600 * 1000
+      const snap = await db.collection('gacha_logs').where('uid', '==', req.user.uid).get()
+      const rows = []
+      snap.forEach((d) => {
+        const v = d.data()
+        const at = typeof v.createdAt === 'number' ? v.createdAt : v.createdAt?.toMillis ? v.createdAt.toMillis() : 0
+        if (!(at >= since)) return
+        for (const p of v.pulls || []) for (const id of p.ids || []) rows.push({ banner: v.banner || 'normal', id, at })
+      })
+      rows.sort((a, b) => b.at - a.at)
+      res.json({ rows: rows.slice(0, 500) })
+    } catch (e) {
+      handleError(res, e)
+    }
+  })
+
   // ガチャを引く
   app.post('/api/gacha', requireAuth, async (req, res) => {
     try {

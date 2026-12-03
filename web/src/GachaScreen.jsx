@@ -4,6 +4,7 @@ import { RARITY } from './CodexScreen.jsx'
 import { IconClose, IconGem } from './icons.jsx'
 import { showRewards } from './RewardScreen.jsx'
 import { ALL_CHARACTERS } from './battle/characters/index.js'
+import { fetchGachaHistory } from './api.js'
 
 const IconCheck = (p) => (
   <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
@@ -254,11 +255,17 @@ const revealAt = (items) => {
 
 // 終了の日時(UTC+8 で表示)
 const fmtEnd = (iso) => { const d = new Date(new Date(iso).getTime() + 8 * 3600 * 1000); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getUTCMonth() + 1)}/${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}` }
+const HIST_BANNER = { limited: 'pickup', reprint: 'reprint', normal: 'normal' } // 履歴のタブ → ガチャの種類
+const HIST_NAME = { pickup: '限定ガチャ', reprint: '復刻ガチャ', normal: '通常ガチャ' }
+const pad2 = (n) => String(n).padStart(2, '0')
+const fmtUtc8 = (ms) => { const d = new Date(ms + 8 * 3600 * 1000); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}` }
 const HIST_TABS = [['limited', '限定ガチャ'], ['reprint', '復刻ガチャ'], ['normal', '通常ガチャ']]
 const DETAIL_TABS = [['pickup', 'ピックアップユニット'], ['units', 'ユニット一覧'], ['about', '限定ガチャについて']]
 
 export default function GachaScreen({ me, busy, error, results, cost, pityCount, onPull, onCloseResults, onExit, onCrystal = null }) {
   const [dialog, setDialog] = useState(null) // 'detail'(排出詳細) / 'history'(ガチャ履歴) / 'exchange'(盟晶→交易石) / null
+  const [hist, setHist] = useState({ rows: null, error: '' }) // ガチャ履歴(排出率の画面の「ガチャ履歴」を開いたとき、サーバーから読む)
+  const [rateTab, setRateTab] = useRemembered('gacha.rateTab', 'detail') // 排出率の画面: 排出詳細 / ガチャ履歴
   const [detailTab, setDetailTab] = useRemembered('gacha.detailTab', 'pickup')
   const [histTab, setHistTab] = useRemembered('gacha.histTab', 'limited')
   const [exAmt, setExAmt] = useState('')
@@ -328,6 +335,14 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
   const gems = me ? me.gems : 0
   const bn = me && me.banners ? me.banners : null
   const isReprint = banner === 'reprint'
+  useEffect(() => {
+    if (dialog !== 'rates' || rateTab !== 'history' || !me) return undefined
+    let off = false
+    setHist((h) => ({ ...h, error: '' }))
+    fetchGachaHistory().then((r) => { if (!off) setHist({ rows: r.rows || [], error: '' }) }).catch((e) => { if (!off) setHist({ rows: null, error: e.message || '履歴を読み込めませんでした' }) })
+    return () => { off = true }
+  }, [dialog, rateTab, me]) // eslint-disable-line react-hooks/exhaustive-deps
+  const nameOf = useMemo(() => Object.fromEntries(ALL_CHARACTERS.map((c) => [c.id, c])), [])
   const isPickup = banner === 'pickup' || isReprint // ピックアップ系(天井が、バナーごとに別)
   const bInfo = bn ? bn[banner] : null
   const pickupOk = !!(bInfo && bInfo.available)
@@ -390,9 +405,7 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
         )}
         <div className="gc-bottom">
           <div className="gc-side">
-            <div className="gc-sidehd">排出率</div>
-            <button type="button" className="gc-sub" data-testid="gc-units" onClick={() => setDialog('detail')}>排出詳細</button>
-            <button type="button" className="gc-sub" data-testid="gc-history" onClick={() => setDialog('history')}>ガチャ履歴</button>
+            <button type="button" className="gc-sub" data-testid="gc-units" onClick={() => setDialog('rates')}>排出率</button>
           </div>
           <div className="gc-btns">
             <button type="button" className="gc-pull" data-testid="pull-1" disabled={!can1} onClick={() => setConfirm(1)}>
@@ -406,10 +419,15 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
         {busy && phase !== 'strips' && phase !== 'list' && <div className="gc-load"><span /><p>通信中...(最初の1回は1分ほどかかることがあります)</p></div>}
       </div>
 
-      {dialog === 'detail' && (
+      {dialog === 'rates' && (
         <div className="gc-back" onClick={() => setDialog(null)}>
-          <div className="gc-modal" role="dialog" aria-label="排出詳細" onClick={(e) => e.stopPropagation()}>
-            <div className="gc-mhead">排出詳細{bRot ? `(${bRot})` : ''}<button type="button" onClick={() => setDialog(null)} aria-label="閉じる"><IconClose /></button></div>
+          <div className="gc-modal wide" role="dialog" aria-label="排出率" data-testid="gc-rates-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="gc-mhead">排出率<button type="button" onClick={() => setDialog(null)} aria-label="閉じる"><IconClose /></button></div>
+            <div className="gc-mtabs main" role="tablist" aria-label="排出率">
+              {[['detail', '排出詳細'], ['history', 'ガチャ履歴']].map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={rateTab === k} data-testid={`gc-rtab-${k}`} className={rateTab === k ? 'on' : ''} onClick={() => setRateTab(k)}>{label}</button>)}
+            </div>
+            {rateTab === 'detail' && (
+              <>
             <div className="gc-mtabs" role="tablist" aria-label="排出詳細">
               {DETAIL_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={detailTab === k} data-testid={`gc-dtab-${k}`} className={detailTab === k ? 'on' : ''} onClick={() => setDetailTab(k)}>{label}</button>)}
             </div>
@@ -451,14 +469,10 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
                 </>
               )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {dialog === 'history' && (
-        <div className="gc-back" onClick={() => setDialog(null)}>
-          <div className="gc-modal wide" role="dialog" aria-label="ガチャ履歴" onClick={(e) => e.stopPropagation()}>
-            <div className="gc-mhead">ガチャ履歴<button type="button" onClick={() => setDialog(null)} aria-label="閉じる"><IconClose /></button></div>
+              </>
+            )}
+            {rateTab === 'history' && (
+              <>
             <div className="gc-mtabs" role="tablist" aria-label="ガチャの種類">
               {HIST_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={histTab === k} data-testid={`gc-htab-${k}`} className={histTab === k ? 'on' : ''} onClick={() => setHistTab(k)}>{label}</button>)}
             </div>
@@ -466,9 +480,20 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
               <div className="gc-note">※ 過去90日以内のガチャ履歴を確認できます。データ反映には最大30分ほどのタイムラグがあります。表示時刻は所属するサーバーのタイムゾーンに準拠しています。</div>
               {histTab === 'limited' && <div className="gc-note">※「限定ガチャ」の報酬履歴は、履歴の記録を始めたバージョンアップデート以降の記録のみ確認できます。</div>}
               <table className="gc-hist"><thead><tr><th>ガチャ</th><th>名称</th><th>時間 (UTC+8)</th></tr></thead>
-                <tbody><tr><td colSpan={3} className="empty">履歴はありません(準備中)</td></tr></tbody>
+                <tbody>
+                  {(() => {
+                    const rows = (hist.rows || []).filter((r) => r.banner === HIST_BANNER[histTab])
+                    if (!me) return <tr><td colSpan={3} className="empty">ログインすると、履歴を確認できます</td></tr>
+                    if (hist.error) return <tr><td colSpan={3} className="empty" style={{ color: C.bad }}>{hist.error}</td></tr>
+                    if (!hist.rows) return <tr><td colSpan={3} className="empty">読み込み中...</td></tr>
+                    if (!rows.length) return <tr><td colSpan={3} className="empty">履歴はありません</td></tr>
+                    return rows.map((r, i) => { const c = nameOf[r.id]; return <tr key={`${r.at}-${i}`}><td>{HIST_NAME[r.banner]}</td><td>{c ? <><i className="gc-dot" style={{ background: RARITY[c.rarity]?.color }} />{c.name}</> : r.id}</td><td>{fmtUtc8(r.at)}</td></tr> })
+                  })()}
+                </tbody>
               </table>
             </div>
+              </>
+            )}
           </div>
         </div>
       )}

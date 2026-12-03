@@ -39,6 +39,7 @@ async function request(path, options = {}) {
   return data
 }
 
+export const fetchGachaHistory = () => request('/api/gacha/history') // { rows: [{ banner, id, at }] }(過去90日・新しい順)
 export const fetchMe = () => request('/api/me')
 
 export const drawGacha = (times, banner = 'normal') =>
