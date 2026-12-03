@@ -737,6 +737,7 @@ export default function App() {
         cost={COST}
         pityCount={PITY_COUNT}
         onPull={handleGacha}
+        onCrystal={handleCrystal}
         onCloseResults={() => setResults(null)}
         onExit={() => { setResults(null); setError(''); goHome() }}
       />

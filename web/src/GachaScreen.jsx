@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { C, FONT, DISPLAY } from './ui.js'
+import { C, FONT, DISPLAY, useRemembered } from './ui.js'
 import { RARITY } from './CodexScreen.jsx'
 import { IconClose, IconGem } from './icons.jsx'
 import { showRewards } from './RewardScreen.jsx'
@@ -40,15 +40,26 @@ const CSS = `
 .gc > .gc-top, .gc > .gc-main { position: relative; z-index: 1; }
 
 .gc-top { display: flex; align-items: center; gap: 14px; padding: 14px 20px 6px; padding-top: calc(14px + env(safe-area-inset-top)); }
-.gc-title { font-family: ${DISPLAY}; font-weight: 600; font-size: 18px; letter-spacing: 0.08em; color: ${C.mute}; font-style: italic; }
+.gc-title { white-space: nowrap; font-family: ${DISPLAY}; font-weight: 600; font-size: 18px; letter-spacing: 0.08em; color: ${C.mute}; font-style: italic; }
 .gc-title b { color: ${C.ink}; font-style: normal; margin-left: 6px; }
-.gc-gems { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 5px 16px; background: rgba(255,255,255,0.1); font-family: ${DISPLAY}; font-weight: 600; font-size: 17px; }
-.gc-gems svg { color: ${C.player}; }
+.gc-cur { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.gc-gems { margin-left: 0; display: inline-flex; align-items: center; gap: 8px; padding: 5px 16px; background: rgba(255,255,255,0.1); font-family: ${DISPLAY}; font-weight: 600; font-size: 17px; }
+.gc-gems svg { color: ${C.player}; } .gc-gems small { font-size: 12px; font-weight: 600; color: ${C.mute}; margin-right: 2px; }
+.gc-plus { width: 24px; height: 24px; min-height: 0; padding: 0; margin-left: 4px; border: 0; border-radius: 50%; background: ${C.player}; color: #111; font-weight: 800; font-size: 16px; line-height: 1; display: grid; place-items: center; cursor: pointer; } .gc-plus:disabled { opacity: 0.4; cursor: default; } .gc-plus:hover:not(:disabled), .gc-plus:focus-visible { background: #fff; outline: none; }
+.gc-sidehd { align-self: center; font-size: 13px; font-weight: 800; color: ${C.mute}; letter-spacing: 0.1em; }
+.gc-mtabs { display: flex; gap: 6px; padding: 10px 16px 0; background: #e3e3e6; } .gc-mtabs button { min-height: 0; padding: 8px 14px; border: 0; background: transparent; color: #55555c; font-size: 13px; font-weight: 700; cursor: pointer; } .gc-mtabs button.on { background: #f1f1f2; color: #111; box-shadow: inset 0 3px 0 ${C.player}; }
+.gc-modal.wide { width: min(720px, 94vw); }
+.gc-note { font-size: 12px; line-height: 1.7; color: #55555c; margin-bottom: 8px; }
+.gc-hist { width: 100%; border-collapse: collapse; font-size: 13px; } .gc-hist th { text-align: left; background: #dcdcdf; padding: 6px 10px; } .gc-hist td { padding: 8px 10px; border-bottom: 1px solid #c9c9ce; } .gc-hist .empty { text-align: center; color: #77777e; padding: 24px 0; }
+.gc-num { width: 100%; margin: 10px 0; padding: 10px 12px; font-size: 16px; border: 2px solid #3a3a3e; background: #fff; color: #111; }
+.gc-bl { font-size: 14px; margin-bottom: 12px; } .gc-bl b { font-family: ${DISPLAY}; font-size: 17px; }
+.gc-exbtns { display: flex; gap: 10px; justify-content: flex-end; } .gc-sub.dk, .gc-sub.ok { background: #2a2a2e; color: #fff; padding: 10px 22px; } .gc-sub.ok { background: ${C.player}; color: #111; } .gc-sub:disabled { opacity: 0.4; cursor: default; }
+.gc-info { align-self: flex-end; text-align: right; } .gc-tabs { justify-content: flex-end; } .gc-lines { text-align: left; display: inline-block; }
 .gc-close { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #f2f2f3; color: #1c1c1f; font-size: 24px; display: grid; place-items: center; cursor: pointer; padding: 0; min-height: 0; transition: background 0.15s, transform 0.15s; }
 .gc-close:hover, .gc-close:focus-visible { background: ${C.player}; transform: rotate(90deg); outline: none; }
 
 .gc-main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 14px 4vw calc(16px + env(safe-area-inset-bottom)) 24px; }
-.gc-info { max-width: 460px; animation: gc-left 0.5s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.gc-info { max-width: 460px; animation: gc-right 0.5s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .gc-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
 .gc-tabs button { padding: 6px 16px; border: 1px solid ${C.line}; background: transparent; color: ${C.mute}; font-weight: 700; font-size: 14px; cursor: pointer; }
 .gc-tabs button.on { background: ${C.player}; color: #111; border-color: ${C.player}; }
@@ -239,8 +250,16 @@ const revealAt = (items) => {
   return items.map((c) => { const at = t; t += 120 + (c.rarity === 'legend' ? 520 : c.rarity === 'gold' ? 260 : 0); return at })
 }
 
-export default function GachaScreen({ me, busy, error, results, cost, pityCount, onPull, onCloseResults, onExit }) {
-  const [dialog, setDialog] = useState(null) // 'rates' / null
+// 終了の日時(日本時間・UTC+9)
+const fmtEnd = (iso) => { const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getUTCMonth() + 1)}/${z(d.getUTCDate())} ${z(d.getUTCHours())}:${z(d.getUTCMinutes())}` }
+const HIST_TABS = [['limited', '限定ガチャ'], ['reprint', '復刻ガチャ'], ['normal', '通常ガチャ']]
+const DETAIL_TABS = [['pickup', 'ピックアップユニット'], ['units', 'ユニット一覧'], ['about', '限定ガチャについて']]
+
+export default function GachaScreen({ me, busy, error, results, cost, pityCount, onPull, onCloseResults, onExit, onCrystal = null }) {
+  const [dialog, setDialog] = useState(null) // 'detail'(排出詳細) / 'history'(ガチャ履歴) / 'exchange'(盟晶→交易石) / null
+  const [detailTab, setDetailTab] = useRemembered('gacha.detailTab', 'pickup')
+  const [histTab, setHistTab] = useRemembered('gacha.histTab', 'limited')
+  const [exAmt, setExAmt] = useState('')
   const [banner, setBanner] = useState('normal') // 'normal'(通常ガチャ) / 'pickup'(ピックアップガチャ) / 'reprint'(復刻ピックアップガチャ)
   const [leaving, setLeaving] = useState(false)
   const [confirm, setConfirm] = useState(0) // 確認ダイアログ(回数。0=出していない)
@@ -314,13 +333,17 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
   const bRot = bInfo ? bInfo.rotationName : null
   const poolUnits = useMemo(() => ALL_CHARACTERS.filter((c) => c.rotation === bRot && !c.token && !String(c.id).startsWith('test_') && RATES.some(([k]) => k === c.rarity)), [bRot]) // 今のバナーの排出ユニット(表示用。抽選はサーバーがやる)
   const have = me ? (isReprint ? me.reprintPity || 0 : isPickup ? me.pickupPity || 0 : me.pityCount || 0) : 0
+  // 残り日数と終了日時(ピックアップだけ。復刻・通常は常設)
+  const endsAt = isPickup && !isReprint && bn && bn.pickup.endsAt ? bn.pickup.endsAt : null
   const endText = (() => {
-    if (isReprint || !isPickup || !bn || !bn.pickup.endsAt) return ''
-    const ms = new Date(bn.pickup.endsAt).getTime() - Date.now()
+    if (!endsAt) return ''
+    const ms = new Date(endsAt).getTime() - Date.now()
     if (!(ms > 0)) return ''
     const d = Math.floor(ms / 86400000); const h = Math.floor((ms % 86400000) / 3600000)
-    return d > 0 ? `あと${d}日${h}時間で切り替わり` : `あと${h}時間で切り替わり`
+    return `${d > 0 ? `残り${d}日` : `残り${h}時間`}　終了:${fmtEnd(endsAt)} (UTC+9)`
   })()
+  const crystals = me ? me.crystals || 0 : 0
+  const exN = Math.max(0, Math.floor(Number(exAmt) || 0))
   const left = Math.max(0, pityCount - have)
   // 採用券(通常=通常ガチャ / 限定=ピックアップ・復刻ガチャ)は、1枚で1回。先に券を使い、足りない分を交易石で払う
   const kind = isPickup ? 'limited' : 'normal'
@@ -337,8 +360,12 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
       <style>{CSS}</style>
       <div className="gc-bg" aria-hidden="true"><i /><i /><i /></div>
       <div className="gc-top">
-        <div className="gc-title">//<b>ガチャ</b></div>
-        <div className="gc-gems" aria-label={`交易石 ${me ? me.gems : '-'} ・ ${kindName} ${tk}枚`}><IconGem />{me ? me.gems : '-'}<span style={{ marginLeft: 14, fontSize: 14, fontWeight: 600 }} data-testid="gc-tickets">{kindName} {tk}枚</span></div>
+        <div className="gc-title">//<b>人材発掘</b></div>
+        <div className="gc-cur">
+          <div className="gc-gems" data-testid="gc-tickets" aria-label={`${kindName} ${tk}枚`}><small>{kindName}</small>{tk}</div>
+          <div className="gc-gems" data-testid="gc-crystals" aria-label={`盟晶 ${crystals}`}><small>盟晶</small>{crystals}</div>
+          <div className="gc-gems" data-testid="gc-gems" aria-label={`交易石 ${me ? me.gems : '-'}`}><IconGem />{me ? me.gems : '-'}<button type="button" className="gc-plus" data-testid="gc-exchange" aria-label="盟晶を交易石に交換する" disabled={!me || !!phase} onClick={() => { setExAmt(''); setDialog('exchange') }}>+</button></div>
+        </div>
         <button type="button" className="gc-close" onClick={close} aria-label="閉じる"><IconClose /></button>
       </div>
       <div className="gc-main">
@@ -349,13 +376,13 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
             ))}
           </div>
           <span className="gc-tag">{isReprint ? '復刻・常設' : isPickup ? '期間限定' : '常設'}</span>
-          <h2 className="gc-name">{bName}</h2>
-          {bRot && <div className="gc-rot">{isReprint ? '復刻ピックアップ' : isPickup ? 'ピックアップ' : '排出'}：{bRot}{endText && <small>{endText}</small>}</div>}
+          <h2 className="gc-name" data-testid="gc-name">{isPickup && bRot ? bRot : bName}</h2>
+          <div className="gc-rot">{isReprint ? '対象ユニット復刻ピックアップ' : isPickup ? '対象ユニットピックアップ' : `排出:${bRot || '通常'}`}{endText ? <small data-testid="gc-end">⏱ {endText}</small> : <small>⏱ 常設(終了なし)</small>}</div>
           {isPickup && me && !pickupOk && <div className="gc-rot" style={{ color: C.warn }}>このピックアップは準備中です</div>}
           <ul className="gc-lines">
             <li>1回で <em>8体</em> のキャラクターが出ます</li>
             <li>8体のうち1体は、<em>シルバー以上</em> 確定</li>
-            <li><em>{pityCount}回</em> 以内に、<em>レジェンド</em> 確定(天井){isPickup && <small style={{ display: 'block', color: C.mute, lineHeight: 1.4 }}>{isReprint ? '(復刻の天井は、通常・ピックアップとは別に数えます)' : '(ピックアップの天井は、ローテーションが変わると0に戻ります)'}</small>}</li>
+            <li><em>{pityCount}回</em> 以内に、<em>レジェンドユニット</em> 確定(天井){isPickup && <small style={{ display: 'block', color: C.mute, lineHeight: 1.4 }}>{isReprint ? '(復刻の天井は、通常・ピックアップとは別に数えます)' : '(ピックアップの天井は、ローテーションが変わると0に戻ります)'}</small>}</li>
           </ul>
           <div className="gc-bar" aria-label="天井まで">
             <small><span>天井まで</span><span>あと {left} 回</span></small>
@@ -367,8 +394,9 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
         )}
         <div className="gc-bottom">
           <div className="gc-side">
-            <button type="button" className="gc-sub" onClick={() => setDialog('rates')}>排出率・詳細</button>
-            <button type="button" className="gc-sub" data-testid="gc-units" onClick={() => setDialog('units')}>排出ユニット</button>
+            <div className="gc-sidehd">排出率</div>
+            <button type="button" className="gc-sub" data-testid="gc-units" onClick={() => setDialog('detail')}>排出詳細</button>
+            <button type="button" className="gc-sub" data-testid="gc-history" onClick={() => setDialog('history')}>ガチャ履歴</button>
           </div>
           <div className="gc-btns">
             <button type="button" className="gc-pull" data-testid="pull-1" disabled={!can1} onClick={() => setConfirm(1)}>
@@ -382,41 +410,85 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
         {busy && phase !== 'strips' && phase !== 'list' && <div className="gc-load"><span /><p>通信中...(最初の1回は1分ほどかかることがあります)</p></div>}
       </div>
 
-      {dialog === 'rates' && (
+      {dialog === 'detail' && (
         <div className="gc-back" onClick={() => setDialog(null)}>
-          <div className="gc-modal" role="dialog" aria-label="排出率・詳細" onClick={(e) => e.stopPropagation()}>
-            <div className="gc-mhead">排出率・詳細<button type="button" onClick={() => setDialog(null)} aria-label="閉じる"><IconClose /></button></div>
-            <div className="gc-mbody">
-              <b>排出率(1体ごと)</b>
-              <table className="gc-rates"><tbody>
-                {RATES.map(([k, v]) => (
-                  <tr key={k}><td><i className="gc-dot" style={{ background: RARITY[k].color }} />{RARITY[k].label}</td><td>{v}</td></tr>
-                ))}
-              </tbody></table>
-              ・1回のガチャで、8体が出ます。<br />
-              ・8体のうち最後の1体は、シルバー以上が確定です(レジェンド 1.5% / ゴールド 6% / シルバー 92.5%)。<br />
-              ・{pityCount}回目までにレジェンドが出ていないときは、{pityCount}回目で、レジェンドが1体追加されます(天井)。10回ガチャの途中で天井になっても、その回は1回だけです。<br />
-              ・ガチャは{kindName}(1枚で1回、10枚で10回)で引きます。交易石では直接引けません。券が足りないときは、交易石 {tc} 個 = 券1枚 で変換してから引けます。
+          <div className="gc-modal" role="dialog" aria-label="排出詳細" onClick={(e) => e.stopPropagation()}>
+            <div className="gc-mhead">排出詳細{bRot ? `(${bRot})` : ''}<button type="button" onClick={() => setDialog(null)} aria-label="閉じる"><IconClose /></button></div>
+            <div className="gc-mtabs" role="tablist" aria-label="排出詳細">
+              {DETAIL_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={detailTab === k} data-testid={`gc-dtab-${k}`} className={detailTab === k ? 'on' : ''} onClick={() => setDetailTab(k)}>{label}</button>)}
+            </div>
+            <div className="gc-mbody" data-testid="gc-units-list">
+              {detailTab === 'pickup' && (
+                <>
+                  <b>ピックアップユニット{bRot ? `(${bRot})` : ''}</b>
+                  {isPickup ? (
+                    <div className="gc-ul">{poolUnits.filter((c) => c.rarity === 'legend').map((c) => <span key={c.id}>{c.name}<small>{c.amulet ? 'アミュレット' : c.class}</small></span>)}{poolUnits.filter((c) => c.rarity === 'legend').length === 0 && <span>準備中です</span>}</div>
+                  ) : <div>通常ガチャには、ピックアップはありません。</div>}
+                </>
+              )}
+              {detailTab === 'units' && (
+                <>
+                  {RATES.map(([k]) => {
+                    const list = poolUnits.filter((c) => c.rarity === k)
+                    return list.length === 0 ? null : (
+                      <div key={k}>
+                        <b><i className="gc-dot" style={{ background: RARITY[k].color }} />{RARITY[k].label}({list.length}体)</b>
+                        <div className="gc-ul">{list.map((c) => <span key={c.id}>{c.name}<small>{c.amulet ? 'アミュレット' : c.class}</small></span>)}</div>
+                      </div>
+                    )
+                  })}
+                  {poolUnits.length === 0 && <div>排出ユニットが見つかりません。</div>}
+                </>
+              )}
+              {detailTab === 'about' && (
+                <>
+                  <b>{isPickup ? '限定ガチャについて' : '通常ガチャについて'} ・ 排出率(1体ごと)</b>
+                  <table className="gc-rates"><tbody>
+                    {RATES.map(([k, v]) => (
+                      <tr key={k}><td><i className="gc-dot" style={{ background: RARITY[k].color }} />{RARITY[k].label}</td><td>{v}</td></tr>
+                    ))}
+                  </tbody></table>
+                  ・1回のガチャで、8体が出ます。<br />
+                  ・8体のうち最後の1体は、シルバー以上が確定です(レジェンド 1.5% / ゴールド 6% / シルバー 92.5%)。<br />
+                  ・{pityCount}回目までにレジェンドが出ていないときは、{pityCount}回目で、レジェンドが1体追加されます(天井)。10回ガチャの途中で天井になっても、その回は1回だけです。<br />
+                  ・ガチャは{kindName}(1枚で1回、10枚で10回)で引きます。交易石では直接引けません。券が足りないときは、交易石 {tc} 個 = 券1枚 で変換してから引けます。
+                </>
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {dialog === 'units' && (
+      {dialog === 'history' && (
         <div className="gc-back" onClick={() => setDialog(null)}>
-          <div className="gc-modal" role="dialog" aria-label="排出ユニット" onClick={(e) => e.stopPropagation()}>
-            <div className="gc-mhead">排出ユニット{bRot ? `(${bRot})` : ''}<button type="button" onClick={() => setDialog(null)} aria-label="閉じる"><IconClose /></button></div>
-            <div className="gc-mbody" data-testid="gc-units-list">
-              {RATES.map(([k]) => {
-                const list = poolUnits.filter((c) => c.rarity === k)
-                return list.length === 0 ? null : (
-                  <div key={k}>
-                    <b><i className="gc-dot" style={{ background: RARITY[k].color }} />{RARITY[k].label}({list.length}体)</b>
-                    <div className="gc-ul">{list.map((c) => <span key={c.id}>{c.name}<small>{c.amulet ? 'アミュレット' : c.class}</small></span>)}</div>
-                  </div>
-                )
-              })}
-              {poolUnits.length === 0 && <div>排出ユニットが見つかりません。</div>}
+          <div className="gc-modal wide" role="dialog" aria-label="ガチャ履歴" onClick={(e) => e.stopPropagation()}>
+            <div className="gc-mhead">ガチャ履歴<button type="button" onClick={() => setDialog(null)} aria-label="閉じる"><IconClose /></button></div>
+            <div className="gc-mtabs" role="tablist" aria-label="ガチャの種類">
+              {HIST_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={histTab === k} data-testid={`gc-htab-${k}`} className={histTab === k ? 'on' : ''} onClick={() => setHistTab(k)}>{label}</button>)}
+            </div>
+            <div className="gc-mbody" data-testid="gc-history-body">
+              <div className="gc-note">※ 過去90日以内のガチャ履歴を確認できます。データ反映には最大30分ほどのタイムラグがあります。表示時刻は所属するサーバーのタイムゾーンに準拠しています。</div>
+              {histTab === 'limited' && <div className="gc-note">※「限定ガチャ」の報酬履歴は、履歴の記録を始めたバージョンアップデート以降の記録のみ確認できます。</div>}
+              <table className="gc-hist"><thead><tr><th>ガチャ</th><th>名称</th><th>時間 (UTC+9)</th></tr></thead>
+                <tbody><tr><td colSpan={3} className="empty">履歴はありません(準備中)</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {dialog === 'exchange' && (
+        <div className="gc-back" onClick={() => setDialog(null)}>
+          <div className="gc-modal" role="dialog" aria-label="盟晶を交易石に交換" data-testid="gc-exchange-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="gc-mhead">盟晶を交易石に交換<button type="button" onClick={() => setDialog(null)} aria-label="閉じる"><IconClose /></button></div>
+            <div className="gc-mbody">
+              <div>盟晶 1個 = 交易石 1個 で交換します。</div>
+              <input className="gc-num" type="number" inputMode="numeric" min="1" value={exAmt} placeholder="交換する盟晶の数" aria-label="交換する盟晶の数" data-testid="gc-exchange-amount" onChange={(e) => setExAmt(e.target.value)} />
+              <div className="gc-bl">盟晶 <b>{crystals}</b> → <b>{Math.max(0, crystals - exN)}</b>　/　交易石 <b>{gems}</b> → <b>{gems + Math.min(exN, crystals)}</b></div>
+              <div className="gc-exbtns">
+                <button type="button" className="gc-sub dk" onClick={() => setDialog(null)}>キャンセル</button>
+                <button type="button" className="gc-sub ok" data-testid="gc-exchange-ok" disabled={busy || !onCrystal || exN < 1 || exN > crystals} onClick={async () => { try { await onCrystal('back', exN) } finally { setDialog(null) } }}>交換する</button>
+              </div>
             </div>
           </div>
         </div>
