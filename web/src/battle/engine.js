@@ -1477,11 +1477,11 @@ function runEffects(state, source, effects, ctx = {}) {
           if (e.destroyIfSummon && t.alive && t.field === 'summon' && !hasKw(t, 'earthSign')) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) } // ターゲットが召喚物だったときは、それを破壊する
           break
         }
-        case 'finisherSpread': { // 必殺ダメージの割り振り: 対象の総最大HP ÷ 対象の人数 を、全員に必殺ダメージとして与える(防御無視)
+        case 'finisherSpread': { // 必殺ダメージの割り振り: 対象の総最大HP ÷ 対象の人数 = 平均最大HP の15%を、全員に必殺ダメージとして与える(防御無視)
           if (!t.alive || t.isAmulet) break
           if (spreadEach == null) { // 最初に1回だけ計算(途中で倒れても、割り振りの数字は変わらない)
             const live = targets.filter((x) => x && x.alive && !x.isAmulet)
-            spreadEach = Math.floor(live.reduce((a, x) => a + x.maxHp, 0) / Math.max(1, live.length))
+            spreadEach = Math.floor((live.reduce((a, x) => a + x.maxHp, 0) / Math.max(1, live.length)) * FINISHER_RATE) // 総最大HP÷人数 を「最大HP」とみなし、その15%(必殺)
           }
           const each = spreadEach
           if (each <= 0) break
