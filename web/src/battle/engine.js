@@ -410,6 +410,11 @@ function checkCond(state, unit, c) {
   if (c.atkEqHp && !(Math.round(unit.atk) === Math.round(unit.hp))) return false // 攻撃力と体力が同じ
   if (c.allyEvolved && !state.units.some((x) => x.alive && !x.isAmulet && x.team === unit.team && x.evolved)) return false // 自分の場に、進化後のフォロワー(キャラ・召喚物)がある
   if (c.evolveTurn && state.round < EP_GRANT_ROUND) return false // 進化可能ターン: EPが配られたラウンドから戦闘終了まで
+  if (c.lowestBaseSpd) { // 自分の場の元の速度(バフ抜き)が最小のキャラクター(同速はどちらも対象)
+    const own = state.units.filter((x) => x.alive && x.field === 'main' && !x.isAmulet && x.team === unit.team)
+    const base = (x) => x.charDef?.stats?.spd ?? x.spd
+    if (!own.includes(unit) || own.some((x) => base(x) < base(unit))) return false
+  }
   if (c.crests != null && state.crests[unit.team].length < c.crests) return false
   if (c.combo != null && comboOf(state, unit) < c.combo) return false // コンボ: 味方の特性が使われた回数
   if (c.allyHasName && !state.units.some((x) => x.alive && x.team === unit.team && x.uid !== unit.uid && x.name === c.allyHasName)) return false // 自分の場に、その名前のユニットがいる(『休日の王女・プリム』があるなら)
@@ -740,6 +745,7 @@ const TARGETS = {
   enemyFollowerOne2: { side: 'enemy', scope: 'follower', pick: 'chosenRandom', exclude: 'enemyFollowerOne' }, // 「相手のフォロワー2体を選ぶ」の2体目(enemyFollowerOne で選んだ1体は選べない)
   enemyCharOne2: { side: 'enemy', scope: 'main', pick: 'chosenRandom', exclude: 'enemyCharOne' }, // 「相手のキャラクター2体を選ぶ」の2体目(enemyCharOne で選んだ1体は選べない。効果は enemyCharOne → enemyCharOne2 の順に書く)
   enemySummonTopAtk: { side: 'enemy', scope: 'follower', pick: 'topAtk', only: 'summon' }, // 相手の場の召喚物のうち、攻撃力が最大のものからランダム1体
+  enemySummonRandom: { side: 'enemy', scope: 'follower', pick: 'random', only: 'summon' }, // 相手の場の召喚物からランダム1体
   enemySummons: { side: 'enemy', scope: 'follower', pick: 'all', only: 'summon' }, // 相手の場の召喚物すべて(アミュレットは含まない)
   enemyCharOne: { side: 'enemy', scope: 'main', pick: 'chosenRandom' }, // 相手の場のキャラクター1体を選ぶ
   enemyFieldRandom: { side: 'enemy', scope: 'unit', pick: 'random' },
@@ -1448,6 +1454,7 @@ function runEffects(state, source, effects, ctx = {}) {
     }
     // 「割り振る」(split)の人数 = 実際に受けとれる対象の数(生きている者。アミュレットは体力がなくダメージも回復も受けないので数えない)。対象が1人だけなら、合計がすべてその1人に入る
     const splitN = Math.max(1, targets.filter((x) => x && x.alive && !x.isAmulet).length)
+    let spreadEach = null // 必殺ダメージ割り振りの1人あたりの数字
     let nDestroyed = 0 // この効果で破壊した数。あとの効果の perDestroyed(damage)で使う(「Xはアミュレットを破壊した総数」)
     for (const t of targets) {
       if (!t) continue
@@ -1468,6 +1475,18 @@ function runEffects(state, source, effects, ctx = {}) {
           loseStealth(source) // 能力でダメージを与えたら潜伏を失う
           if (dealt > 0) state.log.push(`${source.name}の効果で${t.name}に${Math.round(dealt)}ダメージ`)
           if (e.destroyIfSummon && t.alive && t.field === 'summon' && !hasKw(t, 'earthSign')) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) } // ターゲットが召喚物だったときは、それを破壊する
+          break
+        }
+        case 'finisherSpread': { // 必殺ダメージの割り振り: 対象の総最大HP ÷ 対象の人数 を、全員に必殺ダメージとして与える(防御無視)
+          if (!t.alive || t.isAmulet) break
+          if (spreadEach == null) { // 最初に1回だけ計算(途中で倒れても、割り振りの数字は変わらない)
+            const live = targets.filter((x) => x && x.alive && !x.isAmulet)
+            spreadEach = Math.floor(live.reduce((a, x) => a + x.maxHp, 0) / Math.max(1, live.length))
+          }
+          const each = spreadEach
+          if (each <= 0) break
+          const dealt = applyDamage(state, source, t, each, true, 'finisher')
+          if (dealt > 0) state.log.push(`【必殺】${t.name}に${each}の必殺ダメージ`)
           break
         }
         case 'heal': {

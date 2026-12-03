@@ -4,6 +4,7 @@
   { "id": "neutral_03", "name": "観察の探偵", "class": "ニュートラル", "rarity": "bronze", "rotation": "1" },
   { "id": "neutral_04", "name": "迸る光明・アポロン", "class": "ニュートラル", "rarity": "silver", "rotation": "1" },
   { "id": "neutral_05", "name": "アルビオンバハムート", "class": "ニュートラル", "rarity": "legend", "rotation": "8" },
+  { "id": "neutral_11_01", "name": "天弓の賦・サヴェル", "class": "ニュートラル", "rarity": "legend", "rotation": "11" },
   { "id": "neutral_06", "name": "最果ての罪・サタン", "class": "ニュートラル", "rarity": "legend", "rotation": "1" },
   { "id": "neutral_2_04", "name": "颶風の天業・グリームニル", "class": "ニュートラル", "rarity": "legend", "rotation": "2" },
   { "id": "neutral_2_06", "name": "運命の黄昏・オーディン", "class": "ニュートラル", "rarity": "legend", "rotation": "2" },
