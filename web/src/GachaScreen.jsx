@@ -379,7 +379,7 @@ export default function GachaScreen({ me, busy, error, results, cost, pityCount,
         <div className="gc-info">
           <h2 className="gc-name" data-testid="gc-name">{isPickup && bRot ? bRot : bName}</h2>
           <div className="gc-rot">{isReprint ? '対象ユニット復刻ピックアップ' : isPickup ? '対象ユニットピックアップ' : '通常排出'}<small data-testid="gc-end">{endText ? `⏱ ${endText}` : '⏱ 常設(終了なし)'}</small></div>
-          <div className="gc-pityline" data-testid="gc-pityline"><em>{pityCount}回</em>以内にレジェンドユニット確定</div>
+          <div className="gc-pityline" data-testid="gc-pityline"><em>{pityCount}回</em>以内にレジェンドユニット確定./</div>
           <div className="gc-bar" aria-label="天井まで">
             <small><span>天井まで</span><span>あと {left} 回</span></small>
             <div><i style={{ width: `${Math.min(100, (have / pityCount) * 100)}%` }} /></div>
