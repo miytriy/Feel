@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { C, FONT, DISPLAY, useRemembered } from './ui.js'
 import { ScreenHeader, Chip } from './chrome.jsx'
-import { IconPlay, IconAgents, IconRules, IconGem, IconCareer } from './icons.jsx'
+import { IconPlay, IconAgents, IconRules, IconGem, IconCareer, IconEvent, IconParty, IconStore } from './icons.jsx'
 
 // 案内所(PLAYを押したあとの画面)。参考: エンドフィールドの「案内所」
-//   上のタブ(CPU戦 / 対人戦 / ルール)→ 左に分類 → 右に項目(報酬のしるし + 「移動」ボタン)
+//   上のタブ(デイリー / 周回 / バトル / 訓練 / 常時。Q・E で左右に移る)→ 左に分類 → 右に項目(報酬のしるし + 「移動」ボタン)
 //   「移動」を押すと、その項目の画面へ進む。CPU戦 → レベルを選ぶ画面 → チーム → 対戦
 // ★ 新しい対戦の種類を足すときは、TABS に1つ足す(soon: true なら、準備中として出る)
 //   props: gems(あれば、右上に出す) onCpu() onRules() onExit()
@@ -40,6 +40,19 @@ const CSS = `
 .gd-go { display: inline-flex; align-items: center; gap: 12px; min-width: 130px; justify-content: space-between; height: 40px; padding: 0 8px 0 20px; border: 2px solid #3a3a3e; border-radius: 999px; background: #f2f2f3; color: #1c1c1f; font-weight: 700; font-size: 14px; font-family: ${FONT}; cursor: pointer; min-height: 0; transition: background 0.15s, transform 0.15s; }
 .gd-go i { width: 24px; height: 24px; border-radius: 50%; background: #2a2a2e; color: #fff; display: grid; place-items: center; font-style: normal; font-size: 12px; }
 .gd-go:hover, .gd-go:focus-visible { background: ${C.player}; transform: translateY(-2px); outline: none; }
+.gd-go.off { opacity: 0.45; pointer-events: none; }
+/* デイリー */
+.gd-daily { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.gd-act { background: #f7f7f8; border: 1px solid #c9c9ce; padding: 14px 16px 16px; }
+.gd-act h4 { margin: 0 0 12px; font-size: 15px; letter-spacing: 0.04em; display: flex; align-items: baseline; gap: 10px; } .gd-act h4 b { font-family: ${DISPLAY}; font-size: 22px; }
+.gd-nodes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.gd-node { background: #1f1f23; color: #fff; padding: 8px 4px 10px; text-align: center; }
+.gd-node small { display: block; font-size: 11px; color: #c9c9ce; margin-bottom: 4px; }
+.gd-node span { display: inline-flex; align-items: center; gap: 4px; font-family: ${DISPLAY}; font-weight: 700; font-size: 15px; } .gd-node svg { color: ${C.player}; }
+.gd-ms { display: flex; flex-direction: column; gap: 6px; }
+.gd-m { display: flex; align-items: center; gap: 12px; background: #f7f7f8; border: 1px solid #c9c9ce; padding: 10px 14px; font-size: 14px; font-weight: 600; }
+.gd-m em { white-space: nowrap; margin-left: auto; font-style: normal; font-size: 12px; color: #6e6e76; font-weight: 500; }
+.gd-m b { font-family: ${DISPLAY}; background: #2a2a2e; color: #fff; padding: 3px 10px; font-size: 13px; }
 .gd-soon { padding: 40px 20px; text-align: center; color: #6e6e76; font-size: 15px; letter-spacing: 0.1em; }
 /* 閉じる動き: 出てきたときの逆向き(タブは上へ・パネルは下へ沈む) */
 @keyframes gd-out { to { opacity: 0; } }
@@ -50,7 +63,8 @@ const CSS = `
 .gd.leaving .gd-panel { animation: gd-down-out 0.26s ease-in forwards; }
 @media (prefers-reduced-motion: reduce) { .gd-tabs, .gd-panel, .gd-cat, .gd-entry, .gd.leaving, .gd.leaving * { animation: none !important; } }
 @media (max-width: 899px) {
-  .gd-tab { min-width: 0; flex: 1; padding: 11px 6px; font-size: 14px; gap: 5px; }
+  .gd-tab { min-width: 0; flex: 1; padding: 11px 2px; font-size: 13px; gap: 3px; white-space: nowrap; } .gd-tab svg { font-size: 15px; }
+  .gd-tabs { gap: 2px; padding-left: 8px; padding-right: 8px; }
   .gd-body { padding: 0 10px 28px; }
   .gd-panel { grid-template-columns: 1fr; }
   .gd-cats { flex-direction: row; padding: 10px 10px 0; overflow-x: auto; background: #dcdcdf; }
@@ -59,6 +73,30 @@ const CSS = `
   .gd-go { width: 100%; }
 }
 `
+
+// デイリー(形だけ。進み具合・受け取りは、まだ動かない)
+const DAILY_MISSIONS = [
+  { label: '理性の消費', sub: '60 / 120', pt: 20, n: 2 },
+  { label: '相手を10倒す', pt: 20 },
+  { label: '遺物の製造', pt: 40 },
+  { label: 'キャラクター・武器のレベルアップ 1', pt: 20 },
+  { label: 'ゲームログイン', pt: 20 },
+]
+function DailyView() {
+  return (
+    <div className="gd-daily">
+      <div className="gd-act">
+        <h4>活躍度 <b>0</b><span style={{ color: '#6e6e76', fontWeight: 500, fontSize: 13 }}>/ 100</span></h4>
+        <div className="gd-nodes">
+          {[20, 40, 60, 80, 100].map((n) => <div key={n} className="gd-node"><small>{n}</small><span><IconGem />40</span></div>)}
+        </div>
+      </div>
+      <div className="gd-ms">
+        {DAILY_MISSIONS.map((m) => <div key={m.label} className="gd-m">{m.label}{m.sub && <em>{m.sub}</em>}<em style={{ marginLeft: m.sub ? 0 : 'auto' }}>未達成</em><b>+{m.pt}</b></div>)}
+      </div>
+    </div>
+  )
+}
 
 export default function GuideScreen({ gems = null, onCpu, onRandom = null, onRules, onExit }) {
   // 閉じる: すぐ消さずに、閉じる動き(出てきたときの逆向き)を見せてから、onExit を呼ぶ
@@ -73,31 +111,54 @@ export default function GuideScreen({ gems = null, onCpu, onRandom = null, onRul
     leaveTimer.current = setTimeout(onExit, 320)
   }
   // ★ ここに足す: { key, label, Icon, soon?, cats: [{ key, label, Icon, entries: [{ key, title, sub?, desc, rewards?: [{ label }], go }] }] }
+  const soonEntry = (key, title, sub, desc) => ({ key, title, sub, desc })
   const TABS = [
+    { key: 'daily', label: 'デイリー', Icon: IconEvent, cats: [{ key: 'daily', label: 'デイリー', Icon: IconEvent, view: <DailyView /> }] },
     {
-      key: 'cpu', label: 'CPU戦', Icon: IconPlay,
-      cats: [{
-        key: 'normal', label: '通常戦', Icon: IconPlay,
-        entries: [{ key: 'cpu', title: 'CPU戦', sub: 'Lv.1〜4', desc: 'CPUの強さを選んで対戦します。勝つと、交易石がもらえます(ログイン中のみ・1日5回まで)。', rewards: [{ label: '10〜40' }], go: onCpu }],
-      }],
+      key: 'farm', label: '周回', Icon: IconStore,
+      cats: [
+        { key: 'agent', label: '人材育成', Icon: IconAgents, entries: [
+          soonEntry('f-exp', '試験空間・経験値', null, 'キャラクターの経験値素材を獲得できます。'),
+          soonEntry('f-promo', '試験空間・昇進素材', null, 'キャラクターの昇進素材を獲得できます。'),
+          soonEntry('f-skill', '試験空間・スキル強化', null, 'スキル強化の素材を獲得できます。'),
+        ] },
+        { key: 'weapon', label: '武器強化', Icon: IconPlay, entries: [
+          soonEntry('f-wexp', '試験空間・武器経験値', null, '武器の経験値素材を獲得できます。'),
+          soonEntry('f-wbreak', '試験空間・武器突破', null, '武器突破の素材を獲得できます。'),
+        ] },
+        { key: 'recreate', label: '危境再現', Icon: IconCareer, entries: [soonEntry('f-recreate', '危境再現', null, '育成素材を獲得できます。')] },
+        { key: 'drill', label: '危境演習', Icon: IconRules, entries: [soonEntry('f-drill', '危境演習', null, '育成素材を獲得できます。')] },
+        { key: 'point', label: '超域活性点', Icon: IconEvent, entries: [soonEntry('f-point', '超域活性点', null, '育成素材を獲得できます。')] },
+      ],
     },
-    onRandom
-      ? { key: 'pvp', label: '対人戦', Icon: IconAgents, cats: [{ key: 'random', label: 'ランダムマッチ', Icon: IconAgents, entries: [{ key: 'pvp-random', title: 'ランダムマッチ', sub: 'ランク / カジュアル', desc: '知らない相手と、1対1で対戦します。ランクマッチでは、勝つとBPが増えて段位が上がります。カジュアルマッチはランクに影響せず、ログインしていなくても(匿名プレイヤーとして)遊べます。', go: onRandom }] }] }
-      : { key: 'pvp', label: '対人戦', Icon: IconAgents, soon: true, cats: [] },
     {
-      key: 'rules', label: 'ルール', Icon: IconRules,
-      cats: [{ key: 'rules', label: 'ルール', Icon: IconRules, entries: [{ key: 'rules', title: 'ルール説明', desc: '対戦のルール(行動順・MP・進化など)を、順に読めます。', go: onRules }] }],
+      key: 'battle', label: 'バトル', Icon: IconPlay,
+      cats: [
+        { key: 'cpu', label: 'CPU戦', Icon: IconPlay, entries: [{ key: 'cpu', title: 'CPU戦', sub: 'Lv.1〜4', desc: 'CPUの強さを選んで対戦します。勝つと、交易石がもらえます(ログイン中のみ・1日5回まで)。', rewards: [{ label: '10〜40' }], go: onCpu }] },
+        onRandom
+          ? { key: 'random', label: 'ランダムマッチ', Icon: IconAgents, entries: [{ key: 'pvp-random', title: 'ランダムマッチ', sub: 'ランク / カジュアル', desc: '知らない相手と、1対1で対戦します。ランクマッチでは、勝つとBPが増えます。', go: onRandom }] }
+          : { key: 'random', label: 'ランダムマッチ', Icon: IconAgents, entries: [soonEntry('pvp-random', 'ランダムマッチ', null, '知らない相手と、1対1で対戦します。')] },
+        { key: 'rules', label: 'ルール', Icon: IconRules, entries: [{ key: 'rules', title: 'ルール説明', desc: '対戦のルール(行動順・MP・進化など)を、順に読めます。', go: onRules }] },
+      ],
     },
+    {
+      key: 'training', label: '訓練', Icon: IconParty,
+      cats: [
+        { key: 'basic', label: '基礎訓練', Icon: IconRules, entries: [soonEntry('t-basic', '基礎訓練', 'バトル共通', 'バトルに共通する内容を、訓練できます。')] },
+        { key: 'char', label: 'キャラクター訓練', Icon: IconAgents, entries: [soonEntry('t-char', 'キャラクター訓練', 'キャラクター毎', 'キャラクターごとの内容を、訓練できます。')] },
+      ],
+    },
+    { key: 'always', label: '常時', Icon: IconCareer, cats: [{ key: 'always', label: '高難易度', Icon: IconCareer, entries: [soonEntry('a-hard', '高難易度コンテンツ', '一覧', '各種の高難易度戦闘コンテンツが、ここに並びます。')] }] },
   ]
-  const [tab, setTab] = useRemembered('guide.tab', 'cpu')
+  const [tab, setTab] = useRemembered('guide.tab', 'battle')
   const [cat, setCat] = useRemembered('guide.cat', null)
-  const t = TABS.find((x) => x.key === tab)
+  const t = TABS.find((x) => x.key === tab) || TABS.find((x) => x.key === 'battle')
   const c = t.cats.find((x) => x.key === cat) || t.cats[0] || null
   const pick = (key) => { setTab(key); setCat(null) }
   return (
     <div className={`gd theme-dark${leaving ? ' leaving' : ''}`}>
       <style>{CSS}</style>
-      <ScreenHeader title="案内所" onClose={close} right={gems != null && <Chip><IconGem style={{ color: '#ffe600' }} />{gems}</Chip>} />
+      <ScreenHeader title="案内所" onClose={close} right={<>{t.key === 'farm' && <Chip><span style={{ whiteSpace: 'nowrap' }}>理性 240/240</span></Chip>}{gems != null && <Chip><IconGem style={{ color: '#ffe600' }} />{gems}</Chip>}</>} />
       <div className="gd-tabs" role="tablist">
         {TABS.map((x) => (
           <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} data-testid={`gd-tab-${x.key}`} className={`gd-tab${tab === x.key ? ' on' : ''}${x.soon ? ' soon' : ''}`} onClick={() => pick(x.key)}>
@@ -114,18 +175,18 @@ export default function GuideScreen({ gems = null, onCpu, onRandom = null, onRul
                   <button key={k.key} type="button" className={`gd-cat${c.key === k.key ? ' on' : ''}`} style={{ animationDelay: `${i * 60 + 100}ms` }} onClick={() => setCat(k.key)}><k.Icon />{k.label}</button>
                 ))}
               </div>
-              <div className="gd-list">
+              {c.view ? c.view : <div className="gd-list">
                 {c.entries.map((e, i) => (
                   <div key={e.key} className="gd-entry" style={{ '--i': i }}>
                     <div className="gd-eh">{e.title}{e.sub && <span className="sub">{e.sub}</span>}</div>
                     <div className="gd-eb">
                       <div className="gd-desc">{e.desc}</div>
                       {e.rewards && <div className="gd-chips">{e.rewards.map((r, j) => <span key={j} className="gd-chip"><IconGem />{r.label}</span>)}</div>}
-                      <button type="button" className="gd-go" data-testid={`gd-go-${e.key}`} onClick={e.go}>移動<i>▶</i></button>
+                      <button type="button" className={`gd-go${e.go ? '' : ' off'}`} data-testid={`gd-go-${e.key}`} onClick={e.go} disabled={!e.go}>{e.go ? '移動' : '準備中'}<i>▶</i></button>
                     </div>
                   </div>
                 ))}
-              </div>
+              </div>}
             </>
           ) : (
             <div className="gd-soon" style={{ gridColumn: '1 / -1' }}>準備中です</div>
