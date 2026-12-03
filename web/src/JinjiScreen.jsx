@@ -6,7 +6,7 @@ import { KEYWORDS, TRIGGER_LABELS, RELICS } from './battle/engine.js'
 import Tip from './Tip.jsx'
 import { ROLE_TAGS } from './battle/characters/tags.js'
 import { useRelicInv, equippedOf, ownerMap, equipRelic, forgeRelic, deleteRelic, RELICS_USABLE } from './relicInv.js'
-import { RELIC_PARTS, PART_IDS, RELIC_RARITIES, relicLines, relicTotals, statText, applyRelics } from './battle/relicRules.js'
+import { RELIC_PARTS, PART_IDS, RELIC_RARITIES, RELIC_STATS, relicLines, relicTotals, statText, applyRelics } from './battle/relicRules.js'
 import { ENHANCE_STEP } from './enhance.js'
 import { unlockLevel } from './unlock.js'
 import { RARITY, fold, collectRelated } from './CodexScreen.jsx'
@@ -35,9 +35,9 @@ const CLASS_ICON = { 'エルフ': classElf, 'ロイヤル': classRoyal, 'ニュ�
 
 const TABS = [
   { k: 'ov', label: '一覧', glyph: '≡' },
-  { k: 'ab', label: 'パッシブ', glyph: '✦' },
-  { k: 'tr', label: '特性・遺物', glyph: '◆' },
-  { k: 'rl', label: '関連', glyph: '⛓' },
+  { k: 'wp', label: '武器', glyph: '⚔' },
+  { k: 'eq', label: '装備', glyph: '◆' },
+  { k: 'pt', label: '潜在', glyph: '✦' },
 ]
 
 const passiveLabel = (p) => (typeof p === 'string' ? (KEYWORDS[p]?.label || (/^stealth_(\d+)$/.test(p) ? `潜伏_${p.split('_')[1]}` : p)) : p.name)
@@ -92,7 +92,7 @@ const CSS = `
 .jp-sweepbar.b { width: 60px; margin-left: 260px; opacity: 0.8; }
 
 /* 上: 場所の表示と、閉じる */
-.jp-top { position: absolute; left: 0; right: 0; top: 0; z-index: 12; display: flex; align-items: center; gap: 18px; padding: 36px 56px 0 190px; pointer-events: none; animation: jp-down 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards; }
+.jp-top { position: absolute; left: 0; right: 0; top: 0; z-index: 12; display: flex; align-items: center; gap: 18px; padding: 36px 56px 0 56px; pointer-events: none; animation: jp-down 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards; }
 .jp-crumb { display: flex; align-items: center; gap: 14px; font-family: ${DISPLAY}; font-weight: 600; font-size: 34px; letter-spacing: 0.06em; color: #3a3a3f; }
 .jp-crumb svg { font-size: 54px; color: #1d1d20; }
 .jp-crumb small { font-size: 22px; color: #77777e; margin-left: 6px; }
@@ -103,14 +103,14 @@ const CSS = `
 .jp-x:hover, .jp-x:focus-visible { background: ${C.player}; transform: rotate(90deg); outline: none; }
 
 /* 左: キャラの列 */
-.jp-list { position: absolute; left: 0; top: 130px; bottom: 150px; width: 170px; z-index: 11; overflow-y: auto; overflow-x: hidden; padding: 6px 0 40px; background: linear-gradient(90deg, rgba(0,0,0,0.12), transparent); animation: jp-left 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards; }
-.jp-av { position: relative; display: block; width: 170px; height: 150px; padding: 0; min-height: 0; border: 0; background: none; cursor: pointer; animation: jp-left 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(0.25s + var(--i) * 45ms); }
-.jp-av .ring { position: absolute; left: 36px; top: 19px; width: 112px; height: 112px; border-radius: 50%; overflow: hidden; border: 4px solid transparent; background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 60%, #fff), var(--tc) 55%, #1a1a20) padding-box, var(--rbg) border-box; box-shadow: 0 6px 14px rgba(0,0,0,0.35); transition: transform 0.15s, box-shadow 0.15s; }
+.jp-list { position: absolute; left: 0; right: 0; top: 130px; height: 150px; z-index: 11; display: flex; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0 56px; background: rgba(0,0,0,0.1); animation: jp-left 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards; }
+.jp-av { position: relative; display: block; flex: none; width: 140px; height: 150px; padding: 0; min-height: 0; border: 0; background: none; cursor: pointer; animation: jp-down 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(0.25s + var(--i) * 45ms); }
+.jp-av .ring { position: absolute; left: 20px; top: 22px; width: 100px; height: 100px; border-radius: 50%; overflow: hidden; border: 4px solid transparent; background: linear-gradient(160deg, color-mix(in srgb, var(--tc) 60%, #fff), var(--tc) 55%, #1a1a20) padding-box, var(--rbg) border-box; box-shadow: 0 6px 14px rgba(0,0,0,0.35); transition: transform 0.15s, box-shadow 0.15s; }
 .jp-av .ring svg { position: absolute; left: 50%; top: 50%; width: 76%; transform: translate(-50%, -50%); mix-blend-mode: multiply; opacity: 0.9; }
-.jp-av .tag { position: absolute; left: 22px; top: 14px; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 6px; background: #3b7fe0; color: #fff; font-size: 16px; font-weight: 700; display: grid; place-items: center; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
+.jp-av .tag { position: absolute; left: 8px; top: 16px; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 6px; background: #3b7fe0; color: #fff; font-size: 16px; font-weight: 700; display: grid; place-items: center; z-index: 2; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
 .jp-av:hover .ring, .jp-av:focus-visible .ring { transform: scale(1.06); outline: none; }
-.jp-av.on::before { content: ''; position: absolute; inset: 4px 0 4px 0; background: linear-gradient(90deg, transparent 20%, rgba(255,230,0,0.55)); }
-.jp-av.on::after { content: ''; position: absolute; right: 0; top: 4px; bottom: 4px; width: 7px; background: ${C.player}; }
+.jp-av.on::before { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(255,230,0,0.55), transparent 80%); }
+.jp-av.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: ${C.player}; }
 .jp-av.on .ring { box-shadow: 0 0 22px rgba(255,230,0,0.8); }
 .jp-none { position: absolute; left: 260px; top: 400px; font-size: 40px; font-weight: 700; color: #55555c; line-height: 1.6; }
 
@@ -244,7 +244,7 @@ const CSS = `
 .jp-rp:hover { transform: translateY(-2px); } .jp-rp:active { transform: scale(.97); }
 .jp-rp.on { background: #fff; color: #111; border-color: ${C.player}; }
 .jp-rp.reset { background: transparent; color: #aaa; border-style: dashed; }
-.jp-tabs { position: absolute; z-index: 12; right: 56px; top: 170px; width: 100px; display: flex; flex-direction: column; gap: 14px; }
+.jp-tabs { position: absolute; z-index: 12; right: 56px; top: 310px; width: 100px; display: flex; flex-direction: column; gap: 14px; }
 .jp-tab { position: relative; width: 100px; height: 148px; padding: 0; min-height: 0; border: 0; background: #2b2b2f; color: #cfcfd4; cursor: pointer; display: grid; place-items: center; font-size: 46px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: background 0.15s, color 0.15s, transform 0.15s; animation: jp-right 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(0.3s + var(--i) * 60ms); }
 .jp-tab small { position: absolute; left: 0; right: 0; bottom: 8px; font-size: 17px; font-weight: 700; }
 .jp-tab:hover:not(.on), .jp-tab:focus-visible { background: #4a4a50; color: #fff; outline: none; }
@@ -252,7 +252,7 @@ const CSS = `
 .jp-tab.on::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 6px; background: ${C.player}; }
 
 /* 右: 内容のパネル(パッシブ / 特性・遺物 / 関連) */
-.jp-pane { position: absolute; z-index: 6; right: 190px; top: 130px; width: 520px; max-height: 790px; overflow-y: auto; color: #1d1d20; animation: jp-right 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards; }
+.jp-pane { position: absolute; z-index: 6; right: 190px; top: 310px; width: 520px; max-height: 900px; overflow-y: auto; color: #1d1d20; animation: jp-right 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards; }
 .jp-pane.gone { animation: jp-right-out 0.22s ease-in forwards; pointer-events: none; }
 .jp.dk .jp-pane { color: #f1f1f2; }
 .jp-ph { display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: rgba(0,0,0,0.5); color: #fff; font-size: 34px; font-weight: 700; border-left: 8px solid ${C.player}; }
@@ -332,6 +332,62 @@ const CSS = `
 .jp.p .jp-pane { left: 64px; right: 64px; top: 1440px; width: auto; max-height: 840px; }
 .jp.p .jp-grid { padding: 160px 64px 60px; } .jp.p .jp-gc { grid-template-columns: repeat(4, 1fr); }
 @media (prefers-reduced-motion: reduce) { .jp, .jp * { animation: none !important; transition: none !important; } }
+/* ---- 新しい構成: 一覧の右(サマリー)・武器・装備・潜在・取替 ---- */
+.jp-sum { position: absolute; z-index: 5; right: 190px; top: 310px; width: 560px; color: #fff; animation: jp-right 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards; }
+.jp-sum.gone { animation: jp-right-out 0.22s ease-in forwards; pointer-events: none; }
+.jp-sum-h { display: flex; align-items: center; gap: 14px; padding: 14px 22px; background: ${C.player}; color: #1d1d20; font-size: 28px; font-weight: 800; clip-path: polygon(0 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+.jp-sum-h .pp { background: var(--rbg); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: 4px; font-size: 24px; } .jp-sum-h em { margin-left: auto; font-style: normal; font-size: 22px; }
+.jp-sum-rows { display: grid; gap: 10px; margin-top: 12px; }
+.jp-sum-r { display: flex; align-items: center; justify-content: space-between; min-height: 0; padding: 16px 22px; border: 0; border-left: 8px solid #5a5a62; background: rgba(0,0,0,0.78); color: #fff; font-size: 30px; text-align: left; cursor: pointer; transition: transform .15s, border-color .15s; }
+div.jp-sum-r { cursor: default; }
+.jp-sum-r small { font-size: 22px; color: #c9c9ce; } .jp-sum-r b { font-family: ${DISPLAY}; font-size: 38px; }
+button.jp-sum-r:hover, button.jp-sum-r:focus-visible { transform: translateX(-6px); border-left-color: ${C.player}; outline: none; }
+.jp-sum-d { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.jp-sum-d button { min-height: 0; padding: 12px 6px; border: 0; background: rgba(0,0,0,0.78); color: #fff; font-size: 22px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.jp-sum-d button b { font-family: ${DISPLAY}; font-size: 34px; } .jp-sum-d button:hover, .jp-sum-d button:focus-visible { background: #3a3a40; outline: none; }
+.jp-sum-e { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; background: rgba(0,0,0,0.78); padding: 10px 16px; font-size: 22px; }
+.jp-sum-e > div { flex: 1; } .jp-sum-e b { font-family: ${DISPLAY}; font-size: 30px; margin: 0 8px; } .jp-sum-e small { font-size: 17px; color: #c9c9ce; }
+.jp-sum-e button { border: 0; padding: 8px 14px; background: ${C.player}; color: #1d1d20; font-size: 20px; font-weight: 700; cursor: pointer; } .jp-sum-e button:disabled { opacity: 0.4; cursor: default; } .jp-sum-e .m { width: 100%; }
+.jp-pane-wrap { position: absolute; inset: 0; z-index: 7; pointer-events: none; } .jp-pane-wrap > * { pointer-events: auto; }
+.jp-pane-x { position: absolute; right: 190px; top: 250px; width: 52px; height: 52px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: #2b2b2f; color: #fff; cursor: pointer; z-index: 8; }
+.jp-page { position: absolute; z-index: 6; right: 190px; top: 310px; width: 1100px; max-width: calc(100% - 420px); color: #1d1d20; animation: jp-right 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards; }
+.jp-page.gone { animation: jp-right-out 0.22s ease-in forwards; pointer-events: none; }
+.jp-page.eq { display: grid; grid-template-columns: 1fr 480px; gap: 24px; }
+.jp-eq-h { font-size: 30px; font-weight: 800; margin-bottom: 10px; } .jp-eq-h em { font-style: normal; font-size: 22px; color: #55555c; margin-left: 8px; }
+.jp-eq-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.jp-eq-slot { padding: 12px 16px; background: rgba(0,0,0,0.78); color: #fff; border-left: 6px solid #5a5a62; font-size: 21px; line-height: 1.4; min-height: 150px; }
+.jp-eq-slot.on { border-left-color: ${C.player}; } .jp-eq-slot small { display: block; color: ${C.player}; font-size: 19px; font-weight: 700; letter-spacing: 0.08em; }
+.jp-eq-slot b { font-size: 24px; } .jp-eq-slot b i { font-style: normal; color: #ffd25a; } .jp-eq-slot .sub { color: #d6d6dc; font-size: 18px; } .jp-eq-slot .none { color: #8a8a92; font-size: 24px; }
+.jp-eq-side { display: flex; flex-direction: column; gap: 10px; min-height: 640px; }
+.jp-eq-top { position: relative; align-self: flex-end; }
+.jp-plan { position: absolute; right: 0; top: 64px; z-index: 5; width: 300px; background: rgba(0,0,0,0.92); color: #fff; padding: 12px 16px; font-size: 21px; } .jp-plan div { display: flex; justify-content: space-between; padding: 4px 0; } .jp-plan span { color: #9a9aa2; } .jp-plan small { display: block; margin-top: 6px; color: #c9c9ce; font-size: 16px; }
+.jp-eq-sec { font-size: 24px; font-weight: 800; border-bottom: 3px solid ${C.player}; padding-bottom: 4px; }
+.jp-eq-set { padding: 12px 16px; background: rgba(0,0,0,0.78); color: #fff; font-size: 21px; line-height: 1.5; } .jp-eq-set b { font-size: 26px; display: block; } .jp-eq-set span { color: ${C.player}; } .jp-eq-set p { margin: 6px 0 0; color: #d6d6dc; }
+.jp-swap { margin-top: auto; align-self: flex-end; min-height: 0; padding: 14px 44px; border: 0; background: ${C.player}; color: #1d1d20; font-size: 28px; font-weight: 800; cursor: pointer; clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); transition: transform .15s; }
+.jp-swap:hover:not(:disabled), .jp-swap:focus-visible { transform: translateY(-3px); outline: none; } .jp-swap:disabled { opacity: 0.4; cursor: default; }
+.jp-card { display: grid; place-items: center; gap: 8px; width: 520px; height: 420px; background: rgba(0,0,0,0.78); color: #fff; } .jp-card .ic { font-size: 120px; opacity: 0.5; } .jp-card b { font-size: 34px; } .jp-card small { font-size: 20px; color: #c9c9ce; }
+.jp-pt-nodes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 12px 0; } .jp-pt-nodes div { background: rgba(0,0,0,0.78); color: #fff; text-align: center; padding: 18px 0; } .jp-pt-nodes small { display: block; font-size: 20px; color: #c9c9ce; } .jp-pt-nodes b { font-size: 40px; font-family: ${DISPLAY}; }
+.jp-swapov { position: absolute; inset: 0; z-index: 40; background: #0b0b0d; color: #fff; animation: jp-fade 0.2s ease-out backwards; overflow: hidden; }
+.jp-sw-top { display: flex; align-items: center; gap: 20px; padding: 44px 56px 0; }
+.jp-sw-tabs { display: flex; gap: 8px; } .jp-sw-tab { min-height: 0; padding: 14px 30px; border: 0; background: #2b2b2f; color: #cfcfd4; font-size: 30px; font-weight: 800; cursor: pointer; clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+.jp-sw-tab.on { background: ${C.player}; color: #1d1d20; } .jp-sw-tab:hover, .jp-sw-tab:focus-visible { outline: none; filter: brightness(1.2); }
+.jp-sw-top .jp-x { margin-left: auto; }
+.jp-sw-body { position: absolute; left: 56px; right: 56px; top: 170px; bottom: 50px; display: grid; grid-template-columns: 560px 1fr 520px; grid-template-rows: 1fr auto; gap: 28px; }
+.jp-sw-list { overflow-y: auto; grid-row: 1 / 3; } .jp-sw-mid { padding: 24px 32px; background: rgba(255,255,255,0.06); align-self: start; font-size: 28px; line-height: 1.7; }
+.jp-sw-mid .nm { font-size: 40px; font-weight: 800; } .jp-sw-mid .nm i { font-style: normal; color: #ffd25a; } .jp-sw-mid .nm em { font-style: normal; font-size: 26px; color: #c9c9ce; margin-left: 12px; }
+.jp-sw-mid .main { color: ${C.player}; font-size: 34px; font-weight: 700; } .jp-sw-mid .who { margin-top: 10px; font-size: 20px; color: #9fd2ff; } .jp-sw-mid .none { color: #9a9aa2; }
+.jp-sw-info { align-self: start; padding: 20px 26px; background: rgba(255,255,255,0.06); font-size: 22px; line-height: 1.6; color: #d6d6dc; } .jp-sw-info p { margin: 0 0 8px; }
+.jp-sw-act { grid-column: 2 / 4; align-self: end; justify-self: end; display: flex; align-items: center; gap: 16px; } .jp-sw-act small { color: #ff8a8a; font-size: 20px; }
+.jp-swapov .jp-swap { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .jp-swapov, .jp-page, .jp-sum { animation: none !important; } }
+.jp.p .jp-sum { left: auto; right: 64px; top: 1440px; width: 420px; }
+.jp.p .jp-sum-h { font-size: 24px; padding: 10px 16px; } .jp.p .jp-sum-r { padding: 10px 14px; font-size: 24px; } .jp.p .jp-sum-r small { font-size: 19px; } .jp.p .jp-sum-r b { font-size: 30px; } .jp.p .jp-sum-d button { font-size: 19px; padding: 8px 4px; } .jp.p .jp-sum-d button b { font-size: 28px; } .jp.p .jp-sum-e { font-size: 18px; }
+.jp.p .jp-page { left: 64px; right: 64px; top: 1440px; width: auto; max-width: none; }
+.jp.p .jp-page.eq { grid-template-columns: 1fr; }
+.jp.p .jp-pane-x { right: 64px; top: 1380px; }
+.jp.p .jp-sw-body { grid-template-columns: 1fr; grid-template-rows: auto auto auto 1fr auto; top: 230px; gap: 16px; }
+.jp.p .jp-sw-list { grid-row: auto; max-height: 700px; order: 2; } .jp.p .jp-sw-mid { order: 1; } .jp.p .jp-sw-info { order: 3; } .jp.p .jp-sw-act { order: 4; grid-column: 1; }
+.jp.p .jp-sw-tab { padding: 14px 14px; font-size: 26px; } .jp.p .jp-sw-top { padding: 54px 40px 0; }
 `
 
 // ---- 舞台を、画面に合わせる: 拡大・縮小して、足りない方向は舞台を広げて、画面いっぱいにする ----
@@ -465,50 +521,144 @@ function RelicCard({ r, on, who, onClick, onDelete }) {
     </button>
   )
 }
-function RelicPane({ c }) {
-  const inv = useRelicInv()
-  const [part, setPart] = useRemembered('jinji.relicPart', 'head')
-  const [stars, setStars] = useRemembered('jinji.forgeStars', 5)
-  const [level, setLevel] = useRemembered('jinji.forgeLevel', 0)
+
+const PART_NOTE = {
+  head: '頭部の遺物。メインステータスは HP に固定です。',
+  hand: '手部の遺物。メインステータスは 攻撃力 に固定です。',
+  body: '胴体の遺物。メインステータスは、クリティカル・治癒量・効果効率などから選ばれます。',
+  legs: '脚部の遺物。メインステータスは、速度などから選ばれます。',
+  sphere: 'コアの遺物。メインステータスは、物理ダメージ・魔法ダメージなどから選ばれます。',
+  rope: 'リンクの遺物。メインステータスは、クリティカル・耐性などから選ばれます。',
+}
+const nameOfChar = (cid) => ALL_CHARACTERS.find((d) => d.id === cid)?.name
+
+// 装備のページ: 真ん中に6部位の遺物 / 右: 装備案・セットボーナス・セット効果・取替ボタン(装備案とセット効果は、形だけ)
+function EquipPage({ c, inv, relicName, relic, gone, onSwap }) {
+  const mine = equippedOf(c.id, inv)
+  const totals = relicTotals(mine)
+  const Y = PART_IDS.length
+  const [planOpen, setPlanOpen] = useState(false)
+  return (
+    <div className={`jp-page eq${gone ? ' gone' : ''}`} data-testid="jp-page-eq">
+      <div className="jp-eq-mid">
+        <div className="jp-eq-h">遺物 <em>{mine.length}/{Y}</em></div>
+        <div className="jp-eq-grid">
+          {PART_IDS.map((p) => {
+            const r = mine.find((x) => x.part === p)
+            const lines = r ? relicLines(r) : null
+            return (
+              <div key={p} className={`jp-eq-slot${r ? ' on' : ''}`} data-testid={`eq-slot-${p}`}>
+                <small>{RELIC_PARTS[p].name}</small>
+                {r ? <><b><i>{starsOf(r)}</i> Lv.{r.level}</b><div>{lines[0].text}</div>{lines.slice(1).map((l, i) => <div className="sub" key={i}>・{l.text}</div>)}</> : <span className="none">なし</span>}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+      <div className="jp-eq-side">
+        <div className="jp-eq-top">
+          <button type="button" className="jp-rp" data-testid="eq-plan" data-first onClick={() => setPlanOpen((v) => !v)} aria-expanded={planOpen}>装備案</button>
+          {planOpen && (
+            <div className="jp-plan" data-testid="eq-plan-list">
+              {[1, 2, 3].map((n) => <div key={n}><b>案{n}</b><span>未保存</span></div>)}
+              <small>装備案を複数保存できるようになります(準備中)。</small>
+            </div>
+          )}
+        </div>
+        <div className="jp-eq-sec">セットボーナス</div>
+        <div className="jp-rl-sum" data-testid="eq-bonus">{Object.keys(totals).length ? Object.entries(totals).map(([k, v]) => <span key={k}>{statText(k, Math.round(v * 10) / 10)}</span>) : <span>上昇なし</span>}</div>
+        <div className="jp-eq-sec">セット効果</div>
+        <div className="jp-eq-set" data-testid="eq-seteffect">
+          <b>{relicName || 'セット遺物なし'}</b>
+          <span>装備中─{mine.length}/{Y}</span>
+          <p>{Y}セット効果:装備中、{relic ? relic.desc : '(準備中)'}</p>
+        </div>
+        <button type="button" className="jp-swap" data-testid="eq-swap" onClick={onSwap}>取替</button>
+      </div>
+    </div>
+  )
+}
+
+// 取替: 左上に部位のタブ(Q/Eで移る)→ 持っている遺物の一覧 / 真ん中に選んだ遺物のステータス / 右に遺物の種類の説明 / 右下に 外す・着用
+function SwapOverlay({ c, inv, onClose }) {
+  const [part, setPart] = useRemembered('jinji.swapPart', 'head')
+  const [selId, setSelId] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [stars, setStars] = useRemembered('jinji.forgeStars', 5)
+  const [level, setLevel] = useRemembered('jinji.forgeLevel', 0)
   const owners = ownerMap(inv)
   const mine = equippedOf(c.id, inv)
   const cur = mine.find((r) => r.part === part)
   const list = inv.relics.filter((r) => r.part === part).sort((a, b) => b.stars - a.stars || b.level - a.level)
-  const nameOf = (cid) => ALL_CHARACTERS.find((d) => d.id === cid)?.name
+  const sel = list.find((r) => r.id === selId) || cur || list[0] || null
   const run = async (fn) => { if (busy) return; setBusy(true); setMsg(''); try { await fn() } catch (e) { setMsg(e.message || '失敗しました') } finally { setBusy(false) } }
-  const totals = relicTotals(mine)
-  if (!inv.loaded) return <div className="jp-empty" data-testid="relic-need-login">{inv.error ? `遺物を読み込めませんでした(${inv.error})` : '遺物を持つには、ログインが必要です。'}</div>
+  const lines = sel ? relicLines(sel) : []
+  const wornBy = sel && owners[sel.id] && owners[sel.id] !== c.id ? nameOfChar(owners[sel.id]) : null
+  const isOn = !!sel && cur?.id === sel.id
   return (
-    <div data-testid="relic-pane">
-      <div className="jp-row" data-testid="relic-banned">
-        <p>遺物は、キャラクターの装備品です。{!RELICS_USABLE && <>遺物は今期では、<Tip title="『使用禁止』" text="「ローテーション」「アンリミテッド」での使用を禁止する効果。" testId="relic-ban-tip">『使用禁止』</Tip>です。</>}</p>
+    <div className="jp-swapov" data-testid="jp-swap" role="dialog" aria-label="遺物の取替">
+      <div className="jp-sw-top">
+        <div className="jp-sw-tabs" role="tablist" aria-label="部位">
+          {PART_IDS.map((p) => <button key={p} type="button" role="tab" aria-selected={part === p} data-testid={`swap-part-${p}`} className={`jp-sw-tab${part === p ? ' on' : ''}`} onClick={() => { setPart(p); setSelId(null) }}>{RELIC_PARTS[p].name}</button>)}
+        </div>
+        <button type="button" className="jp-x" onClick={onClose} aria-label="閉じる" data-testid="swap-close"><IconClose /></button>
       </div>
-      <div className="jp-rl-sum">{Object.keys(totals).length ? Object.entries(totals).map(([k, v]) => <span key={k}>{statText(k, Math.round(v * 10) / 10)}</span>) : <span>遺物なし</span>}</div>
-      <div className="jp-rl-tabs">
-        {PART_IDS.map((p) => {
-          const r = mine.find((x) => x.part === p)
-          return <button key={p} type="button" data-testid={`relic-part-${p}`} className={`jp-rl-tab${part === p ? ' on' : ''}`} onClick={() => setPart(p)}>{RELIC_PARTS[p].name}<small>{r ? relicLines(r)[0].text : 'なし'}</small></button>
-        })}
-      </div>
-      <div className="jp-sec">{RELIC_PARTS[part].name}(装備中)</div>
-      {cur ? <RelicCard r={cur} on /> : <div className="jp-row"><p>なにも付けていません。</p></div>}
-      {cur && <div className="jp-relics"><button type="button" className="jp-rp reset" data-testid="relic-unequip" disabled={busy} onClick={() => run(() => equipRelic(c.id, part, null))}>外す</button></div>}
-      <div className="jp-sec">持っている{RELIC_PARTS[part].name}({list.length}個 / 全部で{inv.relics.length}/{inv.max}個)</div>
-      {list.length === 0 && <div className="jp-row"><p>この部位の遺物は、持っていません。</p></div>}
-      {list.map((r) => <RelicCard key={r.id} r={r} on={cur?.id === r.id} who={owners[r.id] && owners[r.id] !== c.id ? nameOf(owners[r.id]) : null} onClick={() => run(() => equipRelic(c.id, part, r.id))} onDelete={() => run(() => deleteRelic(r.id))} />)}
-      {unlockLevel() >= 1 ? ( // マスターパスワードを解除している人だけ(サーバー側でも、マスターパスワードの通行証を確認する)
-        <>
-          <div className="jp-sec">遺物を作る(検証用)</div>
-          <div className="jp-rl-forge" data-testid="relic-forge">
-            <select value={stars} onChange={(e) => { setStars(Number(e.target.value)); setLevel(Math.min(level, RELIC_RARITIES[e.target.value].maxLevel)) }}>{[2, 3, 4, 5].map((n) => <option key={n} value={n}>★{n}</option>)}</select>
-            <label>Lv<input type="number" min="0" max={RELIC_RARITIES[stars].maxLevel} value={level} onChange={(e) => setLevel(Math.max(0, Math.min(RELIC_RARITIES[stars].maxLevel, Number(e.target.value) || 0)))} style={{ width: 70 }} /></label>
-            <button type="button" className="jp-rp" data-testid="relic-forge-go" disabled={busy} onClick={() => run(() => forgeRelic({ part, stars, level }, async () => window.prompt('サーバーのマスターパスワードを入れてください(入口のパスワードと同じ)') || ''))}>{RELIC_PARTS[part].name}を作る</button>
+      {!inv.loaded ? (
+        <div className="jp-empty" data-testid="relic-need-login" style={{ color: '#fff' }}>{inv.error ? `遺物を読み込めませんでした(${inv.error})` : '遺物を持つには、ログインが必要です。'}</div>
+      ) : (
+        <div className="jp-sw-body">
+          <div className="jp-sw-list" data-testid="swap-list">
+            <div className="jp-sec" style={{ color: '#fff' }}>持っている{RELIC_PARTS[part].name}({list.length}個 / 全部で{inv.relics.length}/{inv.max}個)</div>
+            {list.length === 0 && <div className="jp-row"><p style={{ color: '#ddd' }}>この部位の遺物は、持っていません。</p></div>}
+            {list.map((r) => <RelicCard key={r.id} r={r} on={sel?.id === r.id} who={owners[r.id] && owners[r.id] !== c.id ? nameOfChar(owners[r.id]) : cur?.id === r.id ? '装備中' : null} onClick={() => setSelId(r.id)} onDelete={() => run(() => deleteRelic(r.id))} />)}
+            {unlockLevel() >= 1 ? ( // マスターパスワードを解除している人だけ(サーバー側でも、マスターパスワードの通行証を確認する)
+              <div className="jp-rl-forge" data-testid="relic-forge">
+                <select value={stars} onChange={(e) => { setStars(Number(e.target.value)); setLevel(Math.min(level, RELIC_RARITIES[e.target.value].maxLevel)) }}>{[2, 3, 4, 5].map((n) => <option key={n} value={n}>★{n}</option>)}</select>
+                <label>Lv<input type="number" min="0" max={RELIC_RARITIES[stars].maxLevel} value={level} onChange={(e) => setLevel(Math.max(0, Math.min(RELIC_RARITIES[stars].maxLevel, Number(e.target.value) || 0)))} style={{ width: 70 }} /></label>
+                <button type="button" className="jp-rp" data-testid="relic-forge-go" disabled={busy} onClick={() => run(() => forgeRelic({ part, stars, level }, async () => window.prompt('サーバーのマスターパスワードを入れてください(入口のパスワードと同じ)') || ''))}>{RELIC_PARTS[part].name}を作る(検証用)</button>
+              </div>
+            ) : null}
           </div>
-        </>
-      ) : null}
-      {msg && <div className="jp-row"><p style={{ color: '#ff8a8a' }}>{msg}</p></div>}
+          <div className="jp-sw-mid" data-testid="swap-stats">
+            {sel ? (
+              <>
+                <div className="nm"><i>{starsOf(sel)}</i> {RELIC_PARTS[sel.part].name}<em>Lv.{sel.level}</em></div>
+                {lines.map((l, i) => <div key={i} className={`ln${l.main ? ' main' : ''}`}>{l.main ? '' : '・'}{l.text}</div>)}
+                {wornBy && <div className="who">{wornBy}が装備中(着用すると、付け替わります)</div>}
+              </>
+            ) : <div className="none">遺物を選んでください。</div>}
+          </div>
+          <div className="jp-sw-info" data-testid="swap-info">
+            <div className="jp-sec" style={{ color: '#fff' }}>遺物の種類</div>
+            <p>{PART_NOTE[part]}</p>
+            <p>メインステータスの候補: {RELIC_PARTS[part].mains.map((m) => RELIC_STATS[m]?.label || m).join('・')}</p>
+          </div>
+          <div className="jp-sw-act">
+            {msg && <small>{msg}</small>}
+            <button type="button" className="jp-rp reset" data-testid="relic-unequip" disabled={busy || !cur} onClick={() => run(() => equipRelic(c.id, part, null))}>外す</button>
+            <button type="button" className="jp-swap" data-testid="relic-equip" disabled={busy || !sel || isOn} onClick={() => run(() => equipRelic(c.id, part, sel.id))}>{isOn ? '着用中' : '着用'}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// 武器・潜在は、形だけ(中身は、これから)
+function WeaponPage({ gone }) {
+  return (
+    <div className={`jp-page wp${gone ? ' gone' : ''}`} data-testid="jp-page-wp">
+      <div className="jp-card"><div className="ic">⚔</div><b>武器なし</b><small>武器を装備できるようになります(準備中)</small></div>
+    </div>
+  )
+}
+function PotentialPage({ gone }) {
+  return (
+    <div className={`jp-page pt${gone ? ' gone' : ''}`} data-testid="jp-page-pt">
+      <div className="jp-ph">潜在<em>Lv.0</em></div>
+      <div className="jp-pt-nodes">{[1, 2, 3, 4, 5].map((n) => <div key={n}><small>Lv.{n}</small><b>?</b></div>)}</div>
+      <div className="jp-row"><p>潜在レベルを上げると、キャラクターが強くなります(準備中)。</p></div>
     </div>
   )
 }
@@ -534,7 +684,10 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
 
   const [selId, setSelId] = useState(() => (owned[0] ? owned[0].id : null))
   const sel = list.find((d) => d.id === selId) || list[0] || null
-  const [tab, setTab] = useRemembered('jinji.tab', 'ov')
+  const [tabRaw, setTab] = useRemembered('jinji.tab', 'ov')
+  const tab = TABS.some((t) => t.k === tabRaw) ? tabRaw : 'ov'
+  const [detail, setDetail] = useState(null) // 一覧の右から開く、くわしい内容: ab(パッシブ) / tr(特性) / rl(関連)
+  const [swapOpen, setSwapOpen] = useState(false) // 遺物の取替画面
   const [tabGone, setTabGone] = useState(false) // タブを切り替えるとき、いまの内容が先に出ていく
   const [sweep, setSweep] = useState(0) // タブを切り替えるたびに増やす(黄色い帯を走らせる)
   const [figOut, setFigOut] = useState(false)
@@ -564,6 +717,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
   }
   const goTab = (k) => {
     if (k === tab || tabGone || leaving) return
+    setDetail(null)
     if (calm) { setTab(k); return }
     setTabGone(true)
     setSwapped(false)
@@ -587,7 +741,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
     return () => window.removeEventListener('keydown', h)
   }) // eslint-disable-line react-hooks/exhaustive-deps
   // キーボード: 2つの層。キャラクターの列(上下・左右でキャラを変える)→ Enter →「一覧」のタブ(上下で項目を変える)。Esc で1つ前の層(キャラクターの列)へ戻る
-  const kbFree = () => !statOpen && !gridOpen && !leaving && !opening && !(searchOpen && document.activeElement && document.activeElement.tagName === 'INPUT')
+  const kbFree = () => !statOpen && !gridOpen && !swapOpen && !detail && !leaving && !opening && !(searchOpen && document.activeElement && document.activeElement.tagName === 'INPUT')
   const inTabs = () => !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.jp-tabs'))
   const inChars = () => { const a = document.activeElement; return !a || a === document.body || !!(a.closest && a.closest('.jp-list')) }
   const focusChar = (id) => setTimeout(() => { const el = listRef.current && listRef.current.querySelector(`[data-id="${id}"]`); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } }, 0)
@@ -608,15 +762,25 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
   useHotkey('nav.down', () => (!kbFree() || !c ? false : inTabs() ? (tabMove(1), true) : inChars() ? (clampStep(1), true) : false))
   useHotkey('nav.left', () => (!kbFree() || !c ? false : inTabs() ? true : inChars() ? (clampStep(-1), true) : false))
   useHotkey('nav.right', () => (!kbFree() || !c ? false : inTabs() ? true : inChars() ? (clampStep(1), true) : false))
+  const inPage = () => !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.jp-page, .jp-sum'))
+  // Q・E: キャラクターの列では、左右のキャラへ / ページのタブ・ページの中では、前後のページへ
+  const qe = (d) => { if (!kbFree() || !c) return false; if (inTabs() || inPage()) { tabMove(d); return true } if (inChars()) { clampStep(d); return true } return false }
+  useHotkey('nav.tabPrev', () => qe(-1))
+  useHotkey('nav.tabNext', () => qe(1))
   useHotkey('nav.confirm', () => {
     if (!kbFree() || !c) return false
-    if (inTabs()) return false // タブにカーソルがあるときは、ふつうに押す
+    if (inTabs()) { setTimeout(() => { const f = document.querySelector('.jp-page [data-first], .jp-sum [data-first]'); if (f) f.focus({ preventScroll: true }) }, 280); return false } // 次の層(ページの中)へ。タブは、ふつうに押される
     if (!inChars()) return false
     const el = document.querySelector(`[data-testid="jp-tab-${tab}"]`)
     if (el) el.focus({ preventScroll: true })
     return true
   })
-  const backLayer = () => { if (!kbFree() || !c || !inTabs()) return false; focusChar(c.id); return true }
+  const backLayer = () => {
+    if (!kbFree() || !c) return false
+    if (inPage()) { const el = document.querySelector(`[data-testid="jp-tab-${tab}"]`); if (el) el.focus({ preventScroll: true }); return true } // ページの中 → ページのタブ
+    if (!inTabs()) return false
+    focusChar(c.id); return true // ページのタブ → キャラクターの列(押す前のキャラに、カーソルが戻る)
+  }
   useHotkey('nav.close', backLayer)
   useHotkey('nav.back', backLayer)
   const closeGrid = () => { setGridOut(true); later(() => { setGridOpen(false); setGridOut(false) }, 200) }
@@ -640,7 +804,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
     try { await onEnhance(c.id) } catch (e) { setEnhMsg(e.message || '強化できませんでした') } finally { setEnhBusy(false) }
   }
   const tabDef = TABS.find((t) => t.k === tab) || TABS[0]
-  const dark = tab === 'rl'
+  const dark = tab === 'ov' && detail === 'rl'
   const relInv = useRelicInv() // 遺物を付け替えたら、画面を更新する
   const relicName = c ? c.relic || null : null // キャラ本来のセット遺物(ある場合)
   const relic = relicName ? RELICS[relicName] : null
@@ -651,9 +815,9 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
   const relCount = rel.units.length + rel.spells.length
   const vars = c ? { '--rc': rarityColor(c), '--rbg': rarityBg(c), '--tc': tone(c) } : {}
   const figPos = desktop
-    ? (tab === 'ov' ? { left: 'calc(56% - 330px)', top: 170, width: 660, height: 980 } : { left: 'calc(36% - 310px)', top: 190, width: 620, height: 940 })
+    ? (tab === 'ov' ? { left: 'calc(52% - 330px)', top: 330, width: 660, height: 960 } : { left: 'calc(30% - 310px)', top: 340, width: 620, height: 920 })
     : { left: 'calc(50% - 260px)', top: 560, width: 520, height: 660 }
-  const infoPos = desktop ? { left: 215, top: 125 } : {}
+  const infoPos = desktop ? { left: 120, top: 310 } : {}
 
   const showStat = (k) => {
     const v = c.stats[k]
@@ -700,18 +864,20 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
   )
 
   const yel = c && (
-    <div className={`jp-yel${tabGone ? ' gone' : ''}`} style={vars}>
-      <div className="shape" />
-      <div className="big"><small>×</small>{sigN}</div>
-      <div className="cap">署名 / SIGNATURE</div>
-      <div className="rar"><span>{RARITY[c.rarity]?.label || c.rarity}</span><span className="pp">{'◆'.repeat(PIPS[c.rarity] || 0)}</span></div>
-      <div className="relic"><small>遺物</small><b>{relicCount}/{PART_IDS.length}部位</b>{relic ? <div>{relicName}:{relic.desc}</div> : null}</div>
-      <div className="tiles">
-        <div><small>パッシブ</small><b>{(c.passives || []).length}</b></div>
-        <div><small>特性</small><b>{(c.traits || []).length + (c.accelerate ? 1 : 0)}</b></div>
-        <div><small>関連</small><b>{relCount}</b></div>
+    <div className={`jp-sum${tabGone ? ' gone' : ''}`} style={vars} data-testid="jp-sum">
+      <div className="jp-sum-h">{RARITY[c.rarity]?.label || c.rarity}<span className="pp">{'◆'.repeat(PIPS[c.rarity] || 0)}</span><em>署名 ×{sigN}</em></div>
+      <div className="jp-sum-rows">
+        <div className="jp-sum-r" data-testid="sum-level"><small>レベル</small><b>Lv.{enhLv}</b></div>
+        <button type="button" className="jp-sum-r" data-first data-testid="sum-weapon" onClick={() => goTab('wp')}><small>武器</small><b>なし</b></button>
+        <button type="button" className="jp-sum-r" data-testid="sum-equip" onClick={() => goTab('eq')}><small>装備</small><b>{relicCount}/{PART_IDS.length}</b></button>
+        <button type="button" className="jp-sum-r" data-testid="sum-potential" onClick={() => goTab('pt')}><small>潜在レベル</small><b>Lv.0</b></button>
       </div>
-      <div className="sigbox">
+      <div className="jp-sum-d">
+        <button type="button" data-testid="detail-ab" onClick={() => setDetail('ab')}>パッシブ<b>{(c.passives || []).length}</b></button>
+        <button type="button" data-testid="detail-tr" onClick={() => setDetail('tr')}>特性<b>{(c.traits || []).length + (c.accelerate ? 1 : 0)}</b></button>
+        <button type="button" data-testid="detail-rl" onClick={() => setDetail('rl')}>関連<b>{relCount}</b></button>
+      </div>
+      <div className="jp-sum-e">
         <div>強化 <b>Lv.{enhLv}</b><small>全ステータス +{enhLv * 10}</small></div>
         <button type="button" data-testid="jp-enhance" disabled={enhBusy || !onEnhance || sigN < 100} onClick={doEnhance}>強化する(署名100)</button>
         {(enhMsg || sigN < 100) && <small className="m">{enhMsg || `あと${100 - sigN}個`}</small>}
@@ -725,7 +891,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
   const modText = (m) => `${STAT_LABEL[m.stat] || m.stat}  ${m.pct != null ? `+${m.pct}%` : `+${m.flat}`}`
 
   let pane = null
-  if (c && tab === 'ab') {
+  if (c && tab === 'ov' && detail === 'ab') {
     pane = (
       <div className={`jp-pane${tabGone ? ' gone' : ''}`}>
         <div className="jp-ph">{c.name}<em>パッシブ {(c.passives || []).length}</em></div>
@@ -735,13 +901,10 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
         {(c.passives || []).map((p, i) => <AbilityRow key={i} head={passiveLabel(p)} tag={triggerLabel(p)} desc={passiveDesc(p)} />)}
       </div>
     )
-  } else if (c && tab === 'tr') {
+  } else if (c && tab === 'ov' && detail === 'tr') {
     pane = (
       <div className={`jp-pane${tabGone ? ' gone' : ''}`}>
-        <div className="jp-ph">遺物<em>{relicCount}/{PART_IDS.length}</em></div>
-        {relic && <div className="jp-row"><p data-testid="relic-set">このキャラ本来の遺物: {relicName}({relic.desc})</p></div>}
-        <RelicPane c={c} />
-        <div className="jp-sec">特性</div>
+        <div className="jp-ph">特性<em>{(c.traits || []).length + (c.accelerate ? 1 : 0)}</em></div>
         {(c.traits || []).length === 0 && <div className="jp-row"><p>特性はありません。</p></div>}
         {(c.traits || []).map((t) => <AbilityRow key={t.id} head={t.name} tag={`MP${t.cost}`} desc={`${t.desc || ''}${t.repeatable ? ' ※1ターンに複数回使える' : ''}`} />)}
         {c.accelerate && (
@@ -754,7 +917,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
         <div className="jp-row"><p>{c.type ? `タイプ: ${c.type} ・ ` : ''}進化: {c.evolvable === false ? 'できない' : 'できる'}{c.countdown != null ? ` ・ カウントダウン: ${c.countdown}` : ''}{c.amulet ? ' ・ アミュレット' : ''}</p></div>
       </div>
     )
-  } else if (c && tab === 'rl') {
+  } else if (c && tab === 'ov' && detail === 'rl') {
     pane = (
       <div className={`jp-pane${tabGone ? ' gone' : ''}`}>
         <div className="jp-ph">関連<em>{relCount}</em></div>
@@ -774,6 +937,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
     )
   }
 
+  if (pane) pane = <div className="jp-pane-wrap">{pane}<button type="button" className="jp-pane-x" onClick={() => setDetail(null)} aria-label="閉じる" data-testid="detail-close"><IconClose /></button></div>
   const pct = ALL_CHARACTERS.length ? Math.round((owned.length / ALL_CHARACTERS.length) * 100) : 0
   const cols = desktop ? 16 : 9
   const rows = desktop ? 9 : 16
@@ -814,7 +978,11 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
 
         {c && tab === 'ov' && infoBlock}
         {c && tab === 'ov' && yel}
+        {c && tab === 'wp' && <WeaponPage gone={tabGone} />}
+        {c && tab === 'eq' && <EquipPage c={c} inv={relInv} relicName={relicName} relic={relic} gone={tabGone} onSwap={() => setSwapOpen(true)} />}
+        {c && tab === 'pt' && <PotentialPage gone={tabGone} />}
         {pane}
+        {swapOpen && c && <SwapOverlay c={c} inv={relInv} onClose={() => setSwapOpen(false)} />}
         {statOpen && c && <StatDetail c={c} sb={sb} enh={enhLv} onClose={() => setStatOpen(false)} />}
 
         {c && (
