@@ -59,6 +59,11 @@ export const finishBattle = (ticketId, result) => request('/api/battle/finish', 
 export const fetchCareer = () => request('/api/career')
 export const recordMatch = (match) => request('/api/career', { method: 'POST', body: JSON.stringify({ match }) })
 export const clearCareer = (kind) => request(kind === 'pvp' ? '/api/career?kind=pvp' : '/api/career', { method: 'DELETE' })
+// ---- リプレイ(対戦の再生。最初の盤面+行動+乱数の種。アカウントに保存される) ----
+export const fetchReplays = () => request('/api/replays')
+export const fetchReplay = (id) => request(`/api/replays/${encodeURIComponent(id)}`)
+export const saveReplay = (meta, data, enc) => request('/api/replays', { method: 'POST', body: JSON.stringify({ meta, data, enc }) })
+export const deleteReplay = (id) => request(`/api/replays/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const fetchGifts = () => request('/api/gifts')
 export const fetchNews = () => plain('/api/news') // ログインしていなくても読める
 export const markMailRead = (giftId) => request('/api/mail/read', { method: 'POST', body: JSON.stringify({ giftId }) })

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { seasonOpts } from './seasonOverride.js'
 import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
+import { seededRng, newSeed, packInit } from './battle/replay.js'
+import { packReplay } from './replayPack.js'
 import { createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, bracket, isEnhance, enhanceBody, fusionFor } from './battle/engine.js'
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
 import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, loadCpuCharSetting, saveCpuCharSetting, isTestChar } from './battle/teams.js'
@@ -1432,7 +1434,13 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   ghostRef.current = testInit ? ghostMode : 'none'
   const GHOST_NEXT = { none: 'A', A: 'B', B: 'both', both: 'none' }
   const GHOST_LABEL = { none: 'なし', A: '自分', B: '相手', both: '両方' }
-  const step = (st, a) => addGhosts(applyAction(st, a), ghostRef.current === 'A' ? ME : ghostRef.current === 'B' ? OPP() : ghostRef.current)
+  const replayRef = useRef(null) // リプレイ用の記録(CPU戦): { seed, eng(種つきの乱数), init(最初の盤面), actions }。テスト戦・DPTは残さない
+  const step = (st, a) => {
+    const r = replayRef.current
+    const next = addGhosts(applyAction(st, a, r ? { rng: r.eng } : {}), ghostRef.current === 'A' ? ME : ghostRef.current === 'B' ? OPP() : ghostRef.current)
+    if (r) r.actions.push(JSON.parse(JSON.stringify(a))) // 行動が通ってから記録する
+    return next
+  }
   useEffect(() => { if (!testInit) return undefined; const h = (e) => setProbe(e.detail); window.addEventListener('feel-fxprobe', h); return () => window.removeEventListener('feel-fxprobe', h) }, [testInit])
   const flow = !!teamInit || !!online
   const [spellSet, setSpellSet] = useState(spellsInit || []) // 編成画面で決めたスペルセット(スペル定義の配列。同じスペルを複数入れてよい)
@@ -1480,7 +1488,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
 
   const actor = state ? getActiveUnit(state) : null
   const cpuTurn = !online && !!actor && actor.team === 'B' && !state.winner
-  const playerTurn = !!actor && actor.team === ME && !state.winner && !playing && !(online && waitingSend)
+  const playerTurn = !!actor && actor.team === ME && !state.winner && !playing && !(online && waitingSend) && !online?.replay // リプレイの再生中は、操作できない
   const legal = playerTurn ? legalActions(state) : []
   const selectedGone = !!(selected && state && !state.units.some((u) => u.uid === selected && u.alive))
   useEffect(() => { // 選んでいた対象が倒れて(いなくなって)いたときだけ、選択を消す。スキルを使えない番(入場直後など)を挟んでも、選択は残す
@@ -1687,6 +1695,16 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     return () => clearTimeout(t)
   }, [play, mult, logOpen, intro, startFx])
 
+  // CPU戦のリプレイを、アカウントに残す(失敗しても対戦には影響しない)
+  const saveCpuReplay = async (st) => {
+    const r = replayRef.current
+    if (!r || !rewardApi || typeof rewardApi.saveReplay !== 'function' || !r.actions.length) return
+    try {
+      const { data, enc } = await packReplay({ init: r.init, seed: r.seed, actions: r.actions, winner: st.winner, reason: 'battle' })
+      const meta = { t: Date.now(), kind: 'cpu', side: 'A', result: st.winner === 'A' ? 'win' : st.winner === 'B' ? 'lose' : 'draw', level, rounds: st.round, names: namesRef.current }
+      await rewardApi.saveReplay(meta, data, enc)
+    } catch (e) { console.error('リプレイの保存に失敗', e) }
+  }
   // 対戦が終わって再生も終わったら、キャリア(アカウントの対戦記録)に残す
   useEffect(() => {
     if (online) return
@@ -1698,6 +1716,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         setCareerMsg('戦績を記録しています…')
         Promise.resolve(rewardApi.record(buildMatch(state, level, statsRef.current, namesRef.current)))
           .then(() => setCareerMsg('戦績を記録しました(キャリアで見られます)'))
+          .then(() => saveCpuReplay(state))
           .catch((e) => { console.error('キャリアの記録に失敗', e); setCareerMsg(`戦績を記録できませんでした: ${e.message}`) })
       } else {
         setCareerMsg(testInit ? 'テスト戦なので、戦績は記録されません' : 'ログインしていないので、戦績は記録されません')
@@ -1764,6 +1783,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const cpuTeam = testInit ? testInit.team : buildCpuTeam(ALL_CHARACTERS, cpuChars, Math.random, level, ALL_SPELLS) // Lv.5以上は、シナジーのある編成。テスト戦は、自分で選んだ相手のチーム
     const cpuSpells = testInit ? testInit.spells : level >= SPELL_LEVEL ? buildCpuSpells(ALL_SPELLS, cpuTeam, Math.random, level) : [] // Lv.5以上のCPUは、編成に合う強いスペルを持つ
     const first = createBattle(team.map((d) => enhanceDef(withRelicPieces(d, format))), cpuTeam, { catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG, pool: ownedPool(cpuChars), spells: { A: spellSet, B: cpuSpells }, keepTurn: { [ME]: loadSettings().autoEnd === false }, season: seasonOpts() })
+    { const seed = newSeed(); replayRef.current = testInit || dptMode ? null : { seed, eng: seededRng(seed), init: packInit(first), actions: [] } }
     statsRef.current = newStats()
     const firstActor = first.units.find((u) => u.uid === first.active)
     if (firstActor) statsRef.current.turns[firstActor.team]++ // 最初のターンも数える
@@ -2387,7 +2407,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     }
     return null
   })()
-  const hud = <BattleHud view={view} level={level} levelInfo={levelInfo} desktop={desktop} onMenu={() => { if (!leaveAsk) setMenuOpen(true) }} onIntro={online ? null : () => { setIntroFirst(false); setIntro(true) }} onCommentary={() => setLogOpen(true)} auto={auto} onAuto={online ? null : () => setAuto((v) => !v)} stage={online ? (online.ranked ? 'ランクマッチ' : 'カジュアルマッチ') : null} sub={online ? `vs ${online.opp || '相手'}${leftSec != null ? ` ・ 残り ${leftSec}秒` : ''}` : null} />
+  const hud = <BattleHud view={view} level={level} levelInfo={levelInfo} desktop={desktop} onMenu={() => { if (!leaveAsk) setMenuOpen(true) }} onIntro={online ? null : () => { setIntroFirst(false); setIntro(true) }} onCommentary={() => setLogOpen(true)} auto={auto} onAuto={online ? null : () => setAuto((v) => !v)} stage={online ? (online.replay ? 'リプレイ' : online.ranked ? 'ランクマッチ' : 'カジュアルマッチ') : null} sub={online ? `vs ${online.opp || '相手'}${leftSec != null ? ` ・ 残り ${leftSec}秒` : ''}` : null} />
   const leave = () => { setLeaveAsk(false); if (online) { if (state && !state.winner) online.client.surrender(); online.client.leave(); onExit(); return } if (flow) onExit(); else setState(null) }
   const backTeam = () => { if (flow && onBackTeam) onBackTeam(); else setTeam(null) }
   const reasonText = { surrender: '相手が降参しました', forfeit: '相手の接続が戻らず、不戦勝になりました', disconnect: '相手の接続が戻りませんでした', timeout: '時間切れ' }
@@ -2431,7 +2451,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       {menuOpen && !settingsOpen && (
         <BattleMenu
           online={!!online}
-          mode={online ? (online.ranked ? 'ランクマッチ' : 'カジュアルマッチ') : `CPU戦 Lv.${level ?? ''}`}
+          mode={online ? (online.replay ? 'リプレイ' : online.ranked ? 'ランクマッチ' : 'カジュアルマッチ') : `CPU戦 Lv.${level ?? ''}`}
           me={{ name: '自分', units: players.map((u) => u.name) }}
           foe={{ name: online ? (online.opp || '相手') : (levelInfo?.name && !/^Lv\.\d+$/.test(levelInfo.name) ? levelInfo.name : `CPU Lv.${level ?? ''}`), units: enemies.map((u) => u.name) }}
           onResume={() => setMenuOpen(false)}
@@ -2441,7 +2461,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       )}
       {settingsOpen && settingsView && createPortal(<div style={{ position: 'fixed', inset: 0, zIndex: 3100 }}>{settingsView(() => setSettingsOpen(false))}</div>, document.body)}
       {abilNote && <AbilityNote unit={abilNote.unit} title={abilNote.title} text={abilNote.text} big={desktop} />}
-      {leaveAsk && <ExitConfirm onCancel={() => setLeaveAsk(false)} onExit={leave} online={!!online} />}
+      {leaveAsk && <ExitConfirm onCancel={() => setLeaveAsk(false)} onExit={leave} online={!!online && !online.replay} />}
       {state.winner && !playing && resultShown && !intro && <ResultBanner winner={state.winner} message={online ? onlineResultMsg : ''} buttons={resultButtons} onDismiss={() => setResultShown(false)} match={resultMatch} me={ME} rows={resultRows} career={online ? '' : careerMsg} />}
       {state.winner && !playing && !resultShown && !intro && !menuOpen && !leaveAsk && <ResultReopen onClick={() => setResultShown(true)} />}
     </>

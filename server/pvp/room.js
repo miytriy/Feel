@@ -4,6 +4,7 @@
 
 import { newStats, addEvents } from '../../web/src/career.js'
 import { piecesOf } from '../relics.js'
+import { seededRng, newSeed, packInit } from '../../web/src/battle/replay.js'
 
 export const CONFIG = {
   TURN_MS: 45000,        // 1ターン(同じ人の連続した行動のまとまり)の持ち時間。超えたら自動で行動する
@@ -94,6 +95,10 @@ export class Room {
     const A = this.players.A, B = this.players.B
     const pool = (p) => this.reg.chars.filter((c) => !c.id.startsWith('test_') && (p.built.owned ? p.built.owned[c.id] > 0 : true))
     this.state = engine.createBattle(A.built.defs, B.built.defs, { catalog: this.reg.chars, pool: { A: pool(A), B: pool(B) }, season: { A: A.built.season || null, B: B.built.season || null }, spells: { A: A.built.spells, B: B.built.spells } })
+    this.seed = newSeed() // リプレイ用: エンジンの乱数は種つきにして、最初の盤面と行動を残す(行動を決める乱数 this.rng とは分ける)
+    this.engRng = seededRng(this.seed)
+    this.init = packInit(this.state)
+    this.actions = []
     this.phase = 'battle'
     this.clearTimer(this.timers.wait)
     this.seq = 0
@@ -155,8 +160,9 @@ export class Room {
     const same = multi || legal.find((a) => JSON.stringify(a) === JSON.stringify(action)) // クライアントの送った形そのままではなく、サーバーが数えた「選べる行動」のほうを使う
     if (!same) return { error: 'その行動は選べません' }
     let next
-    try { next = engine.applyAction(this.state, same, { rng: this.rng }) } catch (e) { return { error: 'その行動は選べません' } }
+    try { next = engine.applyAction(this.state, same, { rng: this.engRng }) } catch (e) { return { error: 'その行動は選べません' } }
     this.state = next
+    this.actions.push(same)
     this.seq += 1
     try { const byUid = new Map(next.units.map((u) => [u.uid, u])); addEvents(this.stats, next.events || [], (id) => byUid.get(id)) } catch { /* 集計に失敗しても対戦は続ける */ } // events は1回の行動ぶんしか残らないので、ここで足していく(足跡の戦績用)
     if (next.winner) return this.finish(next.winner, 'battle', { auto })

@@ -5,6 +5,7 @@ import { drawGacha } from './gacha.js'
 import { bannersInfo, rotationForBanner } from './banner.js'
 import { normalizeOwned, applyPulls, enhanceOnce } from './signature.js'
 import { sanitizeMatch, addMatch } from './career.js'
+import { sanitizeMeta, sanitizeData, addReplay, listReplays } from './replay.js'
 import { checkPassword, checkToken, gateToken, makeFailLimiter } from './gate.js'
 import { CONFIG } from './config.js'
 import { forgeRelic, normalizeEquip, RELIC_INV_MAX } from './relics.js'
@@ -695,6 +696,34 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
     } catch (e) {
       handleError(res, e)
     }
+  })
+
+  // ---------- リプレイ(対戦の記録の再生): 最初の盤面+行動+乱数の種。CPU戦は画面が送り、対人戦はサーバーが残す ----------
+  const replayCol = (uid) => careerRefOf(uid).collection('replays')
+  app.get('/api/replays', requireAuth, async (req, res) => {
+    try { res.json({ replays: await listReplays(replayCol(req.user.uid)) }) } catch (e) { handleError(res, e) }
+  })
+  app.get('/api/replays/:id', requireAuth, async (req, res) => {
+    try {
+      const snap = await replayCol(req.user.uid).doc(String(req.params.id).slice(0, 60)).get()
+      if (!snap.exists) throw new HttpError(404, 'リプレイが見つかりません')
+      const { data, enc, ...meta } = snap.data()
+      res.json({ meta: { ...meta, id: snap.id }, data, enc })
+    } catch (e) { handleError(res, e) }
+  })
+  app.post('/api/replays', requireAuth, async (req, res) => {
+    try {
+      const body = req.body || {}
+      const d = sanitizeData(body.data, body.enc)
+      if (!d) throw new HttpError(400, 'リプレイの中身が正しくないか、大きすぎます')
+      const meta = sanitizeMeta({ ...body.meta, kind: 'cpu' }, now())
+      const id = `${meta.t}-${Math.random().toString(36).slice(2, 8)}`
+      await addReplay(replayCol(req.user.uid), meta, d.data, d.enc, id)
+      res.json({ id })
+    } catch (e) { handleError(res, e) }
+  })
+  app.delete('/api/replays/:id', requireAuth, async (req, res) => {
+    try { await replayCol(req.user.uid).doc(String(req.params.id).slice(0, 60)).delete(); res.json({ ok: true }) } catch (e) { handleError(res, e) }
   })
 
   return app

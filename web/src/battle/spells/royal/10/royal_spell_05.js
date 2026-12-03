@@ -3,7 +3,7 @@ import shinsei from '../../../amulet/royal/10/royal_amulet_02.js' // 召喚す�
 // 理想の食卓(ローテーション: ニーゲルヘリア神殺事件 = フォルダ 10)。ゴールド・ロイヤルのスペル。タイプ: ー
 // 【エンハンス_8】: MPが8あるとき、8を払って使うと、ふつうの効果のあとに、クレストも持つ(スペルの enhance)
 export default {
-  id: 'royal_spell_04', name: '理想の食卓', class: 'ロイヤル/スペル', rarity: 'gold',
+  id: 'royal_spell_05', name: '理想の食卓', class: 'ロイヤル/スペル', rarity: 'gold',
   cost: 5, // MP
   desc: '『神域の物証』3つを自分の場に召喚する。【エンハンス_8】自分は『クレスト：理想の食卓』を持つ。',
   log: '『神域の物証』3つを自分の場に召喚する。',

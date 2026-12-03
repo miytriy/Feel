@@ -238,7 +238,7 @@ function Detail({ m }) {
 // fetchCareer() → { matches }(アカウントに保存された記録), clearCareer() → 全部消す
 // fetchCareer() → { matches(CPU戦), pvp(ランダムマッチ) }(アカウントに保存された記録), clearCareer(kind) → kind==='pvp' ならランダムマッチ、なければCPU戦を全部消す
 const RK = [['all', 'すべて'], ['ranked', 'ランク'], ['casual', 'カジュアル']]
-export default function CareerScreen({ onExit, fetchCareer, clearCareer }) {
+export default function CareerScreen({ onExit, fetchCareer, clearCareer, onReplay = null }) {
   const desktop = useIsDesktop()
   const [matches, setMatches] = useState([])
   const [pvp, setPvp] = useState([])
@@ -325,6 +325,7 @@ export default function CareerScreen({ onExit, fetchCareer, clearCareer }) {
   const top = (
     <div className="ft-top">
       <div className="ft-title"><IconCareer /><span>//<b>足跡</b></span></div>
+      {onReplay && <button type="button" className="ft-pill" data-testid="ft-replay" onClick={onReplay} style={{ marginLeft: 'auto', marginRight: 10 }}>リプレイ</button>}
       <button type="button" className="ft-x" onClick={onExit} aria-label="閉じる"><IconClose /></button>
     </div>
   )

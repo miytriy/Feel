@@ -4,10 +4,12 @@ import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { auth } from './firebase.js'
 import { openLogin } from './LoginDialog.jsx'
 import {
-  gateStatus, gateEnter, gateCheck, gateMe, getGateToken, setGateToken, fetchMe, enhanceChar, saveKeys, saveParties, exchangeTicket, exchangeCrystal, buyPass, fetchCareer, recordMatch, clearCareer, drawGacha, claimLoginBonus, startBattleTicket, finishBattle, fetchGifts, claimGift, redeemCode, markMailRead, setMailStar, deleteMail, purgeReadMail,
+  gateStatus, gateEnter, gateCheck, gateMe, getGateToken, setGateToken, fetchMe, enhanceChar, saveKeys, saveParties, exchangeTicket, exchangeCrystal, buyPass, fetchCareer, recordMatch, saveReplay, fetchReplays, fetchReplay, deleteReplay, clearCareer, drawGacha, claimLoginBonus, startBattleTicket, finishBattle, fetchGifts, claimGift, redeemCode, markMailRead, setMailStar, deleteMail, purgeReadMail,
 } from './api.js'
 import BattleScreen from './BattleScreen.jsx'
 import CareerScreen from './CareerScreen.jsx'
+import ReplayScreen from './ReplayScreen.jsx'
+import { unpackReplay, replayClient } from './replayPack.js'
 import JinjiScreen from './JinjiScreen.jsx'
 import WikiScreen from './WikiScreen.jsx'
 import SettingsScreen from './SettingsScreen.jsx'
@@ -123,6 +125,7 @@ export default function App() {
   const [testMine, setTestMine] = useState(null) // テスト戦: 自分のチームを決めたあと、相手のチームを選ぶ間、ここに置いておく { team, spells }
   const [cpuRun, setCpuRun] = useState(null) // 対戦の準備 { id, level, team, spells }
   const [rankRun, setRankRun] = useState(null) // ランクマッチで使うチーム { team, spells }(なければ、保存した編成)
+  const [replayRun, setReplayRun] = useState(null) // 再生中のリプレイ { id, client, init, side, opp, ok }
   const [pvpRun, setPvpRun] = useState(null) // 対人戦の準備 { id, team, spells }
   const [lockedKey, setLockedKey] = useState(null) // ログインが必要な項目を、ログインなしで押したとき
   const [unlockLv, setUnlockLv] = useState(unlockLevel) // 設定でマスターパスワードを打つと、ログインが必要な機能を、ログインなしで使える(1=人事・編成・足跡 / 2=最高権限: ガチャ・メールも体験用)
@@ -349,6 +352,7 @@ export default function App() {
     ? {
         start: startBattleTicket,
         record: recordMatch,
+        saveReplay,
         finish: async (id, result) => {
           const r = await finishBattle(id, result)
           fetchMe().then(setMe).catch(() => {})
@@ -608,8 +612,28 @@ export default function App() {
     )
   }
 
+  if (current === 'replay') {
+    return <ErrorBoundary onExit={() => setScreen('career')}><ReplayScreen onExit={() => setScreen('career')} fetchReplays={fetchReplays} deleteReplay={deleteReplay} onPlay={async (r) => {
+      const { data, enc, meta } = await fetchReplay(r.id)
+      const rec = await unpackReplay(data, enc)
+      const rp = replayClient(rec)
+      if (!rp.ok && rp.total === 0) throw new Error('このリプレイは、ゲームの更新で再現できなくなりました')
+      setReplayRun({ id: Date.now(), client: rp.client, init: rp.init, side: meta.side || 'A', opp: meta.opp || (meta.kind === 'cpu' ? `CPU Lv.${meta.level || ''}` : '相手'), partial: !rp.ok })
+      setScreen('replayView')
+    }} /></ErrorBoundary>
+  }
+
+  if (current === 'replayView') {
+    if (!replayRun) return <ErrorBoundary onExit={() => setScreen('replay')}><ReplayScreen onExit={() => setScreen('career')} fetchReplays={fetchReplays} deleteReplay={deleteReplay} onPlay={() => Promise.resolve()} /></ErrorBoundary>
+    return (
+      <ErrorBoundary onExit={() => setScreen('replay')}>
+        <BattleScreen settingsView={battleSettings} key={replayRun.id} online={{ replay: true, client: replayRun.client, side: replayRun.side, opp: replayRun.opp, init: replayRun.init, left: null, ranked: false }} onExit={() => setScreen('replay')} cpuDelay={cpuDelayOf(settings)} />
+      </ErrorBoundary>
+    )
+  }
+
   if (current === 'career') {
-    return <ErrorBoundary onExit={() => setScreen('home')}><CareerScreen onExit={() => setScreen('home')} fetchCareer={user ? fetchCareer : () => Promise.resolve({ matches: [], pvp: [] })} clearCareer={user ? clearCareer : () => Promise.resolve()} /></ErrorBoundary>
+    return <ErrorBoundary onExit={() => setScreen('home')}><CareerScreen onExit={() => setScreen('home')} onReplay={user ? () => setScreen('replay') : null} fetchCareer={user ? fetchCareer : () => Promise.resolve({ matches: [], pvp: [] })} clearCareer={user ? clearCareer : () => Promise.resolve()} /></ErrorBoundary>
   }
 
   if (current === 'rules') {

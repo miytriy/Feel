@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { loadRegistry } from './registry.js'
 import { checkToken } from '../gate.js'
 import { rankOf, applyResult, emptyRank, matchWindow } from '../../web/src/battle/rank.js'
-import { saveRecords } from './record.js'
+import { saveRecords, saveReplays } from './record.js'
 
 export function attachPvp({ server, auth, db, allowedOrigins = [], config, requireOwned = true, path = '/pvp', masterPassword = '' }) {
   const wss = new WebSocketServer({
@@ -64,6 +64,7 @@ export function attachPvp({ server, auth, db, allowedOrigins = [], config, requi
     settling.catch((e) => { console.error('[pvp] ランクの保存に失敗', e); return null })
       .then((settled) => (room.random ? saveRecords(db, room, winner, reason, settled) : null))
       .catch((e) => console.error('[pvp] 戦績の保存に失敗', e))
+    Promise.resolve().then(() => saveReplays(db, room, winner, reason)).catch((e) => console.error('[pvp] リプレイの保存に失敗', e))
   }
 
   // 待ち行列から、近い BP の2人を組み合わせる(待つほど、探す幅が広がる)
