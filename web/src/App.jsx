@@ -32,7 +32,7 @@ import PvpScreen from './PvpScreen.jsx'
 import RandomMatchScreen from './RandomMatchScreen.jsx'
 import { loadFormation, defaultFormation, loadSpellSet } from './battle/formation.js'
 import { CPU_LEVELS } from './battle/ai.js'
-import { FARM_STAGES, FARM_LEVELS, FARM_AMOUNT, FARM_DAILY_LIMIT, farmStageOf } from './farm.js'
+import { FARM_STAGES, FARM_LEVELS, FARM_AMOUNT, FARM_COST, farmStageOf } from './farm.js'
 import { DEFAULT_PLAYER_IDS } from './battle/teams.js'
 import { ScreenHeader, PillTabs, Chip, LoadingScreen } from './chrome.jsx'
 import { IconGem } from './icons.jsx'
@@ -367,7 +367,7 @@ export default function App() {
     : null
 
   // 周回ステージの対戦では、対戦券に「どのステージか」を付ける(勝つと、そのステージの素材がもらえる)
-  const farmRewardApi = rewardApi && cpuRun && cpuRun.stage ? { ...rewardApi, start: (lv) => startBattleTicket(lv, cpuRun.stage) } : rewardApi
+  const farmRewardApi = rewardApi && cpuRun && cpuRun.stage ? { ...rewardApi, start: async (lv) => { const r = await startBattleTicket(lv, cpuRun.stage); fetchMe().then(setMe).catch(() => {}); return r } } : rewardApi
 
   // 起動中は、ロード画面を出しつづける(準備が全部できてから、いちどだけ開ける)
   if (!booted && gate !== 'locked') { // 入室制限で入れない人には、ロード画面を出さない
@@ -493,12 +493,12 @@ export default function App() {
   // 周回(試験空間): CPU戦と同じレベル選択。勝つと、そのステージの素材がもらえる
   if (current === 'farm') {
     const st = farmStageOf(farmStage) || FARM_STAGES[0]
-    const used = me && me.farm ? me.farm.today[st.id] || 0 : 0
+    const san = me && me.sanity ? me.sanity.v : null
     const farmLevels = FARM_LEVELS.map((n) => ({
       id: `lv${n}`, num: n, name: `Lv.${n}`, title: st.name, area: '周回 ・ 試験空間',
       desc: st.desc,
       rule: user
-        ? `CPU戦のLv.${n}と同じ強さの相手と戦います。勝つと、${st.itemName}がもらえます(1ステージにつき1日${FARM_DAILY_LIMIT}回まで。今日は ${used}/${FARM_DAILY_LIMIT} 回)。`
+        ? `CPU戦のLv.${n}と同じ強さの相手と戦います。勝つと、${st.itemName}がもらえます(挑戦回数の制限なし。1回につき理性 ${FARM_COST[n]} を使います${san != null ? `。いまの理性 ${san}` : ''})。`
         : `ログインしていると、${st.itemName}がもらえます(いまはもらえません)。`,
       rewards: [{ label: st.itemName, amount: FARM_AMOUNT[n] }],
     }))

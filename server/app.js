@@ -9,12 +9,12 @@ import { sanitizeMeta, sanitizeData, addReplay, listReplays } from './replay.js'
 import { checkPassword, checkToken, gateToken, makeFailLimiter } from './gate.js'
 import { CONFIG } from './config.js'
 import { forgeRelic, normalizeEquip, RELIC_INV_MAX } from './relics.js'
-import { farmStageOf, isFarmLevel, FARM_DAILY_LIMIT, FARM_AMOUNT, MATERIAL_ITEMS } from '../web/src/farm.js'
+import { farmStageOf, isFarmLevel, FARM_AMOUNT, FARM_COST, SANITY_MAX, SANITY_REGEN_SEC, sanityNow, sanitySpend, MATERIAL_ITEMS } from '../web/src/farm.js'
 import { PART_IDS } from '../web/src/battle/relicRules.js'
 import { lvOf, promoOf, levelUp, promote, LEVEL_ITEM, PROMO_ITEM } from '../web/src/growth.js'
 import { emptyRank } from '../web/src/battle/rank.js'
 import {
-  dayKey, loginBonusStatus, claimLoginBonus, passStatus, buyPass, passBonusOf, isValidBattleLevel, judgeBattleReward, judgeFarmReward, farmTodayCounts,
+  dayKey, loginBonusStatus, claimLoginBonus, passStatus, buyPass, passBonusOf, isValidBattleLevel, judgeBattleReward, judgeFarmReward,
   checkGift, normalizeCode, isValidCodeFormat, checkCode, toMillis,
 } from './rewards.js'
 
@@ -104,7 +104,8 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       loginBonus: { canClaim: lb.canClaim, streak: lb.streak, nextAmount: lb.nextAmount, passBonus: lb.canClaim ? passBonusOf(data.pass, t) : 0, cycle: CONFIG.LOGIN_BONUS },
       materials: materialsOf(data),
       lv: data.lv || {}, promo: data.promo || {}, // キャラの育成(レベル・昇進回数。書いていないキャラは Lv1・昇進0)
-      farm: { today: farmTodayCounts(data.farmDaily, t), dailyLimit: FARM_DAILY_LIMIT, amounts: FARM_AMOUNT },
+      farm: { amounts: FARM_AMOUNT, cost: FARM_COST },
+      sanity: { v: sanityNow(data.sanity, t), max: SANITY_MAX, regenSec: SANITY_REGEN_SEC, at: data.sanity && typeof data.sanity.v === 'number' && data.sanity.v < SANITY_MAX ? data.sanity.at : null }, // 理性(いまの値。at = 回復を数えはじめた時刻)
       battle: { todayCount: daily, dailyLimit: CONFIG.BATTLE_REWARD_DAILY_LIMIT, rewards: CONFIG.BATTLE_REWARD },
     }
   }
@@ -509,11 +510,19 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       if (stage != null && (!farmStageOf(stage) || !isFarmLevel(level))) throw new HttpError(400, '周回ステージが正しくありません')
       const userRef = userRefOf(req.user.uid)
       const ticket = { id: randomId(), level, ...(stage ? { stage } : {}), startedAt: now() }
-      await db.runTransaction(async (t) => {
+      const out = await db.runTransaction(async (t) => {
         const snap = await t.get(userRef)
-        t.set(userRef, { ...(snap.exists ? {} : newUserData()), openTicket: ticket }, { merge: true })
+        const upd = { openTicket: ticket }
+        if (stage) { // 周回: 理性を使う(足りなければ始められない)
+          const cost = FARM_COST[level] || 0
+          const sp = sanitySpend(snap.exists ? snap.data().sanity : null, cost, now())
+          if (!sp) throw new HttpError(400, `理性が足りません(必要 ${cost})`)
+          upd.sanity = sp
+        }
+        t.set(userRef, { ...(snap.exists ? {} : newUserData()), ...upd }, { merge: true })
+        return upd.sanity ? { sanity: sanityNow(upd.sanity, now()), cost: FARM_COST[level] || 0 } : {}
       })
-      res.json({ ticketId: ticket.id })
+      res.json({ ticketId: ticket.id, ...out })
     } catch (e) {
       handleError(res, e)
     }
@@ -531,14 +540,13 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
         if (!snap.exists) throw new HttpError(400, '対戦の記録が見つかりません')
         const data = snap.data()
         if (data.openTicket && data.openTicket.stage) { // 周回ステージ: 素材をもらう
-          const f = judgeFarmReward({ ticket: data.openTicket, ticketId, result, daily: data.farmDaily }, now())
+          const f = judgeFarmReward({ ticket: data.openTicket, ticketId, result, }, now())
           if (!f.ok) throw new HttpError(400, f.error)
           const mats = materialsOf(data)
           const upd = { openTicket: null, updatedAt: FieldValue.serverTimestamp() }
           if (f.amount > 0) { mats[f.item] += f.amount; upd.materials = mats }
-          if (f.daily) upd.farmDaily = f.daily
           t.set(userRef, upd, { merge: true })
-          return { reward: 0, reason: f.reason, msg: f.amount > 0 ? `報酬 +${f.amount} ${f.itemName}` : '', materials: mats, stage: f.stage, todayCount: f.daily ? f.daily.counts[f.stage] : undefined }
+          return { reward: 0, reason: f.reason, msg: f.amount > 0 ? `報酬 +${f.amount} ${f.itemName}` : '', materials: mats, stage: f.stage }
         }
         const j = judgeBattleReward({ ticket: data.openTicket, ticketId, result, daily: data.battleDaily }, now())
         if (!j.ok) throw new HttpError(400, j.error)

@@ -1,23 +1,31 @@
 // 周回ステージの報酬: node server/tests/farm_test.mjs
 import assert from 'node:assert/strict'
-import { judgeFarmReward, farmTodayCounts } from '../rewards.js'
-import { FARM_DAILY_LIMIT, FARM_AMOUNT } from '../../web/src/farm.js'
+import { judgeFarmReward } from '../rewards.js'
+import { FARM_AMOUNT, FARM_COST, FARM_LEVELS, SANITY_MAX, SANITY_REGEN_SEC, sanityNow, sanitySpend } from '../../web/src/farm.js'
 const T0 = Date.parse('2026-12-04T03:00:00Z')
 const tk = (o = {}) => ({ id: 't', level: 3, stage: 'exp', startedAt: T0, ...o })
 const at = T0 + 60 * 1000
 let bad = 0
 const ok = (c, m) => { if (!c) { bad++; console.log('NG', m) } else console.log('ok', m) }
-let j = judgeFarmReward({ ticket: tk(), ticketId: 't', result: 'win', daily: null }, at)
-ok(j.ok && j.amount === FARM_AMOUNT[3] && j.item === 'exp' && j.daily.counts.exp === 1, '勝つと、そのステージの素材がレベルに応じてもらえる')
-ok(judgeFarmReward({ ticket: tk(), ticketId: 't', result: 'lose', daily: null }, at).amount === 0, '負けたら、もらえない')
-ok(judgeFarmReward({ ticket: tk(), ticketId: 't', result: 'win', daily: null }, T0 + 5000).amount === 0, '短すぎる対戦は、もらえない')
-ok(!judgeFarmReward({ ticket: tk(), ticketId: 'x', result: 'win', daily: null }, at).ok, '対戦券が違うと断る')
-ok(!judgeFarmReward({ ticket: tk({ stage: 'zzz' }), ticketId: 't', result: 'win', daily: null }, at).ok, '知らないステージは断る')
-let d = null
-for (let i = 0; i < FARM_DAILY_LIMIT; i++) d = judgeFarmReward({ ticket: tk(), ticketId: 't', result: 'win', daily: d }, at).daily
-j = judgeFarmReward({ ticket: tk(), ticketId: 't', result: 'win', daily: d }, at)
-ok(j.amount === 0 && /上限/.test(j.reason), `1日${FARM_DAILY_LIMIT}回を超えると、もらえない`)
-ok(judgeFarmReward({ ticket: tk({ stage: 'promo' }), ticketId: 't', result: 'win', daily: d }, at).amount > 0, '回数は、ステージごとに数える')
-ok(judgeFarmReward({ ticket: tk({ startedAt: at + 23 * 3600 * 1000 }), ticketId: 't', result: 'win', daily: d }, at + 24 * 3600 * 1000).amount > 0, '翌日になると、また もらえる')
-ok(farmTodayCounts(d, at).exp === FARM_DAILY_LIMIT && farmTodayCounts(d, at + 86400000).exp === undefined, '今日の回数は、翌日には空')
+let j = judgeFarmReward({ ticket: tk(), ticketId: 't', result: 'win', }, at)
+ok(j.ok && j.amount === FARM_AMOUNT[3] && j.item === 'exp' && '勝つと、そのステージの素材がレベルに応じてもらえる')
+ok(judgeFarmReward({ ticket: tk(), ticketId: 't', result: 'lose', }, at).amount === 0, '負けたら、もらえない')
+ok(judgeFarmReward({ ticket: tk(), ticketId: 't', result: 'win', }, T0 + 5000).amount === 0, '短すぎる対戦は、もらえない')
+ok(!judgeFarmReward({ ticket: tk(), ticketId: 'x', result: 'win', }, at).ok, '対戦券が違うと断る')
+ok(!judgeFarmReward({ ticket: tk({ stage: 'zzz' }), ticketId: 't', result: 'win', }, at).ok, '知らないステージは断る')
+for (let i = 0; i < 50; i++) j = judgeFarmReward({ ticket: tk(), ticketId: 't', result: 'win' }, at)
+ok(j.amount === FARM_AMOUNT[3], '何回でも、もらえる(回数の制限なし)')
+// 理性
+const S0 = Date.parse('2026-12-04T03:00:00Z')
+ok(sanityNow(null, S0) === SANITY_MAX, '新規は満タン')
+let st = sanitySpend(null, 30, S0)
+ok(st && sanityNow(st, S0) === SANITY_MAX - 30, '使うと減る')
+ok(sanityNow(st, S0 + SANITY_REGEN_SEC * 1000 * 5 + 1000) === SANITY_MAX - 25, '時間で回復する')
+ok(sanityNow(st, S0 + 10 * 86400000) === SANITY_MAX, '上限を超えて増えない')
+let t2 = { v: 10, at: S0 }
+ok(sanitySpend(t2, 15, S0 + 3 * SANITY_REGEN_SEC * 1000) === null, '足りないと使えない')
+const sp = sanitySpend({ v: 10, at: S0 }, 5, S0 + 90 * 1000) // 途中の端数
+ok(sp.v === 5 && sp.at === S0, '回復の途中の端数を失わない')
+ok(sanitySpend({ v: 20, at: S0 }, 20, S0).v === 0, 'ちょうど使い切れる')
+for (const n of FARM_LEVELS) ok(FARM_COST[n] > 0 && FARM_COST[n] <= SANITY_MAX, `Lv${n}の消費がある`)
 console.log(bad ? `NG ${bad}件` : 'OK: すべて合格'); process.exit(bad ? 1 : 0)

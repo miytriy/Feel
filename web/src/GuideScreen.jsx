@@ -1,4 +1,4 @@
-import { FARM_STAGES, FARM_LEVELS, FARM_AMOUNT, FARM_DAILY_LIMIT, MATERIAL_ITEMS } from './farm.js'
+import { FARM_STAGES, FARM_LEVELS, FARM_AMOUNT, FARM_COST, SANITY_MAX, MATERIAL_ITEMS } from './farm.js'
 import { useEffect, useRef, useState } from 'react'
 import { C, FONT, DISPLAY, useRemembered } from './ui.js'
 import { ScreenHeader, Chip } from './chrome.jsx'
@@ -128,8 +128,8 @@ export default function GuideScreen({ gems = null, me = null, onCpu, onRandom = 
   // 周回(試験空間): web/src/farm.js のステージから作る。もらえる素材の数は、レベルで変わる(最小〜最大を表示)
   const amts = Object.values(FARM_AMOUNT)
   const farmEntries = (cat) => FARM_STAGES.filter((st) => st.cat === cat).map((st) => ({
-    key: `f-${st.id}`, title: st.name, sub: `Lv.${FARM_LEVELS[0]}〜${FARM_LEVELS[FARM_LEVELS.length - 1]} ・ 今日 ${me && me.farm ? me.farm.today[st.id] || 0 : '-'}/${FARM_DAILY_LIMIT}`,
-    desc: `${st.desc} CPU戦と同じ形で戦い、勝つともらえます(ログイン中のみ・1ステージにつき1日${FARM_DAILY_LIMIT}回まで)。`,
+    key: `f-${st.id}`, title: st.name, sub: `Lv.${FARM_LEVELS[0]}〜${FARM_LEVELS[FARM_LEVELS.length - 1]} ・ 理性 ${FARM_COST[FARM_LEVELS[0]]}〜${FARM_COST[FARM_LEVELS[FARM_LEVELS.length - 1]]}`,
+    desc: `${st.desc} CPU戦と同じ形で戦い、勝つともらえます(ログイン中のみ・挑戦回数の制限なし。始めるときに理性を使います)。`,
     rewards: [{ label: `${st.itemName} ${Math.min(...amts)}〜${Math.max(...amts)}`, icon: false }],
     go: onFarm ? () => onFarm(st.id) : undefined,
   }))
@@ -173,7 +173,7 @@ export default function GuideScreen({ gems = null, me = null, onCpu, onRandom = 
   return (
     <div className={`gd theme-dark${leaving ? ' leaving' : ''}`}>
       <style>{CSS}</style>
-      <ScreenHeader title="案内所" onClose={close} right={<>{t.key === 'farm' && <Chip><span style={{ whiteSpace: 'nowrap' }}>理性 240/240</span></Chip>}{gems != null && <Chip><IconGem style={{ color: '#ffe600' }} />{gems}</Chip>}</>} />
+      <ScreenHeader title="案内所" onClose={close} right={<>{t.key === 'farm' && <Chip><span style={{ whiteSpace: 'nowrap' }}>理性 {me && me.sanity ? me.sanity.v : '-'}/{me && me.sanity ? me.sanity.max : SANITY_MAX}</span></Chip>}{gems != null && <Chip><IconGem style={{ color: '#ffe600' }} />{gems}</Chip>}</>} />
       <div className="gd-tabs" role="tablist">
         {TABS.map((x) => (
           <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} data-testid={`gd-tab-${x.key}`} className={`gd-tab${tab === x.key ? ' on' : ''}${x.soon ? ' soon' : ''}`} onClick={() => pick(x.key)}>
