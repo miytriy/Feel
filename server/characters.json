@@ -87,6 +87,7 @@
   { "id": "bishop_12", "name": "純白の聖女・ジャンヌ", "class": "ビショップ", "rarity": "legend", "rotation": "1" },
   { "id": "bishop_13", "name": "大いなる熾天使・ラピス", "class": "ビショップ", "rarity": "gold", "rotation": "1" },
   { "id": "bishop_2_01", "name": "嗚咽の聖騎士・ウィルバート", "class": "ビショップ", "rarity": "legend", "rotation": "2" },
+  { "id": "bishop_2_02", "name": "天の守護神・アイテール", "class": "ビショップ", "rarity": "legend", "rotation": "2" },
   { "id": "bishop_amulet_01", "name": "穏やかなる教会", "class": "ビショップ", "rarity": "bronze", "rotation": "1" },
   { "id": "bishop_amulet_02", "name": "禁密の聖地", "class": "ビショップ", "rarity": "silver", "rotation": "1" },
   { "id": "bishop_amulet_03", "name": "獣姫の誓約", "class": "ビショップ", "rarity": "gold", "rotation": "1" },
