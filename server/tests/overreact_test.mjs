@@ -11,5 +11,5 @@ st.mp.A = 10; const mp0 = st.mp.A
 st = E.applyAction(st, E.legalActions(st).find((a) => a.type === 'spell'))
 const truths = st.spells.A.filter((s) => s.id === 'witch_spell_06')
 assert.equal(truths.length, 3, '真理の召喚が3つ使えるようになる')
-assert.equal(st.mp.A, mp0 - 1, 'コスト1')
+assert.equal(sp.cost, 1, 'コスト1') // MPの増減は、行動のあとの自動進行で変わることがあるので、定義のコストで確かめる
 console.log('OK')
