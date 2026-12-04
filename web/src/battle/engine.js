@@ -69,7 +69,7 @@ export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); ret
 export const TRIGGER_LABELS = {
   fanfare: 'ファンファーレ', constant: '常時', active: 'アクティブ', lastWord: 'ラストワード',
   onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
-  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyEnter: '味方が場に出たとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
+  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
 }
 
 // ---------- 遺物(頭・胴・脚・靴のセットを装備したキャラに、セット効果がつく) ----------
@@ -653,6 +653,8 @@ function fireCrestsOnEnter(state, u) {
   for (const crest of [...(state.crests?.[u.team] || [])]) {
     for (const p of crest.passives) {
       if (p.trigger !== 'allyEnter') continue
+      const pf = filterOf(p, PASSIVE_FILTER_KEYS) // enterName など: 出てきたのが合うときだけ働く(合わないときは、1ターン1回も消費しない)
+      if (hasFilter(pf) && !matchUnit(u, pf)) continue
       if (p.oncePerTurn && crest.enterUsed) continue
       const source = crestSource(state, crest)
       if (!source) continue
@@ -1914,7 +1916,8 @@ export function legalActions(state) {
       if (!tr.repeatable && actor.usedTraits.includes(tr.id)) continue // 同じ特性は1ターンに1回(連続使用できる特性は除く)
       if (state.mp[actor.team] < tr.cost) continue
       if (!checkCond(state, actor, tr.condition)) continue
-      for (const target of traitTargets(state, actor, tr)) actions.push({ type: 'trait', trait: tr.id, target })
+      for (const target of traitTargets(state, actor, tr)) actions.push({ type: 'trait', trait: tr.id, target, ...(tr.fusion ? { fusion: true } : {}) })
+      if (tr.fusion) for (const sp of state.spells[actor.team]) if (!sp.used) actions.push({ type: 'trait', trait: tr.id, target: null, spell: sp.slot, fusion: true }) // 【融合】の素材: 手札のスペル(使わずに消える)
     }
     if (actor.evolvable && !actor.evolved && state.ep[actor.team] >= 1) actions.push({ type: 'evolve' })
   }
@@ -2355,6 +2358,17 @@ function doTrait(state, actor, action, opts) {
     state.log.push(`${actor.name}の特性【${lo.name}】(エンハンスの累積)`)
     noteAbility(state, '特性', actor.name, lo.name, lo.desc, actor.team, lo.log, actor.uid)
     runEffects(state, actor, lo.effects, { opts, chosen: action.target })
+  }
+  if (trait.fusion) { // 【融合】: 選んだ素材(自分の場のユニット / 手札のスペル)は消える。そのあと、これの【融合したとき】が働く
+    let mat = null
+    if (action.spell != null) {
+      const sp = state.spells[actor.team].find((x) => x.slot === action.spell)
+      if (sp) { sp.used = true; state.log.push(`スペル【${sp.name}】を素材に融合した`) }
+    } else if (action.target != null) {
+      mat = getUnit(state, action.target)
+      if (mat && mat.alive) { state.log.push(`${mat.name}を素材に融合した`); vanishUnit(state, mat) }
+    }
+    fire(state, 'onFuse', actor, { opts, other: mat })
   }
   runEffects(state, actor, trait.effects, { opts, chosen: action.target })
   // アミュレットの【アクト】をしたとき: 同じ側の場のキャラの【味方がアミュレットをアクトしたとき】が働く

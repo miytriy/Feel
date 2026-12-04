@@ -110,7 +110,7 @@ function evaluate(state, team) {
 // ---- レベル3: 特性は「盤面がよくなるなら使う」、攻撃は対象の評価で選ぶ ----
 function chooseLv3(state, actions) {
   const skills = actions.filter((a) => a.type === 'skill')
-  const traits = actions.filter((a) => a.type === 'trait' || a.type === 'evolve')
+  const traits = actions.filter((a) => (a.type === 'trait' && !a.fusion) || a.type === 'evolve')
   const endAction = actions.find((a) => a.type === 'endTurn')
   const team = getActiveUnit(state).team
 
@@ -168,7 +168,7 @@ function quickPolicy(state) {
   if (actions[0] && actions[0].type === 'choose') return pickChoice(state, actions, () => 0.5)
   const accel = actions.find((a) => a.type === 'accelerate')
   if (accel) return accel
-  const trait = actions.find((a) => a.type === 'trait' || a.type === 'evolve')
+  const trait = actions.find((a) => (a.type === 'trait' && !a.fusion) || a.type === 'evolve')
   if (trait) return trait
   const skills = actions.filter((a) => a.type === 'skill')
   return skills.length ? pickBest(skills, (a) => scoreTarget(state, a)) : actions[0]
@@ -268,7 +268,7 @@ export function chooseAction(state, level = 1, rng = Math.random) {
   if (state.activeKind === 'accel') return chooseAccel(state, actions, level, rng)
 
   const skills = actions.filter((a) => a.type === 'skill')
-  const traits = actions.filter((a) => a.type === 'trait' || a.type === 'evolve')
+  const traits = actions.filter((a) => (a.type === 'trait' && !a.fusion) || a.type === 'evolve')
   const endAction = actions.find((a) => a.type === 'endTurn')
   const anything = skills.length ? [...skills, ...traits] : [...traits, endAction].filter(Boolean)
 

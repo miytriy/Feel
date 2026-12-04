@@ -1858,7 +1858,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   }, [online, deadlineAt])
   const leftSec = online && deadlineAt != null && state && !state.winner ? Math.max(0, Math.ceil((deadlineAt - Date.now()) / 1000)) : null
   const handleTrait = (trait) => {
-    const acts = traitActions(trait.id)
+    const acts = traitActions(trait.id).filter((a) => a.spell == null) // 【融合】の素材にするスペル(spell つき)は、下のスペルボタンで選ぶ
     if (!acts.length) return
     if (acts.every((a) => a.target == null)) return act(acts[0]) // 対象を選ばない特性はすぐ使う
     setSelected(null)
@@ -2333,6 +2333,16 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                         {t.name}(MP{t.cost}{t.charges != null ? `・残り${t.charges}回` : ''}){!usable ? ` ${why}` : ''}
                       </button>
                       {showDesc && <span style={{ fontSize: 11, color: C.mute, ...(desktop ? null : { display: 'block', marginTop: 2 }) }}> {t.desc}</span>}
+                      {t.fusion && traitActions(t.id).filter((a) => a.spell != null).length > 0 && (
+                        <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+                          <span style={{ fontSize: 11, color: C.mute }}>素材にするスペル:</span>
+                          {traitActions(t.id).filter((a) => a.spell != null).map((a) => (
+                            <button key={a.spell} data-testid={`fusion-spell-${a.spell}`} onClick={() => act(a)} style={{ ...buttonStyle(false, false), padding: '4px 8px', fontSize: 12 }}>
+                              {state.spells[ME].find((x) => x.slot === a.spell)?.name ?? 'スペル'}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )
                 })}

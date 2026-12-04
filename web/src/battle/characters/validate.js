@@ -127,7 +127,7 @@ export function validateCharacter(def, opts = {}) {
     if (t.cooldown != null && (!isNum(t.cooldown) || t.cooldown < 1)) errs.push(`${label}: ${w}: cooldown(Nターンに一度)は1以上の数字にしてください`)
     if (!TRAIT_TARGETS.includes(t.target)) errs.push(`${label}: ${w}: target「${t.target}」は使えません(${TRAIT_TARGETS.join(' / ')})`)
     checkCondition(t.condition, `${label}: ${w}`, errs)
-    checkEffects(t.effects, `${label}: ${w}`, errs)
+    if (!t.fusion) checkEffects(t.effects, `${label}: ${w}`, errs) // fusion: true の【融合】は、効果ではなく【融合したとき】のパッシブ(trigger: 'onFuse')が働く
   })
 
   if (def.accelerate) {
