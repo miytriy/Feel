@@ -1118,7 +1118,8 @@ function runEffects(state, source, effects, ctx = {}) {
       source.everyCnt[key] = n + 1
       if (n % e.everyTurns !== 0) continue
     }
-    if (!payCosts(state, source, e)) { skipGroup = e.repGroup ?? null; continue } // コスト(土の印・墓場)が払えないときは、働かない(対象を選ぶ効果とは組み合わせない: 選んだあとの再開で二重に消費するため)
+    if (!(e.type === 'mode' && ctx.mode !== undefined) && !payCosts(state, source, e)) { // (モードを選んだあとの再開では、コストは払い済み)
+      skipGroup = e.repGroup ?? null; continue } // コスト(土の印・墓場)が払えないときは、働かない(対象を選ぶ効果とは組み合わせない: 選んだあとの再開で二重に消費するため)
     if (e.timesPerType && !ctx.noRepeat) { // 「自分の場の〇〇タイプの数だけ、この効果を繰り返す」(対象は毎回選び直す)
       const n = typeCount(state, source, e.timesPerType)
       state.log.push(`${e.timesPerType}タイプが${n}体なので、${n}回行う`)
