@@ -4,7 +4,7 @@ import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
-import { createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, bracket, isEnhance, enhanceBody, fusionFor } from './battle/engine.js'
+import { createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, bracket, isEnhance, enhanceBody, fusionFor, spellCostOf } from './battle/engine.js'
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
 import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, loadCpuCharSetting, saveCpuCharSetting, isTestChar } from './battle/teams.js'
 import { enhanceDef } from './enhance.js'
@@ -2143,7 +2143,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       <div style={{ fontSize: 11, color: C.mute, marginBottom: 4 }}>スペル(MPを使う・1枠につき1回・行動は消えません)</div>
       {state.spells[ME].map((sp) => {
         const usable = spellActs.some((a) => a.spell === sp.slot)
-        const why = sp.used ? '使用済み' : state.mp[ME] < sp.cost ? 'MP不足' : '使えません'
+        const why = sp.used ? '使用済み' : state.mp[ME] < spellCostOf(state, ME, sp) ? 'MP不足' : '使えません'
         return (
           <div key={sp.slot} style={{ marginBottom: 4 }}>
             <button
@@ -2151,7 +2151,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
               disabled={!usable}
               style={{ ...buttonStyle(false, !usable), padding: '6px 10px', fontSize: 13 }}
             >
-              ✦{sp.name}(MP{sp.cost}){!usable ? ` ${why}` : ''}
+              ✦{sp.name}(MP{spellCostOf(state, ME, sp)}){!usable ? ` ${why}` : ''}
             </button>
             {sp.enhance && ( // 【エンハンス_N】: MPがNあるとき、エンハンスして使う
               <button

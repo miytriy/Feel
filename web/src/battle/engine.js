@@ -348,6 +348,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
     // アーティファクト(opts.artifacts = { A: [定義...], B: [...] })
     artifacts: { A: (opts.artifacts?.A || []).slice(0, MAX_HAND).map(makeArtifact), B: (opts.artifacts?.B || []).slice(0, MAX_HAND).map(makeArtifact) },
     casting: null, lastAbility: null, abilitySeq: 0, means: '', // means = いま働いている攻撃手段の名前(スキル名・特性名など。画面の「○○の△△!」用)
+    spellCostMods: { A: [], B: [] }, // スペルのコスト+◯(ラウンド終了時まで)
     entered: { A: {}, B: {} }, // このバトル中に場に出たユニットの数(チームごと・名前ごと。倒れても減らない。条件 enteredOthers で使う)
     events: [], rec: opts.record !== false, // events = 直近の行動で起きたことの記録(画面で1つずつ再生する用)
   }
@@ -364,6 +365,8 @@ function noteEntered(state, u) {
   const m = ((state.entered ||= { A: {}, B: {} })[u.team] ||= {})
   m[u.name] = (m[u.name] || 0) + 1
 }
+// スペルのコストの増減(スペルのコストを+1する効果。state.spellCostMods = { A: [{ amount, round }], B: [...] }。そのラウンドの終わりまで)
+export const spellCostOf = (state, team, sp) => Math.max(0, (sp.cost ?? 0) + (state.spellCostMods?.[team] || []).reduce((n, m) => n + m.amount, 0))
 export const getUnit = (state, uid) => state.units.find((u) => u.uid === uid)
 export const getActiveUnit = (state) => (state.active ? getUnit(state, state.active) : null)
 const hasKw = (u, k) => u.keywords.includes(k)
@@ -1231,6 +1234,14 @@ function runEffects(state, source, effects, ctx = {}) {
     }
 
     // チーム全体に関わる効果(対象を選ばない)
+    if (e.type === 'spellCostUp') { // スペルのコストを amount だけ増やす(そのラウンドの終わりまで)。side: 'enemy' = 相手のスペル / 'ally' = 自分のスペル / 'all' = 両方
+      for (const t of ['A', 'B']) {
+        const mine = t === source.team
+        if (e.side === 'all' || (e.side === 'ally' && mine) || ((e.side ?? 'enemy') === 'enemy' && !mine)) (state.spellCostMods[t] ||= []).push({ amount: e.amount ?? 1, round: state.round })
+      }
+      state.log.push(`${e.side === 'ally' ? '自分' : e.side === 'all' ? '両チーム' : '相手'}のスペルのコストが+${e.amount ?? 1}された(このラウンド終了時まで)`)
+      continue
+    }
     if (e.type === 'faith') {
       const next = Math.max(0, state.faith[source.team] + (e.amount ?? 1))
       state.log.push(`信仰値が${(e.amount ?? 1) >= 0 ? '+' : ''}${e.amount ?? 1}(${next})`)
@@ -1515,7 +1526,7 @@ function runEffects(state, source, effects, ctx = {}) {
         }
         case 'buff':
           if (t.isAmulet && e.stat !== 'spd') break // アミュレットは、速度以外のバフ・デバフを受けない(演出・ログも出さない)
-          const bf = { stat: e.stat, pct: (e.pct || 0) + graveBonus(state, source, e), flat: (e.flat || 0) + perAmount(state, source, e, ['perGraveyard']), turns: e.turns ?? null, ...(e.turnsBy === 'source' ? { owner: source.uid } : {}) } // perCombo: コンボ1つにつき、flat がその分だけ増える
+          const bf = { stat: e.stat, pct: (e.pct || 0) + graveBonus(state, source, e), flat: (e.flat || 0) + perAmount(state, source, e, ['perGraveyard']), turns: e.turns ?? null, ...(e.turnsBy === 'source' ? { owner: source.uid } : {}), ...(e.untilRound ? { round: state.round } : {}) } // perCombo: コンボ1つにつき、flat がその分だけ増える
           t.buffs.push(bf)
           if (state.rec) recalc(state) // 再生用の記録に、強化したあとの数字を入れる(画面は強化の演出に合わせて数字を上げる)
           emit(state, 'buff', { target: t.uid, stat: e.stat, text: `${statLabel(e.stat)}${bf.flat ? ` ${bf.flat >= 0 ? '+' : ''}${bf.flat}${e.stat === 'dmgUp' ? '%' : ''}` : ''}${bf.pct ? ` ${bf.pct >= 0 ? '+' : ''}${bf.pct}%` : ''}`.replace(/\s+/g, ' ') })
@@ -1863,9 +1874,9 @@ function spellActions(state, actor) {
   const mp = state.mp[actor.team]
   const full = summonsOf(state, actor).length >= seasonSummonMax(state, actor.team, SUMMON_MAX)
   return state.spells[actor.team]
-    .filter((sp) => !sp.used && mp >= sp.cost)
+    .filter((sp) => !sp.used && mp >= spellCostOf(state, actor.team, sp))
     .filter((sp) => !(full && sp.effects.every((e) => e.type === 'summon'))) // 召喚物が満員なら、召喚だけのスペルは使えない
-    .flatMap((sp) => [{ type: 'spell', spell: sp.slot }, ...(sp.enhance && mp >= sp.enhance.cost ? [{ type: 'spell', spell: sp.slot, enhance: true }] : [])]) // 【エンハンス_N】: MPがNあるときは、エンハンスして使う選択肢も出る
+    .flatMap((sp) => [{ type: 'spell', spell: sp.slot }, ...(sp.enhance && mp >= sp.enhance.cost + (spellCostOf(state, actor.team, sp) - sp.cost) ? [{ type: 'spell', spell: sp.slot, enhance: true }] : [])]) // 【エンハンス_N】: MPがNあるときは、エンハンスして使う選択肢も出る
 }
 
 // 今行動するユニットが選べる行動の一覧
@@ -1936,6 +1947,8 @@ const sameAction = (a, b) =>
 
 function startRound(state, opts) {
   state.round += 1
+  for (const t of ['A', 'B']) if (state.spellCostMods?.[t]) state.spellCostMods[t] = state.spellCostMods[t].filter((m) => m.round >= state.round) // 「このラウンド終了時まで」のコスト増は、ラウンドが変わると終わる
+  for (const u of state.units) if (u.buffs.some((b) => b.round != null && b.round < state.round)) u.buffs = u.buffs.filter((b) => !(b.round != null && b.round < state.round)) // untilRound の強化・弱体も同じ
   for (const team of ['A', 'B']) {
     const mm1 = state.mpMax[team]
     state.mpMax[team] = Math.min(MP_CAP, state.mpMax[team] + 1 + (state.round === 1 && state.classTrait?.[team] === 'ドラゴン' ? 1 : 0)) // ドラゴン(クラス特性): ラウンド1の最大MP増加量+1
@@ -2385,7 +2398,7 @@ function doTrait(state, actor, action, opts) {
 function doSpell(state, actor, action, opts) {
   const sp0 = state.spells[actor.team].find((x) => x.slot === action.spell)
   const enh = action.enhance && sp0.enhance ? sp0.enhance : null // 【エンハンス_N】で使うとき: コストは N、効果は「ふつうの効果 + エンハンスの効果」
-  const sp = enh ? { ...sp0, cost: enh.cost, effects: [...sp0.effects, ...enh.effects], desc: `${sp0.desc} ${enh.desc || ''}`.trim(), log: [sp0.log, enh.log].filter(Boolean).join(' ') || undefined } : sp0
+  const sp = enh ? { ...sp0, cost: enh.cost + (spellCostOf(state, actor.team, sp0) - sp0.cost), effects: [...sp0.effects, ...enh.effects], desc: `${sp0.desc} ${enh.desc || ''}`.trim(), log: [sp0.log, enh.log].filter(Boolean).join(' ') || undefined } : sp0
   state.mp[actor.team] -= sp.cost
   state.traitCount[actor.team] += 1
   sp0.used = true
