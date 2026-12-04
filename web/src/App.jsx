@@ -32,6 +32,7 @@ import PvpScreen from './PvpScreen.jsx'
 import RandomMatchScreen from './RandomMatchScreen.jsx'
 import { loadFormation, defaultFormation, loadSpellSet } from './battle/formation.js'
 import { CPU_LEVELS } from './battle/ai.js'
+import { FARM_STAGES, FARM_LEVELS, FARM_AMOUNT, FARM_DAILY_LIMIT, farmStageOf } from './farm.js'
 import { DEFAULT_PLAYER_IDS } from './battle/teams.js'
 import { ScreenHeader, PillTabs, Chip, LoadingScreen } from './chrome.jsx'
 import { IconGem } from './icons.jsx'
@@ -123,7 +124,11 @@ export default function App() {
   const [cpuSel, setCpuSel] = useRemembered('cpu.level', 'lv2') // CPU戦で最後に選んでいた項目(レベル / テスト戦)
   const [dptRun, setDptRun] = useState(null) // DPTテスト場: 測るチーム { team, spells }
   const [testMine, setTestMine] = useState(null) // テスト戦: 自分のチームを決めたあと、相手のチームを選ぶ間、ここに置いておく { team, spells }
-  const [cpuRun, setCpuRun] = useState(null) // 対戦の準備 { id, level, team, spells }
+  const [cpuRun, setCpuRun] = useState(null) // 対戦の準備 { id, level, team, spells, stage? }(stage = 周回ステージ)
+  const [farmStage, setFarmStage] = useRemembered('farm.stage', 'exp') // 周回: 最後に開いていたステージ
+  const [farmSel, setFarmSel] = useRemembered('farm.level', 'lv1') // 周回: 最後に選んでいたレベル
+  const [farmRun, setFarmRun] = useState(null) // 周回の対戦中: そのステージのid(チーム選び・対戦から、周回の画面へ戻る印)
+  const openFarm = (id) => { if (farmStageOf(id)) setFarmStage(id); setFarmRun(null); setScreen('farm') }
   const [rankRun, setRankRun] = useState(null) // ランクマッチで使うチーム { team, spells }(なければ、保存した編成)
   const [replayRun, setReplayRun] = useState(null) // 再生中のリプレイ { id, client, init, side, opp, ok }
   const [pvpRun, setPvpRun] = useState(null) // 対人戦の準備 { id, team, spells }
@@ -361,6 +366,9 @@ export default function App() {
       }
     : null
 
+  // 周回ステージの対戦では、対戦券に「どのステージか」を付ける(勝つと、そのステージの素材がもらえる)
+  const farmRewardApi = rewardApi && cpuRun && cpuRun.stage ? { ...rewardApi, start: (lv) => startBattleTicket(lv, cpuRun.stage) } : rewardApi
+
   // 起動中は、ロード画面を出しつづける(準備が全部できてから、いちどだけ開ける)
   if (!booted && gate !== 'locked') { // 入室制限で入れない人には、ロード画面を出さない
     return <LoadingScreen progress={bootProgress} note="サーバーが眠っていると、1分ほどかかることがあります" />
@@ -413,7 +421,7 @@ export default function App() {
   const randomPartyApi = partyApiFor('rotation') // ランダムマッチ・ルーム対戦は、いまはローテーションだけ
 
   if (current === 'play') {
-    return <GuideScreen gems={me ? me.gems : null} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
   }
 
   // 戦闘中のバトルメニュー(Esc)から開く設定(戦闘画面の上に重ねる。閉じると対戦に戻る)
@@ -474,10 +482,38 @@ export default function App() {
 
   // 部屋コードで対戦(カジュアル)。ランダムマッチ画面から入る
   if (current === 'pvp') {
-    if (!pvpRun) return <GuideScreen gems={me ? me.gems : null} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (!pvpRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => setScreen('play')}>
         <PvpScreen settingsView={battleSettings} key={pvpRun.id} team={pvpRun.team} spells={pvpRun.spells} onExit={() => setScreen('random')} />
+      </ErrorBoundary>
+    )
+  }
+
+  // 周回(試験空間): CPU戦と同じレベル選択。勝つと、そのステージの素材がもらえる
+  if (current === 'farm') {
+    const st = farmStageOf(farmStage) || FARM_STAGES[0]
+    const used = me && me.farm ? me.farm.today[st.id] || 0 : 0
+    const farmLevels = FARM_LEVELS.map((n) => ({
+      id: `lv${n}`, num: n, name: `Lv.${n}`, title: st.name, area: '周回 ・ 試験空間',
+      desc: st.desc,
+      rule: user
+        ? `CPU戦のLv.${n}と同じ強さの相手と戦います。勝つと、${st.itemName}がもらえます(1ステージにつき1日${FARM_DAILY_LIMIT}回まで。今日は ${used}/${FARM_DAILY_LIMIT} 回)。`
+        : `ログインしていると、${st.itemName}がもらえます(いまはもらえません)。`,
+      rewards: [{ label: st.itemName, amount: FARM_AMOUNT[n] }],
+    }))
+    return (
+      <ErrorBoundary onExit={() => setScreen('play')}>
+        <CpuBattleScreen
+          title={st.name}
+          levels={farmLevels}
+          format={cpuFormat}
+          onFormat={setCpuFormat}
+          levelIdInit={farmSel}
+          onSelect={(l) => setFarmSel(l.id)}
+          onChallenge={(l) => { setFarmSel(l.id); setCpuLevel(l.num); setFarmRun(st.id); setCpuSel(`lv${l.num}`); setScreen('team') }}
+          onExit={() => setScreen('play')}
+        />
       </ErrorBoundary>
     )
   }
@@ -492,7 +528,7 @@ export default function App() {
           onFormat={setCpuFormat}
           levelIdInit={unlockLv >= 1 || (cpuSel !== 'test' && cpuSel !== 'dpt') ? cpuSel : `lv${cpuLevel}`}
           onSelect={(l) => { setCpuSel(l.id); if (!l.test) setCpuLevel(l.num) }}
-          onChallenge={(l) => { setCpuSel(l.id); if (!l.test) setCpuLevel(l.num); setScreen('team') }}
+          onChallenge={(l) => { setFarmRun(null); setCpuSel(l.id); if (!l.test) setCpuLevel(l.num); setScreen('team') }}
           onExit={() => setScreen('play')}
         />
       </ErrorBoundary>
@@ -502,7 +538,7 @@ export default function App() {
   // チーム: 対戦に出すキャラ・スペルを選ぶ(アカウントなら、保存したパーティーも選べる)
   if (current === 'team') {
     return (
-      <ErrorBoundary onExit={() => setScreen('cpu')}>
+      <ErrorBoundary onExit={() => setScreen(farmRun ? 'farm' : 'cpu')}>
         <FormationScreen
           title="チーム"
           guideFormat={cpuFormat}
@@ -516,9 +552,9 @@ export default function App() {
           onStart={(chars, spells) => {
             if (cpuSel === 'dpt' && unlockLv >= 1) { setDptRun({ team: chars.filter(Boolean), spells: spells || [] }); setScreen('dpt'); return }
             if (cpuSel === 'test' && unlockLv >= 1) { setTestMine({ team: chars, spells: spells || [] }); setScreen('testopp'); return }
-            setCpuRun({ id: Date.now(), level: cpuLevel, team: chars, spells: spells || [], format: cpuFormat }); setScreen('loading')
+            setCpuRun({ id: Date.now(), level: cpuLevel, team: chars, spells: spells || [], format: cpuFormat, ...(farmRun ? { stage: farmRun } : {}) }); setScreen('loading')
           }}
-          onExit={() => setScreen('cpu')}
+          onExit={() => setScreen(farmRun ? 'farm' : 'cpu')}
         />
       </ErrorBoundary>
     )
@@ -526,7 +562,7 @@ export default function App() {
 
   // DPTテスト場: 的を相手に、選んだチームの1ターンあたりのダメージを測る
   if (current === 'dpt') {
-    if (unlockLv < 1 || !dptRun) return <GuideScreen gems={me ? me.gems : null} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (unlockLv < 1 || !dptRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => setScreen('cpu')}>
         <DptScreen team={dptRun.team} spells={dptRun.spells} format={cpuFormat} onChangeTeam={() => setScreen('team')} onManual={(enemies, o) => { setCpuRun({ id: Date.now(), level: 1, team: dptRun.team, spells: dptRun.spells, format: cpuFormat, test: { team: enemies, spells: [] }, dpt: o }); setScreen('loading') }} onExit={() => setScreen('cpu')} />
@@ -536,7 +572,7 @@ export default function App() {
 
   // テスト戦: 相手(CPU)のチームを選ぶ(マスターパスワードを解除している間だけ)
   if (current === 'testopp') {
-    if (unlockLv < 1 || !testMine) return <GuideScreen gems={me ? me.gems : null} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (unlockLv < 1 || !testMine) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => setScreen('cpu')}>
         <FormationScreen
@@ -559,9 +595,9 @@ export default function App() {
   if (current === 'loading') return <LoadingScreen duration={1400} />
 
   if (current === 'battle') {
-    if (!cpuRun) return <GuideScreen gems={me ? me.gems : null} onCpu={() => setScreen('cpu')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (!cpuRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
-      <ErrorBoundary onExit={() => setScreen('cpu')}>
+      <ErrorBoundary onExit={() => setScreen(cpuRun.stage ? 'farm' : 'cpu')}>
         <BattleScreen
           settingsView={battleSettings}
           key={cpuRun.id}
@@ -571,10 +607,10 @@ export default function App() {
           spellsInit={cpuRun.spells}
           testInit={cpuRun.test || null}
           dptMode={cpuRun.dpt || null}
-          onExit={() => setScreen(cpuRun.dpt ? 'dpt' : 'cpu')}
-          onBackLevel={() => setScreen(cpuRun.dpt ? 'dpt' : 'cpu')}
+          onExit={() => setScreen(cpuRun.dpt ? 'dpt' : cpuRun.stage ? 'farm' : 'cpu')}
+          onBackLevel={() => setScreen(cpuRun.dpt ? 'dpt' : cpuRun.stage ? 'farm' : 'cpu')}
           onBackTeam={() => setScreen('team')}
-          rewardApi={rewardApi}
+          rewardApi={farmRewardApi}
           partyApi={partyApiFor(cpuRun.format || 'rotation')}
           cpuDelay={cpuDelayOf(settings)}
         />

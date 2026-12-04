@@ -54,7 +54,7 @@ export const enhanceChar = (id) => request('/api/enhance', { method: 'POST', bod
 
 // ---- 通貨の配布 ----
 export const claimLoginBonus = () => request('/api/login-bonus/claim', { method: 'POST', body: '{}' })
-export const startBattleTicket = (level) => request('/api/battle/start', { method: 'POST', body: JSON.stringify({ level }) })
+export const startBattleTicket = (level, stage) => request('/api/battle/start', { method: 'POST', body: JSON.stringify({ level, ...(stage ? { stage } : {}) }) }) // stage = 周回ステージ(web/src/farm.js)。なければ通常のCPU戦
 export const finishBattle = (ticketId, result) => request('/api/battle/finish', { method: 'POST', body: JSON.stringify({ ticketId, result }) })
 // ---- キャリア(対戦の記録。アカウントに保存される) ----
 export const fetchCareer = () => request('/api/career')

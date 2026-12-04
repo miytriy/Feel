@@ -1,5 +1,6 @@
 // Feel サーバー - 通貨の配布のルール(Firebaseに依存しない部分。テストしやすいように分けてあります)
 import { CONFIG } from './config.js'
+import { farmStageOf, FARM_AMOUNT, FARM_DAILY_LIMIT } from '../web/src/farm.js'
 
 const HOUR = 3600 * 1000
 
@@ -90,6 +91,28 @@ export function judgeBattleReward({ ticket, ticketId, result, daily }, nowMs, cf
   const reward = cfg.BATTLE_REWARD[ticket.level] || 0
   return { ...base, reward, reason: '', daily: { day: today, count: count + 1 } }
 }
+
+// ---------- 周回ステージの報酬(デイリー) ----------
+// ticket = openTicket { id, level, stage, startedAt }。daily = ユーザーのデータの farmDaily { day, counts: { ステージid: 回数 } }
+// 勝ったときだけ。時間の決まりは、CPU戦の報酬と同じ。回数は、ステージごとに1日 FARM_DAILY_LIMIT 回まで
+export function judgeFarmReward({ ticket, ticketId, result, daily }, nowMs, cfg = CONFIG) {
+  if (!ticket || ticket.id !== ticketId) return { ok: false, error: '対戦の記録が見つかりません' }
+  const stage = farmStageOf(ticket.stage)
+  if (!stage) return { ok: false, error: '周回ステージが正しくありません' }
+  const base = { ok: true, closeTicket: true, stage: stage.id }
+  if (result !== 'win') return { ...base, amount: 0, reason: '勝利したときだけ報酬がもらえます' }
+  const elapsed = (nowMs - ticket.startedAt) / 1000
+  if (elapsed < cfg.BATTLE_MIN_SECONDS) return { ...base, amount: 0, reason: '対戦が短すぎるため、報酬はありません' }
+  if (elapsed > cfg.BATTLE_TICKET_MAX_MINUTES * 60) return { ...base, amount: 0, reason: '時間が経ちすぎたため、報酬はありません' }
+  const today = dayKey(nowMs, cfg)
+  const counts = daily && daily.day === today ? { ...(daily.counts || {}) } : {}
+  const n = counts[stage.id] || 0
+  if (n >= FARM_DAILY_LIMIT) return { ...base, amount: 0, reason: '今日のこのステージの報酬は、上限に達しています', daily: { day: today, counts } }
+  counts[stage.id] = n + 1
+  return { ...base, amount: FARM_AMOUNT[ticket.level] || 0, item: stage.item, itemName: stage.itemName, reason: '', daily: { day: today, counts } }
+}
+// 今日の回数(画面に出す用): { ステージid: 回数 }
+export const farmTodayCounts = (daily, nowMs, cfg = CONFIG) => (daily && daily.day === dayKey(nowMs, cfg) ? { ...(daily.counts || {}) } : {})
 
 // ---------- プレゼント(運営から) ----------
 // gift = Firestoreの gifts/{id} の中身 { title, gems, target:'all' | [uid...], startAt?, expiresAt?, enabled? }

@@ -1,3 +1,4 @@
+import { FARM_STAGES, FARM_LEVELS, FARM_AMOUNT, FARM_DAILY_LIMIT, MATERIAL_ITEMS } from './farm.js'
 import { useEffect, useRef, useState } from 'react'
 import { C, FONT, DISPLAY, useRemembered } from './ui.js'
 import { ScreenHeader, Chip } from './chrome.jsx'
@@ -98,7 +99,19 @@ function DailyView() {
   )
 }
 
-export default function GuideScreen({ gems = null, onCpu, onRandom = null, onRules, onExit }) {
+// 所持素材(周回でもらった素材の一覧)
+function MaterialsView({ me }) {
+  return (
+    <div className="gd-daily" data-testid="gd-materials">
+      <div className="gd-ms">
+        {MATERIAL_ITEMS.map((m) => <div key={m.id} className="gd-m">{m.name}<em style={{ marginLeft: 'auto' }}>{me && me.materials ? me.materials[m.id] || 0 : '-'}</em></div>)}
+      </div>
+      {!me && <p style={{ color: '#6e6e76', fontSize: 13, margin: 0 }}>ログインすると、周回でもらった素材が貯まります。</p>}
+    </div>
+  )
+}
+
+export default function GuideScreen({ gems = null, me = null, onCpu, onRandom = null, onFarm = null, onRules, onExit }) {
   // 閉じる: すぐ消さずに、閉じる動き(出てきたときの逆向き)を見せてから、onExit を呼ぶ
   const [leaving, setLeaving] = useState(false)
   const leaveTimer = useRef(null)
@@ -112,23 +125,25 @@ export default function GuideScreen({ gems = null, onCpu, onRandom = null, onRul
   }
   // ★ ここに足す: { key, label, Icon, soon?, cats: [{ key, label, Icon, entries: [{ key, title, sub?, desc, rewards?: [{ label }], go }] }] }
   const soonEntry = (key, title, sub, desc) => ({ key, title, sub, desc })
+  // 周回(試験空間): web/src/farm.js のステージから作る。もらえる素材の数は、レベルで変わる(最小〜最大を表示)
+  const amts = Object.values(FARM_AMOUNT)
+  const farmEntries = (cat) => FARM_STAGES.filter((st) => st.cat === cat).map((st) => ({
+    key: `f-${st.id}`, title: st.name, sub: `Lv.${FARM_LEVELS[0]}〜${FARM_LEVELS[FARM_LEVELS.length - 1]} ・ 今日 ${me && me.farm ? me.farm.today[st.id] || 0 : '-'}/${FARM_DAILY_LIMIT}`,
+    desc: `${st.desc} CPU戦と同じ形で戦い、勝つともらえます(ログイン中のみ・1ステージにつき1日${FARM_DAILY_LIMIT}回まで)。`,
+    rewards: [{ label: `${st.itemName} ${Math.min(...amts)}〜${Math.max(...amts)}`, icon: false }],
+    go: onFarm ? () => onFarm(st.id) : undefined,
+  }))
   const TABS = [
     { key: 'daily', label: 'デイリー', Icon: IconEvent, cats: [{ key: 'daily', label: 'デイリー', Icon: IconEvent, view: <DailyView /> }] },
     {
       key: 'farm', label: '周回', Icon: IconStore,
       cats: [
-        { key: 'agent', label: '人材育成', Icon: IconAgents, entries: [
-          soonEntry('f-exp', '試験空間・経験値', null, 'キャラクターの経験値素材を獲得できます。'),
-          soonEntry('f-promo', '試験空間・昇進素材', null, 'キャラクターの昇進素材を獲得できます。'),
-          soonEntry('f-skill', '試験空間・スキル強化', null, 'スキル強化の素材を獲得できます。'),
-        ] },
-        { key: 'weapon', label: '武器強化', Icon: IconPlay, entries: [
-          soonEntry('f-wexp', '試験空間・武器経験値', null, '武器の経験値素材を獲得できます。'),
-          soonEntry('f-wbreak', '試験空間・武器突破', null, '武器突破の素材を獲得できます。'),
-        ] },
+        { key: 'agent', label: '人材育成', Icon: IconAgents, entries: farmEntries('agent') },
+        { key: 'weapon', label: '武器強化', Icon: IconPlay, entries: farmEntries('weapon') },
         { key: 'recreate', label: '危境再現', Icon: IconCareer, entries: [soonEntry('f-recreate', '危境再現', null, '育成素材を獲得できます。')] },
         { key: 'drill', label: '危境演習', Icon: IconRules, entries: [soonEntry('f-drill', '危境演習', null, '育成素材を獲得できます。')] },
         { key: 'point', label: '超域活性点', Icon: IconEvent, entries: [soonEntry('f-point', '超域活性点', null, '育成素材を獲得できます。')] },
+        { key: 'mats', label: '所持素材', Icon: IconStore, view: <MaterialsView me={me} /> },
       ],
     },
     {
@@ -181,7 +196,7 @@ export default function GuideScreen({ gems = null, onCpu, onRandom = null, onRul
                     <div className="gd-eh">{e.title}{e.sub && <span className="sub">{e.sub}</span>}</div>
                     <div className="gd-eb">
                       <div className="gd-desc">{e.desc}</div>
-                      {e.rewards && <div className="gd-chips">{e.rewards.map((r, j) => <span key={j} className="gd-chip"><IconGem />{r.label}</span>)}</div>}
+                      {e.rewards && <div className="gd-chips">{e.rewards.map((r, j) => <span key={j} className="gd-chip">{r.icon === false ? null : <IconGem />}{r.label}</span>)}</div>}
                       <button type="button" className={`gd-go${e.go ? '' : ' off'}`} data-testid={`gd-go-${e.key}`} onClick={e.go} disabled={!e.go}>{e.go ? '移動' : '準備中'}<i>▶</i></button>
                     </div>
                   </div>
