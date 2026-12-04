@@ -348,8 +348,10 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
     // アーティファクト(opts.artifacts = { A: [定義...], B: [...] })
     artifacts: { A: (opts.artifacts?.A || []).slice(0, MAX_HAND).map(makeArtifact), B: (opts.artifacts?.B || []).slice(0, MAX_HAND).map(makeArtifact) },
     casting: null, lastAbility: null, abilitySeq: 0, means: '', // means = いま働いている攻撃手段の名前(スキル名・特性名など。画面の「○○の△△!」用)
+    entered: { A: {}, B: {} }, // このバトル中に場に出たユニットの数(チームごと・名前ごと。倒れても減らない。条件 enteredOthers で使う)
     events: [], rec: opts.record !== false, // events = 直近の行動で起きたことの記録(画面で1つずつ再生する用)
   }
+  for (const u of state.units) if (u.field === 'main' && !u.isAmulet) noteEntered(state, u) // 最初から場にいるキャラも、「場に出た」に数える
   seasonInit(state) // シーズン補正②: 体力アップ(ネメシス・ニュートラル)
   for (const t of ['A', 'B']) for (const cls of state.season[t].classes) state.log.push(`${t === 'A' ? '自分' : '相手'}側にシーズン補正【${SEASON_BONUS[cls].name}】が付与された`)
   startRound(state)
@@ -357,6 +359,11 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
   return advance(state)
 }
 
+// このバトル中に場に出た数を数える(同じ名前ごと)
+function noteEntered(state, u) {
+  const m = ((state.entered ||= { A: {}, B: {} })[u.team] ||= {})
+  m[u.name] = (m[u.name] || 0) + 1
+}
 export const getUnit = (state, uid) => state.units.find((u) => u.uid === uid)
 export const getActiveUnit = (state) => (state.active ? getUnit(state, state.active) : null)
 const hasKw = (u, k) => u.keywords.includes(k)
@@ -417,6 +424,10 @@ function checkCond(state, unit, c) {
   }
   if (c.crests != null && state.crests[unit.team].length < c.crests) return false
   if (c.combo != null && comboOf(state, unit) < c.combo) return false // コンボ: 味方の特性が使われた回数
+  if (c.enteredOthers) { // このバトル中に場に出た、自分の他の『名前』の数(これ自身は数えない)が N 以上: { name, atLeast }
+    const n = (state.entered?.[unit.team]?.[c.enteredOthers.name] || 0) - (unit.name === c.enteredOthers.name ? 1 : 0)
+    if (n < c.enteredOthers.atLeast) return false
+  }
   if (c.allyHasName && !state.units.some((x) => x.alive && x.team === unit.team && x.uid !== unit.uid && x.name === c.allyHasName)) return false // 自分の場に、その名前のユニットがいる(『休日の王女・プリム』があるなら)
   if (c.fieldCharsBelow != null && state.units.filter((x) => x.alive && x.field === 'main' && x.team === unit.team).length >= c.fieldCharsBelow) return false // 自分の場の生存しているキャラクターが N 体未満
   if (c.fieldCharsAtLeast != null && state.units.filter((x) => x.alive && x.field === 'main' && x.team === unit.team).length < c.fieldCharsAtLeast) return false // 自分の場の生存しているキャラクターが N 体以上
@@ -1031,6 +1042,7 @@ function summon(state, source, def, opts = {}) {
   const u = makeUnit(def, source.team, 0, 'summon', `${source.team}s${state.summonSeq}`)
   applyClassTrait(u, state.classTrait?.[source.team])
   state.units.push(u)
+  noteEntered(state, u)
   emit(state, 'summon', { target: u.uid, name: def.name, team: u.team })
   if (evOlds.length) { // 新しい証拠アミュレットが出たら、古いものを消滅させ、その数をすべて新しいものにうつす
     let total = u.evidenceCount || 0
