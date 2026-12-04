@@ -11,6 +11,7 @@ import { CONFIG } from './config.js'
 import { forgeRelic, normalizeEquip, RELIC_INV_MAX } from './relics.js'
 import { farmStageOf, isFarmLevel, FARM_DAILY_LIMIT, FARM_AMOUNT, MATERIAL_ITEMS } from '../web/src/farm.js'
 import { PART_IDS } from '../web/src/battle/relicRules.js'
+import { lvOf, promoOf, levelUp, promote, LEVEL_ITEM, PROMO_ITEM } from '../web/src/growth.js'
 import { emptyRank } from '../web/src/battle/rank.js'
 import {
   dayKey, loginBonusStatus, claimLoginBonus, passStatus, buyPass, passBonusOf, isValidBattleLevel, judgeBattleReward, judgeFarmReward, farmTodayCounts,
@@ -102,6 +103,7 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       gems: data.gems, tickets: ticketsOf(data), crystals: Number(data.crystals) || 0, ticketCost: CONFIG.TICKET_COST, crystalFree: !!CONFIG.CRYSTAL_FREE, pass: { ...passStatus(data.pass, t), cost: CONFIG.PASS_CRYSTALS, days: CONFIG.PASS_DAYS, dailyGems: CONFIG.PASS_DAILY_GEMS }, pityCount: data.pityCount, pickupPity: pickupPityNow(data), reprintPity: bannerPityNow(data, 'reprint'), banners: bannersInfo(new Date(now())), owned: data.owned, sig: data.sig || {}, enh: data.enh || {}, keys: data.keys || null, parties: data.parties || null,
       loginBonus: { canClaim: lb.canClaim, streak: lb.streak, nextAmount: lb.nextAmount, passBonus: lb.canClaim ? passBonusOf(data.pass, t) : 0, cycle: CONFIG.LOGIN_BONUS },
       materials: materialsOf(data),
+      lv: data.lv || {}, promo: data.promo || {}, // キャラの育成(レベル・昇進回数。書いていないキャラは Lv1・昇進0)
       farm: { today: farmTodayCounts(data.farmDaily, t), dailyLimit: FARM_DAILY_LIMIT, amounts: FARM_AMOUNT },
       battle: { todayCount: daily, dailyLimit: CONFIG.BATTLE_REWARD_DAILY_LIMIT, rewards: CONFIG.BATTLE_REWARD },
     }
@@ -355,6 +357,44 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
     } catch (e) {
       handleError(res, e)
     }
+  })
+
+  // 育成: レベルアップ(経験値素材を使う)と昇進(昇進素材を使う)。Lv10ごとに昇進が必要
+  const growthTx = (uid, id, fn) => {
+    if (typeof id !== 'string' || !id || id.length > 64) throw new HttpError(400, 'キャラクターが正しくありません')
+    const userRef = userRefOf(uid)
+    return db.runTransaction(async (t) => {
+      const snap = await t.get(userRef)
+      if (!snap.exists) throw new HttpError(400, 'キャラクターを持っていません')
+      const data = snap.data()
+      const n = normalizeOwned(data)
+      if (!n.owned[id]) throw new HttpError(400, 'キャラクターを持っていません')
+      const mats = materialsOf(data)
+      const r = fn(data, mats)
+      if (r.error) throw new HttpError(400, r.error)
+      const upd = r.upd(mats)
+      t.set(userRef, { ...upd, updatedAt: FieldValue.serverTimestamp() }, { merge: true })
+      return { lv: upd.lv ? upd.lv[id] : lvOf(data, id), promo: upd.promo ? upd.promo[id] : promoOf(data, id), materials: upd.materials }
+    })
+  }
+  app.post('/api/char/levelup', requireAuth, async (req, res) => {
+    try {
+      const count = Math.max(1, Math.min(100, Math.floor(Number(req.body?.count) || 1)))
+      const id = req.body?.id
+      res.json(await growthTx(req.user.uid, id, (data, mats) => {
+        const r = levelUp(data, id, count, mats)
+        return r.error ? r : { upd: (m) => ({ lv: { ...(data.lv || {}), [id]: r.lv }, materials: { ...m, [LEVEL_ITEM]: m[LEVEL_ITEM] - r.spent } }) }
+      }))
+    } catch (e) { handleError(res, e) }
+  })
+  app.post('/api/char/promote', requireAuth, async (req, res) => {
+    try {
+      const id = req.body?.id
+      res.json(await growthTx(req.user.uid, id, (data, mats) => {
+        const r = promote(data, id, mats)
+        return r.error ? r : { upd: (m) => ({ promo: { ...(data.promo || {}), [id]: r.promo }, materials: { ...m, [PROMO_ITEM]: m[PROMO_ITEM] - r.spent } }) }
+      }))
+    } catch (e) { handleError(res, e) }
   })
 
   // ---------- ログインボーナス ----------

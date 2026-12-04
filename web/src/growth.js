@@ -1,0 +1,45 @@
+// Feel - キャラクターの育成(レベルアップと昇進)。ルールは、ここ1か所(サーバーも、ここを読む)
+// ルール: キャラクターレベルは、10ごとに「昇進」が必要。昇進0回ならLv10まで、1回ならLv20まで…(上限 = (昇進回数+1) × 10)
+// 使う素材(周回でもらえる、アカウントの所持素材): レベルアップ = 経験値素材(exp) / 昇進 = 昇進素材(promo)
+// ★ 消費量(levelCost / promoCost)と最大の昇進回数は、仮の数字。変えるときは、ここだけ直す。
+// ★ ステータスへの反映(レベル・昇進で強くなる量)は、まだ決めていない。戦闘には、まだ効かない。
+export const LEVEL_STEP = 10 // 昇進が必要になるレベルの間隔
+export const MAX_PROMO = 8 // 昇進は、8回まで(最大Lv90)
+export const START_LEVEL = 1
+export const LEVEL_ITEM = 'exp'
+export const PROMO_ITEM = 'promo'
+
+export const capOf = (promo) => (Math.max(0, promo | 0) + 1) * LEVEL_STEP
+export const maxLevel = () => capOf(MAX_PROMO)
+export const levelCost = (lv) => 5 + lv // Lv.lv → Lv.lv+1 に必要な経験値素材(仮)
+export const promoCost = (promo) => 10 * (promo + 1) // 昇進 promo回目 → promo+1回目 に必要な昇進素材(仮)
+
+export const lvOf = (data, id) => Math.max(START_LEVEL, Math.min(maxLevel(), Math.floor(Number(data?.lv?.[id]) || START_LEVEL)))
+export const promoOf = (data, id) => Math.max(0, Math.min(MAX_PROMO, Math.floor(Number(data?.promo?.[id]) || 0)))
+
+// レベルアップ(count回ぶん。上限の手前か、素材が足りなくなるまで)。戻り値: { lv, spent } / できなければ { error }
+export function levelUp(data, id, count, mats) {
+  const promo = promoOf(data, id)
+  const cap = capOf(promo)
+  let lv = lvOf(data, id)
+  if (lv >= cap) return { error: lv >= maxLevel() ? '最大レベルです' : `Lv${cap}です。昇進すると、さらに上げられます` }
+  let have = Math.max(0, Math.floor(Number(mats?.[LEVEL_ITEM]) || 0))
+  let spent = 0
+  for (let i = 0; i < count && lv < cap; i++) {
+    const c = levelCost(lv)
+    if (have < c) break
+    have -= c; spent += c; lv += 1
+  }
+  if (lv === lvOf(data, id)) return { error: `経験値素材が足りません(次のレベルまで ${levelCost(lv)} 個)` }
+  return { lv, spent }
+}
+
+// 昇進(1回)。Lvが上限(10の倍数)のときだけできる。戻り値: { promo, spent } / { error }
+export function promote(data, id, mats) {
+  const promo = promoOf(data, id)
+  if (promo >= MAX_PROMO) return { error: 'これ以上、昇進できません' }
+  if (lvOf(data, id) < capOf(promo)) return { error: `昇進は、Lv${capOf(promo)}になってからできます` }
+  const c = promoCost(promo)
+  if ((Math.floor(Number(mats?.[PROMO_ITEM]) || 0)) < c) return { error: `昇進素材が足りません(${c} 個必要)` }
+  return { promo: promo + 1, spent: c }
+}

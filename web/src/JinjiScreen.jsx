@@ -6,6 +6,7 @@ import { KEYWORDS, TRIGGER_LABELS, RELICS } from './battle/engine.js'
 import Tip from './Tip.jsx'
 import { ROLE_TAGS } from './battle/characters/tags.js'
 import { useRelicInv, equippedOf, ownerMap, equipRelic, forgeRelic, deleteRelic, RELICS_USABLE } from './relicInv.js'
+import { capOf, maxLevel, levelCost, promoCost, MAX_PROMO, START_LEVEL } from './growth.js'
 import { RELIC_PARTS, PART_IDS, RELIC_RARITIES, RELIC_STATS, relicLines, relicTotals, statText, applyRelics } from './battle/relicRules.js'
 import { ENHANCE_STEP } from './enhance.js'
 import { unlockLevel } from './unlock.js'
@@ -340,7 +341,7 @@ const CSS = `
 .jp-sum-rows { display: grid; gap: 10px; margin-top: 12px; }
 .jp-sum-r { display: flex; align-items: center; justify-content: space-between; min-height: 0; padding: 16px 22px; border: 0; border-left: 8px solid #5a5a62; background: rgba(0,0,0,0.78); color: #fff; font-size: 30px; text-align: left; cursor: pointer; transition: transform .15s, border-color .15s; }
 div.jp-sum-r { cursor: default; }
-.jp-sum-r small { font-size: 22px; color: #c9c9ce; } .jp-sum-r b { font-family: ${DISPLAY}; font-size: 38px; }
+.jp-sum-r small { font-size: 22px; color: #c9c9ce; } .jp-sum-r b i { font-style: normal; font-size: 24px; color: #c9c9ce; } .jp-sum-r b { font-family: ${DISPLAY}; font-size: 38px; }
 button.jp-sum-r:hover, button.jp-sum-r:focus-visible { transform: translateX(-6px); border-left-color: ${C.player}; outline: none; }
 .jp-sum-d { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
 .jp-sum-d button { min-height: 0; padding: 12px 6px; border: 0; background: rgba(0,0,0,0.78); color: #fff; font-size: 22px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -663,7 +664,7 @@ function PotentialPage({ gone }) {
   )
 }
 
-export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, onEnhance = null, onExit }) {
+export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, lvMap = {}, promoMap = {}, materials = {}, onLevelUp = null, onPromote = null, onEnhance = null, onExit }) {
   useArtStatus() // 絵が読み込めないと分かったら、描き直す
   const desktop = useIsDesktop()
   const L = desktop ? LAYOUT.d : LAYOUT.p
@@ -796,6 +797,14 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
   const count = c ? ownedMap[c.id] || 0 : 0
   const sigN = c ? sigMap[c.id] || 0 : 0
   const enhLv = c ? enhMap[c.id] || 0 : 0
+  const [grBusy, setGrBusy] = useState(false)
+  const [grMsg, setGrMsg] = useState('')
+  const lv = c ? Math.max(START_LEVEL, Math.min(maxLevel(), lvMap[c.id] || START_LEVEL)) : START_LEVEL
+  const promoN = c ? Math.min(MAX_PROMO, promoMap[c.id] || 0) : 0
+  const lvCap = capOf(promoN)
+  const expHave = materials.exp || 0, promoHave = materials.promo || 0
+  const atCap = lv >= lvCap
+  const growth = async (fn) => { if (grBusy) return; setGrBusy(true); setGrMsg(''); try { await fn() } catch (e) { setGrMsg(e.message || '失敗しました') } finally { setGrBusy(false) } }
   const [enhBusy, setEnhBusy] = useState(false)
   const [enhMsg, setEnhMsg] = useState('')
   const doEnhance = async () => {
@@ -867,7 +876,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
     <div className={`jp-sum${tabGone ? ' gone' : ''}`} style={vars} data-testid="jp-sum">
       <div className="jp-sum-h">{RARITY[c.rarity]?.label || c.rarity}<span className="pp">{'◆'.repeat(PIPS[c.rarity] || 0)}</span><em>署名 ×{sigN}</em></div>
       <div className="jp-sum-rows">
-        <div className="jp-sum-r" data-testid="sum-level"><small>レベル</small><b>Lv.{enhLv}</b></div>
+        <div className="jp-sum-r" data-testid="sum-level"><small>レベル(昇進{promoN}回)</small><b>Lv.{lv}<i>/{lvCap}</i></b></div>
         <button type="button" className="jp-sum-r" data-first data-testid="sum-weapon" onClick={() => goTab('wp')}><small>武器</small><b>なし</b></button>
         <button type="button" className="jp-sum-r" data-testid="sum-equip" onClick={() => goTab('eq')}><small>装備</small><b>{relicCount}/{PART_IDS.length}</b></button>
         <button type="button" className="jp-sum-r" data-testid="sum-potential" onClick={() => goTab('pt')}><small>潜在レベル</small><b>Lv.0</b></button>
@@ -876,6 +885,14 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, o
         <button type="button" data-testid="detail-ab" onClick={() => setDetail('ab')}>パッシブ<b>{(c.passives || []).length}</b></button>
         <button type="button" data-testid="detail-tr" onClick={() => setDetail('tr')}>特性<b>{(c.traits || []).length + (c.accelerate ? 1 : 0)}</b></button>
         <button type="button" data-testid="detail-rl" onClick={() => setDetail('rl')}>関連<b>{relCount}</b></button>
+      </div>
+      <div className="jp-sum-e" data-testid="jp-growth">
+        {!atCap || lv >= maxLevel()
+          ? <button type="button" data-testid="jp-levelup" disabled={grBusy || !onLevelUp || atCap || expHave < levelCost(lv)} onClick={() => growth(() => onLevelUp(c.id, 1))}>{atCap ? '最大レベル' : `レベルアップ(経験値素材 ${levelCost(lv)})`}</button>
+          : <button type="button" data-testid="jp-promote" disabled={grBusy || !onPromote || promoHave < promoCost(promoN)} onClick={() => growth(() => onPromote(c.id))}>{`昇進する(昇進素材 ${promoCost(promoN)})`}</button>}
+        {atCap && lv < maxLevel() && <small className="m">Lv{lvCap}です。昇進すると、さらに上げられます</small>}
+        {!atCap && <button type="button" data-testid="jp-levelup5" disabled={grBusy || !onLevelUp || expHave < levelCost(lv)} onClick={() => growth(() => onLevelUp(c.id, 100))}>上限まで</button>}
+        <small className="m">所持: 経験値素材 {expHave} / 昇進素材 {promoHave}{grMsg ? ` ・ ${grMsg}` : ''}</small>
       </div>
       <div className="jp-sum-e">
         <div>強化 <b>Lv.{enhLv}</b><small>全ステータス +{enhLv * 10}</small></div>

@@ -50,6 +50,8 @@ export const exchangeCrystal = (mode, amount) => request('/api/crystal', { metho
 export const buyPass = () => request('/api/pass/buy', { method: 'POST', body: JSON.stringify({}) })
 export const saveKeys = (keys) => request('/api/keys', { method: 'POST', body: JSON.stringify({ keys }) })
 export const saveParties = (list, active) => request('/api/parties', { method: 'POST', body: JSON.stringify({ list, active }) }) // パーティー(編成)は、アカウントに保存する
+export const levelUpChar = (id, count = 1) => request('/api/char/levelup', { method: 'POST', body: JSON.stringify({ id, count }) })
+export const promoteChar = (id) => request('/api/char/promote', { method: 'POST', body: JSON.stringify({ id }) })
 export const enhanceChar = (id) => request('/api/enhance', { method: 'POST', body: JSON.stringify({ id }) })
 
 // ---- 通貨の配布 ----
