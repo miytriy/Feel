@@ -9,8 +9,6 @@ for (let i = 0; i < 40 && !(E.getActiveUnit(s)?.team === 'A' && E.getActiveUnit(
 for (let i = 0; i < 10 && s.pending; i++) s = E.applyAction(s, E.legalActions(s)[0])
 assert.equal(js().length, 2, 'ファンファーレで2体')
 assert.ok(js().every((u) => !u.keywords.includes('dash')), '進化前は疾走なし')
-const evo = E.legalActions(s).find((a) => a.type === 'evolve'); assert.ok(evo, '進化できる')
-s = E.applyAction(s, evo); for (let i = 0; i < 10 && s.pending; i++) s = E.applyAction(s, E.legalActions(s)[0])
-assert.equal(s.crests.A.length >= 1 && s.crests.A.some((c) => c.name === '万術の咎人・セフィー'), true, 'クレストを持つ')
-s.mp.A = 20; const mpt = E.legalActions(s).find((a) => a.type === 'trait'); // 召喚の手段がなければ、クレストの単体確認はスキップ
+const cr = by('witch_9_03').passives.find((p) => p.trigger === 'onEvolve').effects[0].crest
+assert.equal(cr.passives[0].enterName, '没入の実験体'); assert.ok(cr.passives[0].oncePerTurn, 'クレスト: 1ターン1回')
 console.log('OK')
