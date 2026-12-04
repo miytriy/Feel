@@ -1383,6 +1383,22 @@ function runEffects(state, source, effects, ctx = {}) {
       for (const nu of entered) afterEnter(state, nu)
       continue
     }
+    if (e.type === 'copyFollowersRandom') { // 自分の場のフォロワー(filter に合うもの)から、名前の違うものを count 種類ランダムに選び、それぞれと同名のものを自分の場に召喚する(現在のステータスを引き継ぐ)。満員なら出せない
+      const rng = ctx.opts?.rng || Math.random
+      const byName = new Map()
+      for (const u of state.units) if (u.alive && !u.isAmulet && u.team === source.team && u.uid !== source.uid && matchUnit(u, e.filter || {})) { if (!byName.has(u.name)) byName.set(u.name, []); byName.get(u.name).push(u) }
+      const names = [...byName.keys()]
+      for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [names[i], names[j]] = [names[j], names[i]] } // 種類をシャッフル
+      const entered = []
+      for (const nm of names.slice(0, e.count ?? 1)) {
+        const list = byName.get(nm), src = list[Math.floor(rng() * list.length)]
+        const nu = summon(state, source, inheritStats(src, src.charDef), { defer: true })
+        if (nu) entered.push(nu)
+      }
+      if (!entered.length) state.log.push(`${source.name}の効果: コピーできるフォロワーがいなかった`)
+      for (const nu of entered) afterEnter(state, nu)
+      continue
+    }
     if (e.type === 'copyFollower') { // 選んだ自分のフォロワー(キャラ・召喚物)と同名のものを、自分の場に召喚する。setSpd: 召喚したものの速度をその値にする(満員なら出せない)
       const src = ctx.chosen ? getUnit(state, ctx.chosen) : null
       if (src && src.alive && !src.isAmulet && src.team === source.team) {
