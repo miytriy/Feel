@@ -901,6 +901,89 @@ function TeamStatus({ state, team, big = false, inline = false }) {
   )
 }
 
+// ---------- PC盤面の、まわりの部品(スケッチのレイアウト) ----------
+// クラス能力の数字: そのクラスのキャラがチームにいるときだけ、専用の枠に出す(エルフ=コンボ / ロイヤル=連携 / ウィッチ=スペルブースト / ナイトメア=墓場)
+const CLASS_RES = {
+  'エルフ': { label: 'コンボ', of: (st, t) => st.comboCount?.[t] ?? 0 },
+  'ロイヤル': { label: '連携', of: (st, t) => st.link?.[t] ?? 0 },
+  'ウィッチ': { label: 'スペルブースト', of: (st, t) => st.boost?.[t] ?? 0 },
+  'ナイトメア': { label: '墓場', of: (st, t) => st.graveyard?.[t] ?? 0 },
+}
+const classResOf = (state, team) => {
+  const classes = new Set(state.units.filter((u) => u.team === team && u.field === 'main').map((u) => u.class))
+  return Object.entries(CLASS_RES).filter(([c]) => classes.has(c)).map(([c, r]) => ({ key: r.label, label: r.label, value: r.of(state, team) }))
+}
+const sideBox = (col) => ({ padding: '3px 12px', borderRadius: 999, border: `2px solid ${col}`, background: alpha(col, 14), color: C.ink, fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.5, boxSizing: 'border-box' })
+
+// クレストのエリア: 丸5つ(クレストは最大5つ)。置かれたクレストは丸に頭文字(カウントダウンは右上の数字)。ポイントすると名前と説明
+function CrestSlots({ state, team }) {
+  const col = TEAM_COLOR[team]
+  const crests = state.crests[team] || []
+  return (
+    <div data-testid={`crest-slots-${team === ME ? 'me' : 'opp'}`} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      {Array.from({ length: 5 }, (_, i) => {
+        const c = crests[i]
+        return (
+          <span key={i} data-testid="crest-slot" title={c ? `${c.name}${c.countdown != null ? `(カウントダウン ${c.countdown})` : ''}\n${c.desc ?? ''}` : '空きのクレスト枠'}
+            style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 800, color: c ? C.active : C.mute, background: c ? C.softWarn : 'transparent', border: `2px ${c ? 'solid' : 'dashed'} ${c ? col : C.line}` }}>
+            {c ? c.name.slice(0, 1) : ''}
+            {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: col, color: '#fff', fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+// 盤面の横(PC): クレストの丸・クラス能力の枠・長い枠(名前・EP・奥義ほか)。自分は左下、相手は右上(180°回した並び)
+function SideInfo({ state, team }) {
+  const col = TEAM_COLOR[team]
+  const mine = team === ME
+  const cls = classResOf(state, team)
+  const clsKeys = new Set(cls.map((c) => c.key))
+  const rest = [
+    ['EP', state.ep[team], true],
+    ['奥義', `${gaugeOf(state, team)}${tierOf(gaugeOf(state, team))}`, true],
+    ['信仰', state.faith[team], state.faith[team] > 0],
+    ['土の印', state.earth?.[team] ?? 0, (state.earth?.[team] ?? 0) > 0],
+    ['墓場', state.graveyard[team], !clsKeys.has('墓場') && state.graveyard[team] > 0],
+    ['コンボ', state.comboCount?.[team] ?? 0, !clsKeys.has('コンボ') && (state.comboCount?.[team] ?? 0) > 0],
+    ['連携', state.link[team], !clsKeys.has('連携') && state.link[team] > 0],
+    ['スペルブースト', state.boost?.[team] ?? 0, !clsKeys.has('スペルブースト') && (state.boost?.[team] ?? 0) > 0],
+  ].filter((c) => c[2])
+  const classBoxes = cls.map((c) => <div key={c.key} data-testid={`class-res-${c.key}`} style={sideBox(col)}>{c.label} ×{c.value}</div>)
+  const info = (
+    <div data-testid="side-info" style={{ ...sideBox(col), borderRadius: 10, padding: '5px 10px', display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 13 }}>
+      <b style={{ color: col }}>{mine ? '自分' : '相手'}</b>
+      {rest.map(([k, v]) => <span key={k}><span style={{ color: col }}>{k}</span> {v}</span>)}
+    </div>
+  )
+  return (
+    <div data-testid={`side-${mine ? 'me' : 'opp'}`} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: mine ? 'flex-start' : 'flex-end', minWidth: 0 }}>
+      <CrestSlots state={state} team={team} />
+      {mine ? <>{classBoxes}{info}</> : <>{info}{classBoxes}</>}
+    </div>
+  )
+}
+
+// MPの楕円(召喚物の段の横)
+function MpOval({ state, team }) {
+  const col = TEAM_COLOR[team]
+  return <div data-testid={`mp-oval-${team === ME ? 'me' : 'opp'}`} style={{ ...sideBox(col), padding: '8px 18px', fontSize: 18, borderRadius: 999 }}><span style={{ color: col }}>MP</span> {state.mp[team]}/{state.mpMax[team]}</div>
+}
+
+// 盤面の左のボタン: ポーズ(バトルメニュー)・バトルログ
+function RailButton({ label, testid, onClick, children }) {
+  return (
+    <button type="button" data-testid={testid} aria-label={label} title={label} onClick={onClick}
+      style={{ width: 48, height: 48, borderRadius: 10, border: `1px solid ${C.line}`, background: C.card, color: C.ink, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0 }}>
+      {children}
+    </button>
+  )
+}
+const PauseGlyph = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1" /><rect x="13.8" y="5" width="4.2" height="14" rx="1" /></svg>
+const LogGlyph = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 4v2h8V7zm0 4v2h8v-2zm0 4v2h5v-2z" fillRule="evenodd" /></svg>
+
 function Row({ title, color, children, big = false, extra = null, tight = false }) {
   return (
     <div style={{ marginTop: big ? 0 : tight ? 4 : 10 }}>
@@ -2417,7 +2500,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     }
     return null
   })()
-  const hud = <BattleHud view={view} level={level} levelInfo={levelInfo} desktop={desktop} onMenu={() => { if (!leaveAsk) setMenuOpen(true) }} onIntro={online ? null : () => { setIntroFirst(false); setIntro(true) }} onCommentary={() => setLogOpen(true)} auto={auto} onAuto={online ? null : () => setAuto((v) => !v)} stage={online ? (online.replay ? 'リプレイ' : online.ranked ? 'ランクマッチ' : 'カジュアルマッチ') : null} sub={online ? `vs ${online.opp || '相手'}${leftSec != null ? ` ・ 残り ${leftSec}秒` : ''}` : null} />
+  const hud = <BattleHud view={view} level={level} levelInfo={levelInfo} desktop={desktop} onMenu={() => { if (!leaveAsk) setMenuOpen(true) }} onIntro={online ? null : () => { setIntroFirst(false); setIntro(true) }} onCommentary={desktop ? null : () => setLogOpen(true)} auto={auto} onAuto={online ? null : () => setAuto((v) => !v)} stage={online ? (online.replay ? 'リプレイ' : online.ranked ? 'ランクマッチ' : 'カジュアルマッチ') : null} sub={online ? `vs ${online.opp || '相手'}${leftSec != null ? ` ・ 残り ${leftSec}秒` : ''}` : null} />
   const leave = () => { setLeaveAsk(false); if (online) { if (state && !state.winner) online.client.surrender(); online.client.leave(); onExit(); return } if (flow) onExit(); else setState(null) }
   const backTeam = () => { if (flow && onBackTeam) onBackTeam(); else setTeam(null) }
   const reasonText = { surrender: '相手が降参しました', forfeit: '相手の接続が戻らず、不戦勝になりました', disconnect: '相手の接続が戻りませんでした', timeout: '時間切れ' }
@@ -2496,14 +2579,21 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         <ActionBar state={view} big avFx={avFx} />
         {selInfo}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1100, margin: '0 auto', paddingRight: 4, boxSizing: 'border-box' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <Row big extra={<TeamStatus state={view} team={OPP()} big inline />} title="相手" color={C.enemy}>{enemies.map(card)}</Row>
-              <Row big title="相手の召喚物" color={C.enemy}>{summonCards(enemySummons)}</Row>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <Row big title="自分の召喚物" color={C.player}>{summonCards(playerSummons)}</Row>
-              <Row big extra={<TeamStatus state={view} team={ME} big inline />} title="自分" color={C.player}>{players.map(card)}</Row>
+          <div className="no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', paddingRight: 4, boxSizing: 'border-box' }}>
+            <div data-testid="desk-board" style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 1fr) minmax(0, 1040px) minmax(130px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
+              {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
+              <div style={{ gridColumn: 1, gridRow: 1 }}><RailButton label="ポーズ" testid="rail-pause" onClick={() => { if (!leaveAsk) setMenuOpen(true) }}><PauseGlyph /></RailButton></div>
+              <div style={{ gridColumn: 1, gridRow: 2 }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
+              <div style={{ gridColumn: 1, gridRow: 4, alignSelf: 'end' }}><SideInfo state={view} team={ME} /></div>
+              {/* 中: 相手 → 相手の召喚物 → 自分の召喚物 → 自分 */}
+              <div style={{ gridColumn: 2, gridRow: 1 }}><Row big title="相手" color={C.enemy}>{enemies.map(card)}</Row></div>
+              <div style={{ gridColumn: 2, gridRow: 2 }}><Row big title="相手の召喚物" color={C.enemy}>{summonCards(enemySummons)}</Row></div>
+              <div style={{ gridColumn: 2, gridRow: 3, marginTop: 4 }}><Row big title="自分の召喚物" color={C.player}>{summonCards(playerSummons)}</Row></div>
+              <div style={{ gridColumn: 2, gridRow: 4 }}><Row big title="自分" color={C.player}>{players.map(card)}</Row></div>
+              {/* 右: 相手のクレスト・クラス能力・情報(右上) / MP */}
+              <div style={{ gridColumn: 3, gridRow: 1, alignSelf: 'start' }}><SideInfo state={view} team={OPP()} /></div>
+              <div style={{ gridColumn: 3, gridRow: 2, alignSelf: 'center', justifySelf: 'start' }}><MpOval state={view} team={OPP()} /></div>
+              <div style={{ gridColumn: 3, gridRow: 3, alignSelf: 'center', justifySelf: 'start', marginTop: 4 }}><MpOval state={view} team={ME} /></div>
             </div>
             {spellsBlock}
             {artifactBlock}
