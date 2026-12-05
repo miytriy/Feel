@@ -5,7 +5,7 @@
 // ■ 昇進: 昇進素材 + クレジット。Lvが上限のときだけできる。昇進すると基礎速度が上がる。
 // ■ スキル強化: スキル素材(初級・中級・上級)+ クレジット。上限は、キャラクターレベルで決まる(Lv10ごとに+2、最大10)。素材の合成: 初級3個 → 中級1個、中級3個 → 上級1個。
 // ■ 使う通貨は、クレジット(育成などに使う)。
-// ★ 消費量(クレジットの量・スキル素材の個数)は、仮の数字。変えるときは、ここだけ直す。EXPの表・素材の価値・昇進素材の数は、決まった数字。
+// ★ クレジットの量は、仮の数字。変えるときは、ここだけ直す。EXPの表・素材の価値・昇進素材とスキル素材の数は、決まった数字。
 export const LEVEL_STEP = 10 // 昇進が必要になるレベルの間隔
 export const MAX_PROMO = 4 // 昇進は、4回まで(Lv10・20・30・40で昇進し、最終の最大レベルは50)
 export const START_LEVEL = 1
@@ -91,9 +91,10 @@ export function promote(data, id, mats) {
 
 // スキルレベル(最大10)。キャラクターレベルによる上限: Lv1〜10 → 2、Lv11〜20 → 4、…、Lv41〜50 → 10
 export const skillCap = (lv) => Math.min(MAX_SKILL_LV, SKILL_STEP * Math.ceil(Math.max(START_LEVEL, Math.floor(Number(lv) || START_LEVEL)) / LEVEL_STEP))
-// スキルLv.sl → sl+1 に必要な素材とクレジット(仮): Lv1〜3 は初級、4〜6 は中級、7〜9 は上級のスキル素材
-const SKILL_COST_N = [3, 5, 8]
-export const skillCost = (sl) => ({ item: `skill${Math.min(3, Math.ceil(sl / 3))}`, n: SKILL_COST_N[(sl - 1) % 3], credit: 500 * sl })
+// スキルLv.sl → sl+1 に必要な素材: Lv1→2〜3→4 は初級 3・4・6 個、Lv4→5〜6→7 は中級 8・10・12 個、Lv7→8〜9→10 は上級 15・18・24 個(合計 初級13・中級30・上級57)
+// クレジットは、仮の数字(Lv.sl × 500)
+const SKILL_COST_N = [3, 4, 6, 8, 10, 12, 15, 18, 24]
+export const skillCost = (sl) => ({ item: `skill${Math.min(3, Math.ceil(sl / 3))}`, n: SKILL_COST_N[Math.max(1, Math.min(9, sl)) - 1], credit: 500 * sl })
 export const skillOf = (data, id) => Math.max(1, Math.min(MAX_SKILL_LV, Math.floor(Number(data?.skillLv?.[id]) || 1)))
 // スキルレベルアップ(count回ぶん。上限の手前か、素材・クレジットが足りなくなるまで)。戻り値: { skillLv, spent: {素材id: 個数}, credit } / { error }
 export function skillUp(data, id, count, mats) {

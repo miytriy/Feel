@@ -500,7 +500,7 @@ export default function App() {
       rule: user
         ? `CPU戦のLv.${n}と同じ強さの相手と戦います。勝つと、${dropsText(st.drops[n])}がもらえます(挑戦回数の制限なし。1回につき理性 ${FARM_COST[n]} を使います${san != null ? `。いまの理性 ${san}` : ''})。`
         : `ログインしていると、${dropsText(st.drops[n])}がもらえます(いまはもらえません)。`,
-      rewards: Object.entries(st.drops[n]).map(([id, amount]) => ({ label: itemName(id), amount })),
+      rewards: Object.entries(st.drops[n]).map(([id, amount]) => ({ label: itemName(id), amount: Array.isArray(amount) ? `${amount[0]}〜${amount[1]}` : amount })),
     }))
     return (
       <ErrorBoundary onExit={() => setScreen('play')}>
