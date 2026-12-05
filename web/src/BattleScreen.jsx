@@ -1982,18 +1982,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const [actorHidden, setActorHidden] = useState(false) // 空いている所をタップして、いま動くユニットの情報パネルを閉じた
   useEffect(() => { setActorHidden(false) }, [state && state.active])
   const dragCtx = useRef(null)
-  // ドラッグ中に重ねた相手の、予想ダメージ(スキルのとき。特性・モードは出さない)。倒せるときは「倒せる」
-  const predictFor = (uid) => {
-    if (mode || !actor || !state) return null
-    const tu = getUnit(state, uid)
-    if (!tu || !tu.alive) return null
-    try {
-      const d = calcDamage(actor, tu, actor.skill, { expected: true, bySkill: true }).damage
-      const loss = Math.round(hpLossOf(tu, d, actor.skill.type === 'true', actor.skill.type === 'magic'))
-      return loss > 0 ? (loss >= tu.hp ? `${loss}\n倒せる` : String(loss)) : null
-    } catch { return null }
-  }
-  dragCtx.current = { selectableSet, mode, act, predictFor }
+  const [dragHover, setDragHover] = useState(null) // ドラッグで重ねている相手(情報パネルに出して、予想ダメージを赤く点滅させる)
+  dragCtx.current = { selectableSet, mode, act, setDragHover }
   const arrowRef = useRef(null), arrowPath = useRef(null), arrowHead = useRef(null)
   const dragSuppress = useRef(0) // ドラッグが終わった直後のクリックは、カードの選択として扱わない
   const cardAt = (x, y) => { // その位置にあるカード(上に情報パネルなどが重なっていても、その下のカードを拾う)
@@ -2008,7 +1998,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const sx = e.clientX, sy = e.clientY
     let moving = false, over = null
     const prevSel = document.body.style.userSelect; document.body.style.userSelect = 'none' // ドラッグ中に文字が選択されないように
-    const clearOver = () => { if (over) { over.removeAttribute('data-dragover'); over.removeAttribute('data-predict'); over = null } }
+    const clearOver = () => { if (over) { over.removeAttribute('data-dragover'); over = null } }
     const draw = (x, y, ok) => {
       const p = arrowPath.current, h = arrowHead.current, svg = arrowRef.current
       if (!p || !svg) return
@@ -2023,14 +2013,14 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       moving = true
       const card = cardAt(ev.clientX, ev.clientY)
       const ok = !!card && dragCtx.current.selectableSet.includes(card.getAttribute('data-uid'))
-      if (over !== (ok ? card : null)) { clearOver(); if (ok) { over = card; card.setAttribute('data-dragover', '1'); const pr = dragCtx.current.predictFor(card.getAttribute('data-uid')); if (pr) card.setAttribute('data-predict', pr) } }
+      if (over !== (ok ? card : null)) { clearOver(); if (ok) { over = card; card.setAttribute('data-dragover', '1') } dragCtx.current.setDragHover(ok ? card.getAttribute('data-uid') : null) }
       draw(ev.clientX, ev.clientY, ok)
     }
     const end = (ev) => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end)
       if (arrowRef.current) arrowRef.current.style.opacity = '0'
       document.body.style.userSelect = prevSel
-      clearOver()
+      clearOver(); dragCtx.current.setDragHover(null)
       if (!moving) return // 動かさなかった: ふつうのタップ(情報パネルを出す)
       dragSuppress.current = Date.now()
       if (ev.type === 'pointercancel') return
@@ -2269,9 +2259,10 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const resultText = state.winner === ME ? '勝利!' : state.winner === 'A' || state.winner === 'B' ? '敗北…' : '引き分け'
   const inspected = inspect && inspect !== selected ? getUnit(state, inspect) : null // 選択中の相手は、操作パネルに詳しく出すので、ここでは重ねて出さない
   const modeTrait = mode ? actor.traits.find((t) => t.id === mode) : null
-  const selectedUnit = selected ? getUnit(state, selected) : null // いつでも(相手の番でも)選んでおける
+  const focusId = dragHover || selected // ドラッグで重ねている相手は、選んだのと同じに見せる
+  const selectedUnit = focusId ? getUnit(state, focusId) : null // いつでも(相手の番でも)選んでおける
   let expectedDmg = null
-  if (selectedUnit && !mode && !isAccel && skillTargets.includes(selected)) {
+  if (selectedUnit && !mode && !isAccel && skillTargets.includes(focusId)) {
     try { expectedDmg = calcDamage(actor, selectedUnit, actor.skill, { expected: true, bySkill: true }).damage } catch { expectedDmg = null }
   }
 
@@ -2296,7 +2287,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       role={roleFor(u.uid)}
       tick={tk}
       flagTick={flagFx[u.uid] || 0}
-      loss={u.uid === selected ? lossShown : 0}
+      loss={u.uid === focusId ? lossShown : 0}
       selected={u.uid === selected}
       checked={pickList.includes(u.uid)}
       selectable={playerTurn && selectableSet.includes(u.uid)}
@@ -2543,7 +2534,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   )
   // 自分のユニット(いま動くユニット)の情報パネルには、特性・進化・攻撃ボタンを出す。選んだ相手の情報パネルには、攻撃ボタンだけ出す
   const showPrompt = !!(choosing || isAccel || modePicking || confirming) && !state.winner && !playing && !cpuTurn
-  const infoUnit = (inspect && getUnit(state, inspect)) || selectedUnit || (desktop && playerTurn && !showPrompt && !actorHidden && actor ? actor : null) // スマホは、盤面を隠さないよう、自分のユニットをタップしたときだけ
+  const infoUnit = (dragHover && getUnit(state, dragHover)) || (inspect && getUnit(state, inspect)) || selectedUnit || (desktop && playerTurn && !showPrompt && !actorHidden && actor ? actor : null) // スマホは、盤面を隠さないよう、自分のユニットをタップしたときだけ
   const actionsHere = playerTurn && !showPrompt && infoUnit && (infoUnit.uid === actor.uid ? normalInner() : (mode || skillTargets.length > 0) && infoUnit.uid === selected ? (
     <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
       <button data-testid="attack-go" onClick={handleConfirm} disabled={!selected || !selectableSet.includes(selected)} style={buttonStyle(true, !selected || !selectableSet.includes(selected))}>{mode ? `${modeTrait?.name}を使う` : '攻撃する'}</button>
@@ -2552,7 +2543,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   ) : null)
   const selInfo = infoUnit && (
     <SelInfoPanel uid={infoUnit.uid} big={desktop}>
-      {infoUnit.uid === selected
+      {infoUnit.uid === focusId
         ? <TargetInfo unit={infoUnit} expected={expectedDmg} loss={lossShown} big={desktop} />
         : <InspectBox unit={infoUnit} big={desktop} />}
       {actionsHere}
@@ -2635,7 +2626,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         <svg ref={arrowRef} data-testid="drag-arrow" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 3000, opacity: 0, willChange: 'opacity' }}>
           <path ref={arrowPath} d="" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 9" />
           <path ref={arrowHead} d="" fill="#fff" />
-          <style>{'[data-dragover="1"]{outline:3px solid #ffd23a;outline-offset:2px}[data-predict]{position:relative}[data-predict]::after{content:"-" attr(data-predict);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:inherit;background:rgba(255,40,40,0.22);color:#ff5a5a;font-size:24px;font-weight:900;text-align:center;white-space:pre-line;line-height:1.1;text-shadow:0 0 6px #000,0 0 2px #000;pointer-events:none;z-index:9;animation:predBlink .5s ease-in-out infinite alternate;will-change:opacity}@keyframes predBlink{from{opacity:.25}to{opacity:1}}'}</style>
+          <style>{'[data-dragover="1"]{outline:3px solid #ffd23a;outline-offset:2px}'}</style>
         </svg>, document.body)}
       {netBanner && <div data-testid="pvp-net" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 200, padding: '6px 14px', borderRadius: 999, background: 'rgba(20,20,28,.88)', color: '#fff', fontSize: 13, pointerEvents: 'none' }}>{netBanner}</div>}
       {!online && intro && <StageIntro level={level} levelInfo={levelInfo} cpuChars={cpuChars} first={introFirst} onClose={() => { setIntro(false); setIntroFirst(false); if (introFirst && !startShownRef.current) { startShownRef.current = true; setStartFx(true) } }} />}
