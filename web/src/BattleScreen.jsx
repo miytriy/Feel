@@ -2470,10 +2470,6 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // 自分の番の操作(特性・進化・攻撃ボタン): 操作パネルはなくした。自分のユニットの情報パネルの一番下に出す
   const normalInner = () => (
           <div>
-            <div style={{ fontSize: 13, marginBottom: 6 }}>
-              <b>{actor.name}</b> の番: スキル「{actor.skill.name}」({TYPE_LABEL[actor.skill.type]}){actor.doubleSkill ? ` ・1ターンに2回(2回目はMP${actor.doubleSkill.mpCost})${(actor.skillsThisTurn || 0) >= 1 ? ' ・1回目は済み' : ''}` : ''}
-            </div>
-
             {actor.traits.length > 0 && (
               <div style={{ marginBottom: 8 }}>
                 <div style={{ fontSize: 11, color: C.mute, marginBottom: 4 }}>特性(MPを使う。使ってもターンは続きます)</div>
@@ -2516,31 +2512,20 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                 >
                   進化(EP1){!canEvolve ? ` ${actor.evolved ? '進化済み' : state.ep[ME] < 1 ? 'EPなし' : ''}` : ''}
                 </button>
-                {showDesc && <span style={{ fontSize: 11, color: C.mute, ...(desktop ? null : { display: 'block', marginTop: 2 }) }}> 攻撃力・体力+200。進化したターンからスキルを使える</span>}
               </div>
             )}
 
-            <div style={{ fontSize: 12, color: C.mute, marginBottom: 8 }}>
-              {mode
-                ? selected
-                  ? `対象: ${getUnit(state, selected)?.name}`
-                  : `【${modeTrait?.name}】の対象をタップ(光っているキャラ)`
-                : skillTargets.length === 0
-                  ? '入場直後など、いまはスキルを使えません'
-                  : selected
-                    ? `対象: ${getUnit(state, selected)?.name}`
-                    : '上の「相手」から攻撃する相手をタップ'}
-            </div>
+            {mode && <div style={{ fontSize: 12, color: C.mute, marginBottom: 8 }}>{selected ? `対象: ${getUnit(state, selected)?.name}` : `【${modeTrait?.name}】の対象をタップ(光っているキャラ)`}</div>}
 
             <div style={{ marginTop: 4 }}>
-            {(mode || skillTargets.length > 0) && (
+            {(mode || (skillTargets.length > 0 && selected)) && (
               <button data-testid="attack-go" onClick={handleConfirm} disabled={!selected || !selectableSet.includes(selected)} style={buttonStyle(true, !selected || !selectableSet.includes(selected))}>
                 {mode ? `${modeTrait?.name}を使う` : '攻撃する'}
               </button>
             )}{' '}
             {mode && <button onClick={() => { setMode(null); setSelected(null) }} style={buttonStyle(false, false)}>やめる</button>}
             </div>
-            <div style={{ textAlign: 'right', marginTop: 6 }}><button type="button" data-testid="toggle-desc" onClick={toggleDesc} style={{ border: `1px solid ${C.line}`, background: 'transparent', color: C.mute, borderRadius: 999, padding: '1px 10px', fontSize: 11, cursor: 'pointer' }}>{showDesc ? '説明を隠す' : '説明を見る'}</button></div>
+            {actor.traits.length > 0 && <div style={{ textAlign: 'right', marginTop: 6 }}><button type="button" data-testid="toggle-desc" onClick={toggleDesc} style={{ border: `1px solid ${C.line}`, background: 'transparent', color: C.mute, borderRadius: 999, padding: '1px 10px', fontSize: 11, cursor: 'pointer' }}>{showDesc ? '説明を隠す' : '説明を見る'}</button></div>}
           </div>
   )
   // 自分のユニット(いま動くユニット)の情報パネルには、特性・進化・攻撃ボタンを出す。選んだ相手の情報パネルには、攻撃ボタンだけ出す
