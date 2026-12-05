@@ -1002,9 +1002,9 @@ const LogGlyph = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="cur
 
 function Row({ title, color, children, big = false, extra = null, tight = false }) {
   return (
-    <div style={{ marginTop: big ? 0 : tight ? 4 : 10, ...(big ? { height: '100%' } : null) }}>
+    <div style={{ marginTop: big ? 0 : tight ? 4 : 10 }}>
       {(title || extra) && <div style={{ fontSize: big ? 13 : 11, color, fontWeight: 700, marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>{title}{extra}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: big ? 10 : 4, ...(big ? { height: '100%' } : null) }}>{children}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: big ? 10 : 4 }}>{children}</div>
     </div>
   )
 }
@@ -1042,19 +1042,28 @@ export function AbilityNote({ unit, title, text, big = false }) {
 // 選択したユニットの性能メモを、画面の左上か右上に出す。選んだユニットが左半分にいれば右上、右半分にいれば左上(邪魔にならない側)
 function SelInfoPanel({ uid, big = false, children }) {
   const [side, setSide] = useState('right')
+  const [top, setTop] = useState(big ? 280 : 160)
+  const [pw, setPw] = useState(360)
   useLayoutEffect(() => {
     const measure = () => {
+      if (big) { const b = document.querySelector('[data-testid="desk-board"]'); if (b) setTop(Math.round(b.getBoundingClientRect().top) + 130) } // PC: 盤面の上端に合わせる(相手のクレストの下から)
       const el = document.querySelector(`[data-uid="${uid}"]`)
       if (!el) return
       const r = el.getBoundingClientRect()
-      setSide(r.left + r.width / 2 < window.innerWidth / 2 ? 'right' : 'left')
+      const sd = r.left + r.width / 2 < window.innerWidth / 2 ? 'right' : 'left'
+      setSide(sd)
+      if (big) { // 画面の横が狭いときは、カードに重ならないよう幅を縮める(240まで)
+        const rs = [...document.querySelectorAll('[data-uid]')].map((n) => n.getBoundingClientRect()).filter((q) => q.width > 0)
+        const avail = sd === 'right' ? window.innerWidth - Math.max(...rs.map((q) => q.right)) - 28 : Math.min(...rs.map((q) => q.left)) - 28
+        setPw(Math.max(240, Math.min(360, Math.floor(avail))))
+      }
     }
     measure()
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
   }, [uid])
   return (
-    <div data-testid="sel-info" data-side={side} style={{ position: 'fixed', top: big ? 280 : 160, [side]: big ? 16 : 6, zIndex: 10, width: big ? 360 : 'min(300px, 64vw)', maxHeight: big ? 'calc(100vh - 300px)' : '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }} className="no-sb">
+    <div data-testid="sel-info" data-side={side} style={{ position: 'fixed', top, [side]: big ? 16 : 6, zIndex: 10, width: big ? pw : 'min(300px, 64vw)', maxHeight: big ? `calc(100vh - ${top + 70}px)` : '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }} className="no-sb">
       {children}
     </div>
   )
@@ -2243,7 +2252,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const shown = (u) => u.field === 'summon' && (u.alive || dyingUids.has(u.uid))
   const enemySummons = view.units.filter((u) => u.team !== ME && shown(u))
   const playerSummons = view.units.filter((u) => u.team === ME && shown(u))
-  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: desktop ? '100%' : 106, minHeight: desktop ? 84 : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }}>召喚物なし</div>) // 召喚物がいなくても場所は空けておく(画面が動かないように)
+  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: desktop ? 84 : 106, minHeight: desktop ? 84 : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }}>召喚物なし</div>) // 召喚物がいなくても場所は空けておく(画面が動かないように)
   const resultText = state.winner === ME ? '勝利!' : state.winner === 'A' || state.winner === 'B' ? '敗北…' : '引き分け'
   const inspected = inspect && inspect !== selected ? getUnit(state, inspect) : null // 選択中の相手は、操作パネルに詳しく出すので、ここでは重ねて出さない
   const modeTrait = mode ? actor.traits.find((t) => t.id === mode) : null
@@ -2553,7 +2562,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   )
   // ターン終了: 小さなボタン(PCは自分のキャラの段の右、スマホは右下)。キーボードの Space もこのボタンを押す
   const endBtn = playerTurn && canEnd && !mode && !showPrompt && (
-    <button type="button" data-testid="end-turn" data-keep="1" onClick={() => act({ type: 'endTurn' })} style={{ ...buttonStyle(skillTargets.length === 0, false), whiteSpace: 'nowrap', ...(desktop ? null : { position: 'fixed', right: 10, bottom: 'calc(10px + env(safe-area-inset-bottom))', zIndex: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.5)' }) }}>ターン終了</button>
+    <button type="button" data-testid="end-turn" data-keep="1" onClick={() => act({ type: 'endTurn' })} style={{ ...buttonStyle(skillTargets.length === 0, false), whiteSpace: 'nowrap', position: 'fixed', right: desktop ? 20 : 10, bottom: desktop ? 20 : 'calc(10px + env(safe-area-inset-bottom))', zIndex: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.5)' }}>ターン終了</button>
   )
   // 選ぶ場面(対象・モード・使う/使わない・アクセラレート)だけ、小さな枠を下に出す(終わると消える)
   const promptCard = showPrompt && (
@@ -2677,11 +2686,13 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         <ActionBar state={view} big avFx={avFx} />
         {selInfo}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', margin: '0 auto', paddingRight: 4, boxSizing: 'border-box' }}>
-            <div data-testid="desk-board" style={{ flex: '1 0 auto', display: 'grid', gridTemplateColumns: '156px minmax(0, 1fr) 156px', gridTemplateRows: 'minmax(112px, 1.25fr) minmax(84px, 1fr) minmax(84px, 1fr) minmax(112px, 1.25fr)', columnGap: 14, rowGap: 10, alignItems: 'stretch' }}>
+          <div className="no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', paddingRight: 4, boxSizing: 'border-box' }}>
+            <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 0 }} />
+            <div data-testid="desk-board" style={{ display: 'grid', gridTemplateColumns: 'minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
               {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
-              <div style={{ gridColumn: 1, gridRow: 1 }}><RailButton label="ポーズ" testid="rail-pause" onClick={() => { if (!leaveAsk) setMenuOpen(true) }}><PauseGlyph /></RailButton></div>
-              <div style={{ gridColumn: 1, gridRow: 2 }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
+              <div style={{ gridColumn: 1, gridRow: 1, display: 'flex', gap: 8, alignItems: 'flex-start' }}><RailButton label="ポーズ" testid="rail-pause" onClick={() => { if (!leaveAsk) setMenuOpen(true) }}><PauseGlyph /></RailButton><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
+              <div style={{ gridColumn: 1, gridRow: 2, alignSelf: 'center', justifySelf: 'end' }}><MpOval state={view} team={OPP()} /></div>
+              <div style={{ gridColumn: 1, gridRow: 3, alignSelf: 'center', justifySelf: 'end', marginTop: 4 }}><MpOval state={view} team={ME} /></div>
               <div style={{ gridColumn: 1, gridRow: 4, position: 'relative' }}><div style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}><SideInfo state={view} team={ME} /></div></div>{/* 自分の側: 下の端を、自分のキャラの段の下に合わせる(丸とドクロ枠の高さで、段を押し広げない=画面の下に切れない) */}
               {/* 中: 相手 → 相手の召喚物 → 自分の召喚物 → 自分 */}
               <div style={{ gridColumn: 2, gridRow: 1 }}><Row big color={C.enemy}>{enemies.map(card)}</Row></div>
@@ -2690,14 +2701,13 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
               <div style={{ gridColumn: 2, gridRow: 4 }}><Row big color={C.player}>{players.map(card)}</Row></div>
               {/* 右: 相手のクレスト・クラス能力・情報(右上) / MP */}
               <div style={{ gridColumn: 3, gridRow: 1, alignSelf: 'start' }}><SideInfo state={view} team={OPP()} /></div>
-              <div style={{ gridColumn: 3, gridRow: 2, alignSelf: 'center', justifySelf: 'start' }}><MpOval state={view} team={OPP()} /></div>
-              <div style={{ gridColumn: 3, gridRow: 3, alignSelf: 'center', justifySelf: 'start', marginTop: 4 }}><MpOval state={view} team={ME} /></div>
-              <div style={{ gridColumn: 3, gridRow: 4, alignSelf: 'end', justifySelf: 'start' }}>{endBtn}</div>
             </div>
             {spellsBlock}
             {artifactBlock}
+            <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 0 }} />
           </div>
           {promptCard}
+          {endBtn}
         </div>
       </div>
     )
