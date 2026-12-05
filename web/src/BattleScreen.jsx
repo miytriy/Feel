@@ -952,7 +952,7 @@ function SideInfo({ state, team }) {
   const cls = classResOf(state, team)
   const clsKeys = new Set(cls.map((c) => c.key))
   const witchBtn = mine && classesOf(state, team).has('ウィッチ')
-  const longBox = { ...sideBox(), width: SIDE_W, borderRadius: 8, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 20 }
+  const longBox = { ...sideBox(), width: SIDE_W, maxWidth: '100%', borderRadius: 8, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 20 }
   const resBoxes = [
     ...cls.map((c) => {
       const G = CLASS_GLYPH[c.key]
@@ -973,9 +973,9 @@ function SideInfo({ state, team }) {
     )] : []),
   ]
   return (
-    <div data-testid={`side-${mine ? 'me' : 'opp'}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', minWidth: 0 }}>
+    <div data-testid={`side-${mine ? 'me' : 'opp'}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', minWidth: 0, width: '100%' }}>
       {/* 自分: 上から クレスト → ブースト数ボタン → ドクロなどの枠(いちばん下)。相手: クレストの丸(上3・下2)の右に、クラス能力の枠 */}
-      {mine ? <><CrestSlots state={state} team={team} />{witchBoxes}{resBoxes}</> : <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}><CrestSlots state={state} team={team} inline /><div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{resBoxes}</div></div>}
+      {mine ? <><CrestSlots state={state} team={team} />{witchBoxes}{resBoxes}</> : <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', maxWidth: '100%' }}><CrestSlots state={state} team={team} inline /><div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: '100%' }}>{resBoxes}</div></div>}
     </div>
   )
 }
@@ -2593,7 +2593,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         {selInfo}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div className="no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', paddingRight: 4, boxSizing: 'border-box' }}>
-            <div data-testid="desk-board" style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 1fr) minmax(0, 1040px) minmax(130px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
+            <div data-testid="desk-board" style={{ display: 'grid', gridTemplateColumns: 'minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
               {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
               <div style={{ gridColumn: 1, gridRow: 1 }}><RailButton label="ポーズ" testid="rail-pause" onClick={() => { if (!leaveAsk) setMenuOpen(true) }}><PauseGlyph /></RailButton></div>
               <div style={{ gridColumn: 1, gridRow: 2 }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
