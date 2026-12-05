@@ -1044,11 +1044,10 @@ export function AbilityNote({ unit, title, text, big = false }) {
 // 選択したユニットの性能メモを、画面の左上か右上に出す。選んだユニットが左半分にいれば右上、右半分にいれば左上(邪魔にならない側)
 function SelInfoPanel({ uid, big = false, children }) {
   const [side, setSide] = useState('right')
-  const [top, setTop] = useState(big ? 280 : 160)
+  const [top, setTop] = useState(big ? 132 : 160)
   const [pw, setPw] = useState(360)
   useLayoutEffect(() => {
     const measure = () => {
-      if (big) { const b = document.querySelector('[data-testid="desk-board"]'); if (b) setTop(Math.round(b.getBoundingClientRect().top) + 130) } // PC: 盤面の上端に合わせる(相手のクレストの下から)
       const el = document.querySelector(`[data-uid="${uid}"]`)
       if (!el) return
       const r = el.getBoundingClientRect()
@@ -1056,8 +1055,10 @@ function SelInfoPanel({ uid, big = false, children }) {
       setSide(sd)
       if (big) { // 画面の横が狭いときは、カードに重ならないよう幅を縮める(240まで)
         const rs = [...document.querySelectorAll('[data-uid]')].map((n) => n.getBoundingClientRect()).filter((q) => q.width > 0)
-        const avail = sd === 'right' ? window.innerWidth - Math.max(...rs.map((q) => q.right)) - 28 : Math.min(...rs.map((q) => q.left)) - 28
-        setPw(Math.max(240, Math.min(360, Math.floor(avail - 130))))
+        const cr = document.querySelector('[data-testid="crest-slots-opp"]')?.getBoundingClientRect() // 相手のクレスト(右上)にも重ならないように
+        const rightEdge = Math.max(...rs.map((q) => q.right), cr ? cr.right : 0)
+        const avail = sd === 'right' ? window.innerWidth - rightEdge - 28 : Math.min(...rs.map((q) => q.left)) - 28
+        setPw(Math.max(220, Math.min(360, Math.floor(avail))))
       }
     }
     measure()
@@ -1065,7 +1066,7 @@ function SelInfoPanel({ uid, big = false, children }) {
     return () => window.removeEventListener('resize', measure)
   }, [uid])
   return (
-    <div data-testid="sel-info" data-side={side} style={{ position: 'fixed', top, [side]: big ? 16 : 6, zIndex: 10, width: big ? pw : 'min(300px, 64vw)', maxHeight: big ? `calc(100vh - ${top + 70}px)` : '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }} className="no-sb">
+    <div data-testid="sel-info" data-side={side} style={{ position: 'fixed', top, [side]: big ? 16 : 6, zIndex: 10, width: big ? pw : 'min(300px, 64vw)', maxHeight: big ? `calc(100vh - ${top + 20}px)` : '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }} className="no-sb">
       {children}
     </div>
   )
@@ -2680,7 +2681,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
-            <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 0 }} />
+            <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 8 }} />
             <div data-testid="desk-board" style={{ display: 'grid', gridTemplateColumns: 'minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
               {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
               <div style={{ gridColumn: 1, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'end' }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
@@ -2698,7 +2699,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                 <MpOval state={view} team={ME} />
               </div>
             </div>
-            <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 0 }} />
+            <div aria-hidden="true" style={{ flex: '3 1 0', minHeight: 0 }} />
           </div>
           {(spellsBlock || artifactBlock) && (
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
