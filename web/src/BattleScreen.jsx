@@ -2186,7 +2186,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const shown = (u) => u.field === 'summon' && (u.alive || dyingUids.has(u.uid))
   const enemySummons = view.units.filter((u) => u.team !== ME && shown(u))
   const playerSummons = view.units.filter((u) => u.team === ME && shown(u))
-  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: desktop ? 112 : 106, minHeight: desktop ? 112 : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }}>召喚物なし</div>) // 召喚物がいなくても場所は空けておく(画面が動かないように)
+  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: desktop ? 84 : 106, minHeight: desktop ? 84 : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }}>召喚物なし</div>) // 召喚物がいなくても場所は空けておく(画面が動かないように)
   const resultText = state.winner === ME ? '勝利!' : state.winner === 'A' || state.winner === 'B' ? '敗北…' : '引き分け'
   const inspected = inspect && inspect !== selected ? getUnit(state, inspect) : null // 選択中の相手は、操作パネルに詳しく出すので、ここでは重ねて出さない
   const modeTrait = mode ? actor.traits.find((t) => t.id === mode) : null
@@ -2597,7 +2597,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
               {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
               <div style={{ gridColumn: 1, gridRow: 1 }}><RailButton label="ポーズ" testid="rail-pause" onClick={() => { if (!leaveAsk) setMenuOpen(true) }}><PauseGlyph /></RailButton></div>
               <div style={{ gridColumn: 1, gridRow: 2 }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
-              <div style={{ gridColumn: 1, gridRow: 4, alignSelf: 'end' }}><SideInfo state={view} team={ME} /></div>
+              <div style={{ gridColumn: 1, gridRow: 4, position: 'relative' }}><div style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}><SideInfo state={view} team={ME} /></div></div>{/* 自分の側: 下の端を、自分のキャラの段の下に合わせる(丸とドクロ枠の高さで、段を押し広げない=画面の下に切れない) */}
               {/* 中: 相手 → 相手の召喚物 → 自分の召喚物 → 自分 */}
               <div style={{ gridColumn: 2, gridRow: 1 }}><Row big color={C.enemy}>{enemies.map(card)}</Row></div>
               <div style={{ gridColumn: 2, gridRow: 2 }}><Row big color={C.enemy}>{summonCards(enemySummons)}</Row></div>
