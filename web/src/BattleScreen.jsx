@@ -1982,7 +1982,18 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const [actorHidden, setActorHidden] = useState(false) // 空いている所をタップして、いま動くユニットの情報パネルを閉じた
   useEffect(() => { setActorHidden(false) }, [state && state.active])
   const dragCtx = useRef(null)
-  dragCtx.current = { selectableSet, mode, act }
+  // ドラッグ中に重ねた相手の、予想ダメージ(スキルのとき。特性・モードは出さない)。倒せるときは「倒せる」
+  const predictFor = (uid) => {
+    if (mode || !actor || !state) return null
+    const tu = getUnit(state, uid)
+    if (!tu || !tu.alive) return null
+    try {
+      const d = calcDamage(actor, tu, actor.skill, { expected: true, bySkill: true }).damage
+      const loss = Math.round(hpLossOf(tu, d, actor.skill.type === 'true', actor.skill.type === 'magic'))
+      return loss > 0 ? (loss >= tu.hp ? `${loss}\n倒せる` : String(loss)) : null
+    } catch { return null }
+  }
+  dragCtx.current = { selectableSet, mode, act, predictFor }
   const arrowRef = useRef(null), arrowPath = useRef(null), arrowHead = useRef(null)
   const dragSuppress = useRef(0) // ドラッグが終わった直後のクリックは、カードの選択として扱わない
   const cardAt = (x, y) => { // その位置にあるカード(上に情報パネルなどが重なっていても、その下のカードを拾う)
@@ -1996,7 +2007,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const ox = r0.left + r0.width / 2, oy = r0.top + r0.height / 2
     const sx = e.clientX, sy = e.clientY
     let moving = false, over = null
-    const clearOver = () => { if (over) { over.removeAttribute('data-dragover'); over = null } }
+    const prevSel = document.body.style.userSelect; document.body.style.userSelect = 'none' // ドラッグ中に文字が選択されないように
+    const clearOver = () => { if (over) { over.removeAttribute('data-dragover'); over.removeAttribute('data-predict'); over = null } }
     const draw = (x, y, ok) => {
       const p = arrowPath.current, h = arrowHead.current, svg = arrowRef.current
       if (!p || !svg) return
@@ -2011,12 +2023,13 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       moving = true
       const card = cardAt(ev.clientX, ev.clientY)
       const ok = !!card && dragCtx.current.selectableSet.includes(card.getAttribute('data-uid'))
-      if (over !== (ok ? card : null)) { clearOver(); if (ok) { over = card; card.setAttribute('data-dragover', '1') } }
+      if (over !== (ok ? card : null)) { clearOver(); if (ok) { over = card; card.setAttribute('data-dragover', '1'); const pr = dragCtx.current.predictFor(card.getAttribute('data-uid')); if (pr) card.setAttribute('data-predict', pr) } }
       draw(ev.clientX, ev.clientY, ok)
     }
     const end = (ev) => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end)
       if (arrowRef.current) arrowRef.current.style.opacity = '0'
+      document.body.style.userSelect = prevSel
       clearOver()
       if (!moving) return // 動かさなかった: ふつうのタップ(情報パネルを出す)
       dragSuppress.current = Date.now()
@@ -2622,7 +2635,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         <svg ref={arrowRef} data-testid="drag-arrow" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 3000, opacity: 0, willChange: 'opacity' }}>
           <path ref={arrowPath} d="" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 9" />
           <path ref={arrowHead} d="" fill="#fff" />
-          <style>{'[data-dragover="1"]{outline:3px solid #ffd23a;outline-offset:2px}'}</style>
+          <style>{'[data-dragover="1"]{outline:3px solid #ffd23a;outline-offset:2px}[data-predict]{position:relative}[data-predict]::after{content:"-" attr(data-predict);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:inherit;background:rgba(255,40,40,0.22);color:#ff5a5a;font-size:24px;font-weight:900;text-align:center;white-space:pre-line;line-height:1.1;text-shadow:0 0 6px #000,0 0 2px #000;pointer-events:none;z-index:9;animation:predBlink .5s ease-in-out infinite alternate;will-change:opacity}@keyframes predBlink{from{opacity:.25}to{opacity:1}}'}</style>
         </svg>, document.body)}
       {netBanner && <div data-testid="pvp-net" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 200, padding: '6px 14px', borderRadius: 999, background: 'rgba(20,20,28,.88)', color: '#fff', fontSize: 13, pointerEvents: 'none' }}>{netBanner}</div>}
       {!online && intro && <StageIntro level={level} levelInfo={levelInfo} cpuChars={cpuChars} first={introFirst} onClose={() => { setIntro(false); setIntroFirst(false); if (introFirst && !startShownRef.current) { startShownRef.current = true; setStartFx(true) } }} />}
