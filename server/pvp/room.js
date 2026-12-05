@@ -4,6 +4,7 @@
 
 import { newStats, addEvents } from '../../web/src/career.js'
 import { piecesOf } from '../relics.js'
+import { growthOf } from '../../web/src/growth.js'
 import { seededRng, newSeed, packInit } from '../../web/src/battle/replay.js'
 
 export const CONFIG = {
@@ -59,7 +60,8 @@ export function buildTeam(reg, team, { owned = null, enh = {}, format = reg.rota
   if (!sv.ok) return { error: sv.reason }
   // 部位つき遺物: 画面から届いた中身は使わず、サーバーに保存してある、そのユーザーの装備だけを反映する
   const withPieces = (d) => { const p = relicData && reg.rotations.relicAllowedIn(format) ? piecesOf(relicData, d.id) : []; return p.length ? { ...d, relicPieces: p } : d }
-  return { defs: chars.map((d) => reg.enhance.enhanceDef(withPieces(withRelic(d)), enh[d.id] || 0)), spells, chars }
+  const withGrowth = (d) => (relicData ? { ...d, growth: growthOf(relicData, d.id) } : d) // 育成(Lv・昇進・スキルLv)。ログインしていない人は、カードの数字のまま
+  return { defs: chars.map((d) => reg.enhance.enhanceDef(withGrowth(withPieces(withRelic(d))), enh[d.id] || 0)), spells, chars }
 }
 
 export class Room {

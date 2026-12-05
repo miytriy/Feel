@@ -604,6 +604,7 @@ export default function App() {
           format={cpuRun.format || 'rotation'}
           levelInit={cpuRun.level}
           teamInit={cpuRun.team}
+          growthData={me}
           spellsInit={cpuRun.spells}
           testInit={cpuRun.test || null}
           dptMode={cpuRun.dpt || null}

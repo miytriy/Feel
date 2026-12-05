@@ -1,4 +1,5 @@
 import { applyRelics } from './relicRules.js'
+import { statRate, speedRate, skillRate } from '../growth.js'
 import { SEASON_BONUS, newSeason, seasonMods, seasonComboUp, seasonComboReset, seasonEnter, seasonEnhance, setSeasonRng, seasonInit, seasonSummonMax, seasonDrain, seasonFairies, seasonConv, seasonSkillHit, seasonPierce, seasonNightmareHit, seasonMpExtra, seasonBoost, seasonMpMax, seasonGrave, seasonDestroyed, seasonHealed, seasonCountdown, seasonArtifact } from './season.js'
 import ghostToken from './characters/nightmare/tokens/nightmare_token_02.js' // テスト戦の「ゴースト無限湧き」用
 import EARTH_SHARD from './amulet/witch/1/witch_amulet_01.js' // 土の印がないときに召喚される「大地の魔片」
@@ -121,6 +122,12 @@ function markFollowers(o) {
 function makeUnit(def, team, index, field = 'main', uid = null) {
   markFollowers(def)
   const s = { ...def.stats }
+  const gr = def.growth // 育成(Lv・昇進・スキルLv): カードの数字は Lv50・昇進5段階目 の値。それより下なら、割合で弱くなる(growth.js)
+  if (gr) {
+    const r = statRate(gr.lv), sr = speedRate(gr.promo)
+    for (const k of ['hp', 'atk', 'mag', 'def']) if (s[k]) s[k] = Math.round(s[k] * r)
+    s.spd = Math.round(s.spd * sr * 100) / 100
+  }
   const base = {
     atk: s.atk, mag: s.mag ?? 0, def: s.def, spd: s.spd,
     critRate: s.critRate ?? 5, critDmg: s.critDmg ?? 50, dmgResist: s.dmgResist ?? 0, dmgUp: 0,
@@ -155,7 +162,7 @@ function makeUnit(def, team, index, field = 'main', uid = null) {
     maxHp: s.hp, baseMaxHp: s.hp, hp: s.hp, armor: 0, armorRate: 1,
     base, ...base,
     baseAV: AV_BASE / base.spd, curAV: AV_BASE / base.spd,
-    skill: { ...def.skill },
+    skill: gr && def.skill?.mult != null ? { ...def.skill, mult: def.skill.mult * skillRate(gr.skillLv) } : { ...def.skill },
     keywords,
     passiveObjs: clone(passives.filter((p) => typeof p === 'object')),
     traits: clone(def.traits || []),

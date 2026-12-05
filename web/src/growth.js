@@ -2,7 +2,7 @@
 // ルール: キャラクターレベルは、10ごとに「昇進」が必要。昇進0回ならLv10まで、1回ならLv20まで…(上限 = (昇進回数+1) × 10)
 // 使う素材(周回でもらえる、アカウントの所持素材): レベルアップ = 経験値素材(exp) / 昇進 = 昇進素材(promo)
 // ★ 消費量(levelCost / promoCost)と最大の昇進回数は、仮の数字。変えるときは、ここだけ直す。
-// ★ ステータスへの反映(レベル・昇進で強くなる量)は、まだ決めていない。戦闘には、まだ効かない。
+// ステータスへの反映(下の statRate / speedRate / skillRate): 基礎攻撃・体・防御はLv50で100%(Lv1で20%)、基礎速度は昇進5段階目で100%(昇進1段階目で50%)、スキル倍率はスキルLv10で100%(Lv1で70%)。
 export const LEVEL_STEP = 10 // 昇進が必要になるレベルの間隔
 export const MAX_PROMO = 8 // 昇進は、8回まで(最大Lv90)
 export const START_LEVEL = 1
@@ -43,3 +43,18 @@ export function promote(data, id, mats) {
   if ((Math.floor(Number(mats?.[PROMO_ITEM]) || 0)) < c) return { error: `昇進素材が足りません(${c} 個必要)` }
   return { promo: promo + 1, spent: c }
 }
+
+// ---- 育成で強くなる量(カードに書いてある数字 = Lv50・昇進5段階目・スキルLv10 のときの値) ----
+export const STAT_MAX_LV = 50 // 基礎攻撃・体・防御は、Lv50で100%(それ以上は100%のまま)
+export const STAT_MIN_RATE = 0.2 // Lv1のとき
+export const SPEED_MAX_TIER = 5 // 基礎速度は、昇進5段階目で100%(昇進1段階目 = 昇進0回 で50%)
+export const SPEED_MIN_RATE = 0.5
+export const MAX_SKILL_LV = 10
+export const SKILL_RATES = [70, 72, 74, 77, 80, 83, 87, 91, 95, 100] // スキルLv1〜10のスキル倍率(%)
+// Lv1→Lv50 は、直線で増える
+export const statRate = (lv) => { const l = Math.max(START_LEVEL, Math.min(STAT_MAX_LV, Math.floor(Number(lv) || START_LEVEL))); return STAT_MIN_RATE + (1 - STAT_MIN_RATE) * (l - START_LEVEL) / (STAT_MAX_LV - START_LEVEL) }
+// 昇進の段階 = 昇進回数 + 1(昇進0回 = 1段階目)。1→5段階目は、直線で増える
+export const speedRate = (promo) => { const t = Math.max(1, Math.min(SPEED_MAX_TIER, Math.floor(Number(promo) || 0) + 1)); return SPEED_MIN_RATE + (1 - SPEED_MIN_RATE) * (t - 1) / (SPEED_MAX_TIER - 1) }
+export const skillRate = (skillLv) => SKILL_RATES[Math.max(1, Math.min(MAX_SKILL_LV, Math.floor(Number(skillLv) || MAX_SKILL_LV))) - 1] / 100
+// 育成の数字(def.growth)を作る: { lv, promo, skillLv }。skillLv は、スキルを上げる仕組みができるまでは、書いていなければ10(100%)
+export const growthOf = (data, id) => ({ lv: lvOf(data, id), promo: promoOf(data, id), skillLv: Math.max(1, Math.min(MAX_SKILL_LV, Math.floor(Number(data?.skillLv?.[id]) || MAX_SKILL_LV))) })
