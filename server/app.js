@@ -9,9 +9,9 @@ import { sanitizeMeta, sanitizeData, addReplay, listReplays } from './replay.js'
 import { checkPassword, checkToken, gateToken, makeFailLimiter } from './gate.js'
 import { CONFIG } from './config.js'
 import { forgeRelic, normalizeEquip, RELIC_INV_MAX } from './relics.js'
-import { farmStageOf, isFarmLevel, FARM_AMOUNT, FARM_COST, SANITY_MAX, SANITY_REGEN_SEC, sanityNow, sanitySpend, MATERIAL_ITEMS } from '../web/src/farm.js'
+import { farmStageOf, isFarmLevel, dropsText, FARM_COST, SANITY_MAX, SANITY_REGEN_SEC, sanityNow, sanitySpend, MATERIAL_ITEMS } from '../web/src/farm.js'
 import { PART_IDS } from '../web/src/battle/relicRules.js'
-import { lvOf, promoOf, skillOf, levelUp, promote, skillUp, LEVEL_ITEM, PROMO_ITEM, SKILL_ITEM } from '../web/src/growth.js'
+import { lvOf, expOf, promoOf, skillOf, levelUp, autoUse, promote, skillUp, craft, PROMO_ITEM, CREDIT_ITEM } from '../web/src/growth.js'
 import { emptyRank } from '../web/src/battle/rank.js'
 import {
   dayKey, loginBonusStatus, claimLoginBonus, passStatus, buyPass, passBonusOf, isValidBattleLevel, judgeBattleReward, judgeFarmReward,
@@ -93,7 +93,14 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
     return p && p.rotation === key ? p.count : 0
   }
   const pickupPityNow = (data) => bannerPityNow(data, 'pickup')
-  const materialsOf = (data) => Object.fromEntries(MATERIAL_ITEMS.map((m) => [m.id, Math.max(0, Math.floor(Number(data.materials?.[m.id]) || 0))])) // 周回でもらった素材の所持数
+  const materialsOf = (data) => {
+    const m = Object.fromEntries(MATERIAL_ITEMS.map((x) => [x.id, Math.max(0, Math.floor(Number(data.materials?.[x.id]) || 0))])) // 周回でもらった素材の所持数
+    // 昔の素材(経験値素材 'exp'・スキル強化素材 'skill')は、初級に引き継ぐ。書き込むときに 0 にする(matsToWrite)
+    m.exp1 += Math.max(0, Math.floor(Number(data.materials?.exp) || 0))
+    m.skill1 += Math.max(0, Math.floor(Number(data.materials?.skill) || 0))
+    return m
+  }
+  const matsToWrite = (m) => ({ ...m, exp: 0, skill: 0 }) // 保存する素材(昔の 'exp'・'skill' は引き継ぎ済みなので 0)
   const publicMe = (data) => {
     const t = now()
     const lb = loginBonusStatus(data.loginBonus, t)
@@ -103,8 +110,8 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       gems: data.gems, tickets: ticketsOf(data), crystals: Number(data.crystals) || 0, ticketCost: CONFIG.TICKET_COST, crystalFree: !!CONFIG.CRYSTAL_FREE, pass: { ...passStatus(data.pass, t), cost: CONFIG.PASS_CRYSTALS, days: CONFIG.PASS_DAYS, dailyGems: CONFIG.PASS_DAILY_GEMS }, pityCount: data.pityCount, pickupPity: pickupPityNow(data), reprintPity: bannerPityNow(data, 'reprint'), banners: bannersInfo(new Date(now())), owned: data.owned, sig: data.sig || {}, enh: data.enh || {}, keys: data.keys || null, parties: data.parties || null,
       loginBonus: { canClaim: lb.canClaim, streak: lb.streak, nextAmount: lb.nextAmount, passBonus: lb.canClaim ? passBonusOf(data.pass, t) : 0, cycle: CONFIG.LOGIN_BONUS },
       materials: materialsOf(data),
-      lv: data.lv || {}, promo: data.promo || {}, skillLv: data.skillLv || {}, // キャラの育成(レベル・昇進回数・スキルレベル。書いていないキャラは Lv1・昇進0・スキルLv1)
-      farm: { amounts: FARM_AMOUNT, cost: FARM_COST },
+      lv: data.lv || {}, exp: data.exp || {}, promo: data.promo || {}, skillLv: data.skillLv || {}, // キャラの育成(レベル・昇進回数・スキルレベル。書いていないキャラは Lv1・昇進0・スキルLv1)
+      farm: { cost: FARM_COST },
       sanity: { v: sanityNow(data.sanity, t), max: SANITY_MAX, regenSec: SANITY_REGEN_SEC, at: data.sanity && typeof data.sanity.v === 'number' && data.sanity.v < SANITY_MAX ? data.sanity.at : null }, // 理性(いまの値。at = 回復を数えはじめた時刻)
       battle: { todayCount: daily, dailyLimit: CONFIG.BATTLE_REWARD_DAILY_LIMIT, rewards: CONFIG.BATTLE_REWARD },
     }
@@ -374,17 +381,29 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       const r = fn(data, mats)
       if (r.error) throw new HttpError(400, r.error)
       const upd = r.upd(mats)
+      if (upd.materials) upd.materials = matsToWrite(upd.materials)
       t.set(userRef, { ...upd, updatedAt: FieldValue.serverTimestamp() }, { merge: true })
-      return { lv: upd.lv ? upd.lv[id] : lvOf(data, id), promo: upd.promo ? upd.promo[id] : promoOf(data, id), skillLv: upd.skillLv ? upd.skillLv[id] : skillOf(data, id), materials: upd.materials }
+      return { ...(r.extra || {}), exp: upd.exp ? upd.exp[id] : expOf(data, id), lv: upd.lv ? upd.lv[id] : lvOf(data, id), promo: upd.promo ? upd.promo[id] : promoOf(data, id), skillLv: upd.skillLv ? upd.skillLv[id] : skillOf(data, id), materials: upd.materials }
     })
   }
+  // レベルアップ: 経験値素材(use = { exp1, exp2, exp3 } の個数。auto: true なら「上限まで」の使い方をサーバーが決める)とクレジットを使う。上限であふれたEXPは、初級経験値素材で返す
   app.post('/api/char/levelup', requireAuth, async (req, res) => {
     try {
-      const count = Math.max(1, Math.min(100, Math.floor(Number(req.body?.count) || 1)))
       const id = req.body?.id
       res.json(await growthTx(req.user.uid, id, (data, mats) => {
-        const r = levelUp(data, id, count, mats)
-        return r.error ? r : { upd: (m) => ({ lv: { ...(data.lv || {}), [id]: r.lv }, materials: { ...m, [LEVEL_ITEM]: m[LEVEL_ITEM] - r.spent } }) }
+        const use = req.body?.auto ? autoUse(data, id, mats) : req.body?.use
+        const r = levelUp(data, id, use, mats)
+        if (r.error) return r
+        return {
+          extra: { refund: r.refund, credit: r.credit },
+          upd: (m) => {
+            const nm = { ...m }
+            for (const [k, n] of Object.entries(r.spent)) nm[k] -= n
+            nm.exp1 += r.refund
+            nm[CREDIT_ITEM] -= r.credit
+            return { exp: { ...(data.exp || {}), [id]: r.exp }, lv: { ...(data.lv || {}), [id]: r.lv }, materials: nm }
+          },
+        }
       }))
     } catch (e) { handleError(res, e) }
   })
@@ -393,7 +412,7 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       const id = req.body?.id
       res.json(await growthTx(req.user.uid, id, (data, mats) => {
         const r = promote(data, id, mats)
-        return r.error ? r : { upd: (m) => ({ promo: { ...(data.promo || {}), [id]: r.promo }, materials: { ...m, [PROMO_ITEM]: m[PROMO_ITEM] - r.spent } }) }
+        return r.error ? r : { upd: (m) => ({ promo: { ...(data.promo || {}), [id]: r.promo }, materials: { ...m, [PROMO_ITEM]: m[PROMO_ITEM] - r.spent, [CREDIT_ITEM]: m[CREDIT_ITEM] - r.credit } }) }
       }))
     } catch (e) { handleError(res, e) }
   })
@@ -405,7 +424,25 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       const id = req.body?.id
       res.json(await growthTx(req.user.uid, id, (data, mats) => {
         const r = skillUp(data, id, count, mats)
-        return r.error ? r : { upd: (m) => ({ skillLv: { ...(data.skillLv || {}), [id]: r.skillLv }, materials: { ...m, [SKILL_ITEM]: m[SKILL_ITEM] - r.spent } }) }
+        return r.error ? r : { upd: (m) => { const nm = { ...m }; for (const [k, n] of Object.entries(r.spent)) nm[k] -= n; nm[CREDIT_ITEM] -= r.credit; return { skillLv: { ...(data.skillLv || {}), [id]: r.skillLv }, materials: nm } } }
+      }))
+    } catch (e) { handleError(res, e) }
+  })
+
+  // スキル素材の合成: 初級3個 → 中級1個、中級3個 → 上級1個
+  app.post('/api/material/craft', requireAuth, async (req, res) => {
+    try {
+      const from = req.body?.from
+      const userRef = userRefOf(req.user.uid)
+      res.json(await db.runTransaction(async (t) => {
+        const snap = await t.get(userRef)
+        if (!snap.exists) throw new HttpError(400, '素材がありません')
+        const mats = materialsOf(snap.data())
+        const r = craft(mats, from, req.body?.count)
+        if (r.error) throw new HttpError(400, r.error)
+        mats[from] -= r.spent; mats[r.to] += r.made
+        t.set(userRef, { materials: matsToWrite(mats), updatedAt: FieldValue.serverTimestamp() }, { merge: true })
+        return { materials: mats, to: r.to, made: r.made }
       }))
     } catch (e) { handleError(res, e) }
   })
@@ -556,9 +593,11 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
           if (!f.ok) throw new HttpError(400, f.error)
           const mats = materialsOf(data)
           const upd = { openTicket: null, updatedAt: FieldValue.serverTimestamp() }
-          if (f.amount > 0) { mats[f.item] += f.amount; upd.materials = mats }
+          const got = Object.entries(f.drops || {}).filter(([id, n]) => n > 0 && id in mats)
+          for (const [id, n] of got) mats[id] += n
+          if (got.length) upd.materials = matsToWrite(mats)
           t.set(userRef, upd, { merge: true })
-          return { reward: 0, reason: f.reason, msg: f.amount > 0 ? `報酬 +${f.amount} ${f.itemName}` : '', materials: mats, stage: f.stage }
+          return { reward: 0, reason: f.reason, msg: got.length ? `報酬 ${dropsText(f.drops)}` : '', materials: mats, drops: f.drops || {}, stage: f.stage }
         }
         const j = judgeBattleReward({ ticket: data.openTicket, ticketId, result, daily: data.battleDaily }, now())
         if (!j.ok) throw new HttpError(400, j.error)

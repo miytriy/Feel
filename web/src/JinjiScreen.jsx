@@ -6,7 +6,8 @@ import { KEYWORDS, TRIGGER_LABELS, RELICS } from './battle/engine.js'
 import Tip from './Tip.jsx'
 import { ROLE_TAGS } from './battle/characters/tags.js'
 import { useRelicInv, equippedOf, ownerMap, equipRelic, forgeRelic, deleteRelic, RELICS_USABLE } from './relicInv.js'
-import { capOf, maxLevel, levelCost, promoCost, MAX_PROMO, START_LEVEL, MAX_SKILL_LV, skillCap, skillCost, skillRate } from './growth.js'
+import { capOf, maxLevel, promoCost, promoCredit, MAX_PROMO, START_LEVEL, MAX_SKILL_LV, skillCap, skillCost, skillRate, cumExp, EXP_ITEMS, CRAFT_RATE } from './growth.js'
+import { itemName } from './farm.js'
 import { RELIC_PARTS, PART_IDS, RELIC_RARITIES, RELIC_STATS, relicLines, relicTotals, statText, applyRelics } from './battle/relicRules.js'
 import { ENHANCE_STEP } from './enhance.js'
 import { unlockLevel } from './unlock.js'
@@ -664,7 +665,7 @@ function PotentialPage({ gone }) {
   )
 }
 
-export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, lvMap = {}, promoMap = {}, skillMap = {}, materials = {}, onLevelUp = null, onPromote = null, onSkillUp = null, onEnhance = null, onExit }) {
+export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, lvMap = {}, promoMap = {}, skillMap = {}, expMap = {}, materials = {}, onLevelUp = null, onPromote = null, onSkillUp = null, onCraft = null, onEnhance = null, onExit }) {
   useArtStatus() // 絵が読み込めないと分かったら、描き直す
   const desktop = useIsDesktop()
   const L = desktop ? LAYOUT.d : LAYOUT.p
@@ -802,7 +803,10 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
   const lv = c ? Math.max(START_LEVEL, Math.min(maxLevel(), lvMap[c.id] || START_LEVEL)) : START_LEVEL
   const promoN = c ? Math.min(MAX_PROMO, promoMap[c.id] || 0) : 0
   const lvCap = capOf(promoN)
-  const expHave = materials.exp || 0, promoHave = materials.promo || 0, skillHave = materials.skill || 0
+  const promoHave = materials.promo || 0, credit = materials.credit || 0
+  const expNow = c ? Math.max(0, expMap[c.id] ?? cumExp(lv)) : 0 // 合計EXP
+  const lvExpNow = Math.max(0, Math.min(expNow, cumExp(lvCap)) - cumExp(lv)), lvExpNeed = lv >= maxLevel() ? 0 : cumExp(Math.min(lv + 1, 50)) - cumExp(lv) // いまのレベルの中の進み具合
+  const hasExpItem = EXP_ITEMS.some((it) => (materials[it.id] || 0) > 0)
   const skillLv = c ? Math.max(1, Math.min(MAX_SKILL_LV, skillMap[c.id] || 1)) : 1
   const skCap = skillCap(lv) // スキルレベルの上限は、キャラクターレベルで決まる(Lv10ごとに+2、最大10)
   const skAtCap = skillLv >= skCap
@@ -890,15 +894,20 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
         <button type="button" data-testid="detail-rl" onClick={() => setDetail('rl')}>関連<b>{relCount}</b></button>
       </div>
       <div className="jp-sum-e" data-testid="jp-growth">
-        {!atCap || lv >= maxLevel()
-          ? <button type="button" data-testid="jp-levelup" disabled={grBusy || !onLevelUp || atCap || expHave < levelCost(lv)} onClick={() => growth(() => onLevelUp(c.id, 1))}>{atCap ? '最大レベル' : `レベルアップ(経験値素材 ${levelCost(lv)})`}</button>
-          : <button type="button" data-testid="jp-promote" disabled={grBusy || !onPromote || promoHave < promoCost(promoN)} onClick={() => growth(() => onPromote(c.id))}>{`昇進する(昇進素材 ${promoCost(promoN)})`}</button>}
+        <div data-testid="jp-exp">EXP <b>{lvExpNow.toLocaleString('ja-JP')}</b><small>/{lvExpNeed.toLocaleString('ja-JP')}(合計 {expNow.toLocaleString('ja-JP')})</small></div>
+        {EXP_ITEMS.map((it) => (
+          <button key={it.id} type="button" data-testid={`jp-exp-${it.id}`} disabled={grBusy || !onLevelUp || atCap || (materials[it.id] || 0) < 1} onClick={() => growth(() => onLevelUp(c.id, { [it.id]: 1 }))}>{itemName(it.id).replace('経験値素材', '')} +{it.exp.toLocaleString('ja-JP')}<small> ×{materials[it.id] || 0}</small></button>
+        ))}
+        {!atCap && <button type="button" data-testid="jp-levelup5" disabled={grBusy || !onLevelUp || !hasExpItem} onClick={() => growth(() => onLevelUp(c.id, null, true))}>上限まで</button>}
+        {atCap && lv >= maxLevel() && <small className="m">最大レベルです</small>}
+        {atCap && lv < maxLevel() && <button type="button" data-testid="jp-promote" disabled={grBusy || !onPromote || promoHave < promoCost(promoN) || credit < promoCredit(promoN)} onClick={() => growth(() => onPromote(c.id))}>{`昇進する(昇進素材 ${promoCost(promoN)} + クレジット ${promoCredit(promoN).toLocaleString('ja-JP')})`}</button>}
         {atCap && lv < maxLevel() && <small className="m">Lv{lvCap}です。昇進すると、さらに上げられます</small>}
-        {!atCap && <button type="button" data-testid="jp-levelup5" disabled={grBusy || !onLevelUp || expHave < levelCost(lv)} onClick={() => growth(() => onLevelUp(c.id, 100))}>上限まで</button>}
         <div data-testid="jp-skill">スキル <b>Lv.{skillLv}</b><small>/{skCap}(最大{MAX_SKILL_LV})</small></div>
-        <button type="button" data-testid="jp-skillup" disabled={grBusy || !onSkillUp || skAtCap || skillHave < skillCost(skillLv)} onClick={() => growth(() => onSkillUp(c.id, 1))}>{skillLv >= MAX_SKILL_LV ? 'スキル最大レベル' : skAtCap ? `スキルLv${skCap}(上限)` : `スキルレベルアップ(スキル強化素材 ${skillCost(skillLv)})`}</button>
+        <button type="button" data-testid="jp-skillup" disabled={grBusy || !onSkillUp || skAtCap || (materials[skillCost(skillLv).item] || 0) < skillCost(skillLv).n || credit < skillCost(skillLv).credit} onClick={() => growth(() => onSkillUp(c.id, 1))}>{skillLv >= MAX_SKILL_LV ? 'スキル最大レベル' : skAtCap ? `スキルLv${skCap}(上限)` : `スキルレベルアップ(${itemName(skillCost(skillLv).item)} ${skillCost(skillLv).n} + クレジット ${skillCost(skillLv).credit.toLocaleString('ja-JP')})`}</button>
         {skAtCap && skillLv < MAX_SKILL_LV && <small className="m">キャラクターのレベルを上げると、スキルをさらに上げられます</small>}
-        <small className="m">所持: 経験値素材 {expHave} / 昇進素材 {promoHave} / スキル強化素材 {skillHave}{grMsg ? ` ・ ${grMsg}` : ''}</small>
+        <button type="button" data-testid="jp-craft1" disabled={grBusy || !onCraft || (materials.skill1 || 0) < CRAFT_RATE} onClick={() => growth(() => onCraft('skill1', 1))}>合成: 初級{CRAFT_RATE}→中級1</button>
+        <button type="button" data-testid="jp-craft2" disabled={grBusy || !onCraft || (materials.skill2 || 0) < CRAFT_RATE} onClick={() => growth(() => onCraft('skill2', 1))}>合成: 中級{CRAFT_RATE}→上級1</button>
+        <small className="m" data-testid="jp-have">所持: {['exp1', 'exp2', 'exp3', 'skill1', 'skill2', 'skill3', 'promo', 'credit'].map((k) => `${itemName(k)} ${(materials[k] || 0).toLocaleString('ja-JP')}`).join(' / ')}{grMsg ? ` ・ ${grMsg}` : ''}</small>
       </div>
       <div className="jp-sum-e">
         <div>強化 <b>Lv.{enhLv}</b><small>全ステータス +{enhLv * 10}</small></div>

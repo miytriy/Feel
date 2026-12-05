@@ -3,13 +3,45 @@
 //
 // ★ 素材の名前は、案内所の文にあった分類名のまま(固有の名前は、まだ付けていない)。
 // ★ FARM_AMOUNT(素材の量)・FARM_COST(理性の消費)・SANITY_MAX / SANITY_REGEN_SEC(理性の上限・回復)は、仮の数字。変えるときは、ここだけ直す。
-export const FARM_STAGES = [
-  { id: 'exp', cat: 'agent', name: '試験空間・経験値', item: 'exp', itemName: '経験値素材', desc: 'キャラクターの経験値素材を獲得できます。' },
-  { id: 'promo', cat: 'agent', name: '試験空間・昇進素材', item: 'promo', itemName: '昇進素材', desc: 'キャラクターの昇進素材を獲得できます。' },
-  { id: 'skill', cat: 'agent', name: '試験空間・スキル強化', item: 'skill', itemName: 'スキル強化素材', desc: 'スキル強化の素材を獲得できます。' },
-  { id: 'wexp', cat: 'weapon', name: '試験空間・武器経験値', item: 'wexp', itemName: '武器経験値素材', desc: '武器の経験値素材を獲得できます。' },
-  { id: 'wbreak', cat: 'weapon', name: '試験空間・武器突破', item: 'wbreak', itemName: '武器突破素材', desc: '武器突破の素材を獲得できます。' },
+// 育成素材(基本は7種類 + 通貨)。経験値素材とスキル素材は3段階、昇進素材は共通
+export const ITEMS = [
+  { id: 'exp1', name: '初級経験値素材' }, { id: 'exp2', name: '中級経験値素材' }, { id: 'exp3', name: '上級経験値素材' },
+  { id: 'skill1', name: '初級スキル素材' }, { id: 'skill2', name: '中級スキル素材' }, { id: 'skill3', name: '上級スキル素材' },
+  { id: 'promo', name: '昇進素材' },
+  { id: 'wexp', name: '武器経験値素材' }, { id: 'wbreak', name: '武器突破素材' },
+  { id: 'credit', name: 'クレジット' }, // 通貨(育成などに使う)
 ]
+export const itemName = (id) => ITEMS.find((i) => i.id === id)?.name || id
+// 試験空間・経験値(難易度 I〜V = レベル1〜5): 1周あたりのドロップ。V は、確率で 上級 +1(bonus)
+const EXP_DROPS = {
+  1: { exp1: 5, exp2: 1, credit: 1000 }, // 10,000 EXP
+  2: { exp1: 4, exp2: 2, credit: 1500 }, // 14,000 EXP
+  3: { exp2: 3, exp1: 3, credit: 2000 }, // 18,000 EXP
+  4: { exp3: 1, exp2: 1, credit: 2500 }, // 25,000 EXP
+  5: { exp3: 1, exp2: 1, exp1: 2, credit: 3000 }, // 27,000 EXP(+確率で上級1個)
+}
+export const EXP_BONUS = { 5: { item: 'exp3', n: 1, p: 0.1 } } // Stage V の追加ドロップ。確率 p は仮
+// ★ スキル・昇進・武器のステージのドロップは、仮の数字(経験値だけ、数字をもらっている)
+const CREDIT_BY_LEVEL = { 1: 1000, 2: 1500, 3: 2000, 4: 2500, 5: 3000 }
+const SKILL_DROPS = { 1: { skill1: 3 }, 2: { skill1: 5 }, 3: { skill2: 3 }, 4: { skill2: 5 }, 5: { skill3: 3 } }
+export const FARM_STAGES = [
+  { id: 'exp', cat: 'agent', name: '試験空間・経験値', desc: 'キャラクターの経験値素材(初級・中級・上級)を獲得できます。', drops: EXP_DROPS },
+  { id: 'promo', cat: 'agent', name: '試験空間・昇進素材', desc: 'キャラクターの昇進素材を獲得できます。', drops: Object.fromEntries(Object.keys(CREDIT_BY_LEVEL).map((l) => [l, { promo: ({ 1: 3, 2: 5, 3: 8, 4: 12, 5: 18 })[l], credit: CREDIT_BY_LEVEL[l] }])) },
+  { id: 'skill', cat: 'agent', name: '試験空間・スキル強化', desc: 'スキル素材(初級・中級・上級)を獲得できます。', drops: Object.fromEntries(Object.keys(SKILL_DROPS).map((l) => [l, { ...SKILL_DROPS[l], credit: CREDIT_BY_LEVEL[l] }])) },
+  { id: 'wexp', cat: 'weapon', name: '試験空間・武器経験値', desc: '武器の経験値素材を獲得できます。', drops: Object.fromEntries(Object.keys(CREDIT_BY_LEVEL).map((l) => [l, { wexp: ({ 1: 3, 2: 5, 3: 8, 4: 12, 5: 18 })[l], credit: CREDIT_BY_LEVEL[l] }])) },
+  { id: 'wbreak', cat: 'weapon', name: '試験空間・武器突破', desc: '武器突破の素材を獲得できます。', drops: Object.fromEntries(Object.keys(CREDIT_BY_LEVEL).map((l) => [l, { wbreak: ({ 1: 3, 2: 5, 3: 8, 4: 12, 5: 18 })[l], credit: CREDIT_BY_LEVEL[l] }])) },
+]
+// 1周で、実際にもらえるもの { 素材id: 個数 }(rand は 0以上1未満の乱数。テストで差し替える)
+export function farmDrops(stageId, level, rand = Math.random) {
+  const st = FARM_STAGES.find((x) => x.id === stageId)
+  const base = st?.drops?.[Number(level)]
+  if (!base) return {}
+  const out = { ...base }
+  const b = stageId === 'exp' ? EXP_BONUS[Number(level)] : null
+  if (b && rand() < b.p) out[b.item] = (out[b.item] || 0) + b.n
+  return out
+}
+export const dropsText = (drops) => Object.entries(drops).filter(([, n]) => n > 0).map(([id, n]) => `${itemName(id)} ×${n.toLocaleString('ja-JP')}`).join(' / ')
 export const FARM_LEVELS = [1, 2, 3, 4, 5] // 敵の強さは、CPU戦のレベルと同じ
 export const FARM_AMOUNT = { 1: 3, 2: 5, 3: 8, 4: 12, 5: 18 } // 1回勝ったときの素材の数(仮)
 export const FARM_COST = { 1: 10, 2: 15, 3: 20, 4: 25, 5: 30 } // 1回挑戦するときの理性の消費(対戦を始めるときに引く。負けても戻らない)(仮)
@@ -31,4 +63,4 @@ export function sanitySpend(st, cost, nowMs) {
 }
 export const farmStageOf = (id) => FARM_STAGES.find((s) => s.id === id) || null
 export const isFarmLevel = (n) => FARM_LEVELS.includes(Number(n))
-export const MATERIAL_ITEMS = FARM_STAGES.map((s) => ({ id: s.item, name: s.itemName }))
+export const MATERIAL_ITEMS = ITEMS // 所持素材として持つもの(7種類 + 武器素材 + クレジット)

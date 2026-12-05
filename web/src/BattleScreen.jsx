@@ -2612,7 +2612,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const resultRows = []
   if (!online && rewardMsg) {
     const m = /^報酬 \+(\d+) (.+)$/.exec(rewardMsg)
-    resultRows.push({ key: 'reward', label: '報酬', state: rewardMsg.endsWith('…') ? 'pending' : m ? 'ok' : /できません|受け取れ/.test(rewardMsg) ? 'bad' : 'none', value: m ? m[2] : rewardMsg, delta: m ? Number(m[1]) : null })
+    const multi = !m && /^報酬 .+×/.test(rewardMsg) // 素材が複数(「報酬 初級経験値素材 ×5 / …」)
+    resultRows.push({ key: 'reward', label: '報酬', state: rewardMsg.endsWith('…') ? 'pending' : m || multi ? 'ok' : /できません|受け取れ/.test(rewardMsg) ? 'bad' : 'none', value: m ? m[2] : multi ? rewardMsg.slice(3) : rewardMsg, delta: m ? Number(m[1]) : null })
   }
   if (online && online.ranked && state.winner !== 'draw') {
     resultRows.push(rankInfo

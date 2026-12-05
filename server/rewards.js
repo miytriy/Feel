@@ -1,6 +1,6 @@
 // Feel サーバー - 通貨の配布のルール(Firebaseに依存しない部分。テストしやすいように分けてあります)
 import { CONFIG } from './config.js'
-import { farmStageOf, FARM_AMOUNT } from '../web/src/farm.js'
+import { farmStageOf, farmDrops } from '../web/src/farm.js'
 
 const HOUR = 3600 * 1000
 
@@ -95,16 +95,16 @@ export function judgeBattleReward({ ticket, ticketId, result, daily }, nowMs, cf
 // ---------- 周回ステージの報酬(デイリー) ----------
 // ticket = openTicket { id, level, stage, startedAt }
 // 勝ったときだけ。時間の決まりは、CPU戦の報酬と同じ。回数の制限はない(理性は、対戦を始めるときに引く)
-export function judgeFarmReward({ ticket, ticketId, result }, nowMs, cfg = CONFIG) {
+export function judgeFarmReward({ ticket, ticketId, result }, nowMs, cfg = CONFIG, rand = Math.random) {
   if (!ticket || ticket.id !== ticketId) return { ok: false, error: '対戦の記録が見つかりません' }
   const stage = farmStageOf(ticket.stage)
   if (!stage) return { ok: false, error: '周回ステージが正しくありません' }
   const base = { ok: true, closeTicket: true, stage: stage.id }
-  if (result !== 'win') return { ...base, amount: 0, reason: '勝利したときだけ報酬がもらえます' }
+  if (result !== 'win') return { ...base, drops: {}, reason: '勝利したときだけ報酬がもらえます' }
   const elapsed = (nowMs - ticket.startedAt) / 1000
-  if (elapsed < cfg.BATTLE_MIN_SECONDS) return { ...base, amount: 0, reason: '対戦が短すぎるため、報酬はありません' }
-  if (elapsed > cfg.BATTLE_TICKET_MAX_MINUTES * 60) return { ...base, amount: 0, reason: '時間が経ちすぎたため、報酬はありません' }
-  return { ...base, amount: FARM_AMOUNT[ticket.level] || 0, item: stage.item, itemName: stage.itemName, reason: '' }
+  if (elapsed < cfg.BATTLE_MIN_SECONDS) return { ...base, drops: {}, reason: '対戦が短すぎるため、報酬はありません' }
+  if (elapsed > cfg.BATTLE_TICKET_MAX_MINUTES * 60) return { ...base, drops: {}, reason: '時間が経ちすぎたため、報酬はありません' }
+  return { ...base, drops: farmDrops(stage.id, ticket.level, rand), reason: '' } // drops: { 素材id: 個数 }(クレジットも含む)
 }
 
 // ---------- プレゼント(運営から) ----------

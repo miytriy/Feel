@@ -1,4 +1,4 @@
-import { FARM_STAGES, FARM_LEVELS, FARM_AMOUNT, FARM_COST, SANITY_MAX, MATERIAL_ITEMS } from './farm.js'
+import { FARM_STAGES, FARM_LEVELS, FARM_COST, SANITY_MAX, MATERIAL_ITEMS, itemName } from './farm.js'
 import { useEffect, useRef, useState } from 'react'
 import { C, FONT, DISPLAY, useRemembered } from './ui.js'
 import { ScreenHeader, Chip } from './chrome.jsx'
@@ -125,12 +125,11 @@ export default function GuideScreen({ gems = null, me = null, onCpu, onRandom = 
   }
   // ★ ここに足す: { key, label, Icon, soon?, cats: [{ key, label, Icon, entries: [{ key, title, sub?, desc, rewards?: [{ label }], go }] }] }
   const soonEntry = (key, title, sub, desc) => ({ key, title, sub, desc })
-  // 周回(試験空間): web/src/farm.js のステージから作る。もらえる素材の数は、レベルで変わる(最小〜最大を表示)
-  const amts = Object.values(FARM_AMOUNT)
+  // 周回(試験空間): web/src/farm.js のステージから作る。もらえる素材は、レベル(難易度)で変わる
   const farmEntries = (cat) => FARM_STAGES.filter((st) => st.cat === cat).map((st) => ({
     key: `f-${st.id}`, title: st.name, sub: `Lv.${FARM_LEVELS[0]}〜${FARM_LEVELS[FARM_LEVELS.length - 1]} ・ 理性 ${FARM_COST[FARM_LEVELS[0]]}〜${FARM_COST[FARM_LEVELS[FARM_LEVELS.length - 1]]}`,
     desc: `${st.desc} CPU戦と同じ形で戦い、勝つともらえます(ログイン中のみ・挑戦回数の制限なし。始めるときに理性を使います)。`,
-    rewards: [{ label: `${st.itemName} ${Math.min(...amts)}〜${Math.max(...amts)}`, icon: false }],
+    rewards: [...new Set(Object.values(st.drops).flatMap((d) => Object.keys(d)))].map((id) => ({ label: itemName(id), icon: false })),
     go: onFarm ? () => onFarm(st.id) : undefined,
   }))
   const TABS = [

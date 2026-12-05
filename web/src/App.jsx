@@ -4,7 +4,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { auth } from './firebase.js'
 import { openLogin } from './LoginDialog.jsx'
 import {
-  gateStatus, gateEnter, gateCheck, gateMe, getGateToken, setGateToken, fetchMe, enhanceChar, levelUpChar, promoteChar, skillUpChar, saveKeys, saveParties, exchangeTicket, exchangeCrystal, buyPass, fetchCareer, recordMatch, saveReplay, fetchReplays, fetchReplay, deleteReplay, clearCareer, drawGacha, claimLoginBonus, startBattleTicket, finishBattle, fetchGifts, claimGift, redeemCode, markMailRead, setMailStar, deleteMail, purgeReadMail,
+  gateStatus, gateEnter, gateCheck, gateMe, getGateToken, setGateToken, fetchMe, enhanceChar, levelUpChar, promoteChar, skillUpChar, craftMaterial, saveKeys, saveParties, exchangeTicket, exchangeCrystal, buyPass, fetchCareer, recordMatch, saveReplay, fetchReplays, fetchReplay, deleteReplay, clearCareer, drawGacha, claimLoginBonus, startBattleTicket, finishBattle, fetchGifts, claimGift, redeemCode, markMailRead, setMailStar, deleteMail, purgeReadMail,
 } from './api.js'
 import BattleScreen from './BattleScreen.jsx'
 import CareerScreen from './CareerScreen.jsx'
@@ -32,7 +32,7 @@ import PvpScreen from './PvpScreen.jsx'
 import RandomMatchScreen from './RandomMatchScreen.jsx'
 import { loadFormation, defaultFormation, loadSpellSet } from './battle/formation.js'
 import { CPU_LEVELS } from './battle/ai.js'
-import { FARM_STAGES, FARM_LEVELS, FARM_AMOUNT, FARM_COST, farmStageOf } from './farm.js'
+import { FARM_STAGES, FARM_LEVELS, FARM_COST, farmStageOf, itemName, dropsText } from './farm.js'
 import { DEFAULT_PLAYER_IDS } from './battle/teams.js'
 import { ScreenHeader, PillTabs, Chip, LoadingScreen } from './chrome.jsx'
 import { IconGem } from './icons.jsx'
@@ -498,9 +498,9 @@ export default function App() {
       id: `lv${n}`, num: n, name: `Lv.${n}`, title: st.name, area: '周回 ・ 試験空間',
       desc: st.desc,
       rule: user
-        ? `CPU戦のLv.${n}と同じ強さの相手と戦います。勝つと、${st.itemName}がもらえます(挑戦回数の制限なし。1回につき理性 ${FARM_COST[n]} を使います${san != null ? `。いまの理性 ${san}` : ''})。`
-        : `ログインしていると、${st.itemName}がもらえます(いまはもらえません)。`,
-      rewards: [{ label: st.itemName, amount: FARM_AMOUNT[n] }],
+        ? `CPU戦のLv.${n}と同じ強さの相手と戦います。勝つと、${dropsText(st.drops[n])}がもらえます(挑戦回数の制限なし。1回につき理性 ${FARM_COST[n]} を使います${san != null ? `。いまの理性 ${san}` : ''})。`
+        : `ログインしていると、${dropsText(st.drops[n])}がもらえます(いまはもらえません)。`,
+      rewards: Object.entries(st.drops[n]).map(([id, amount]) => ({ label: itemName(id), amount })),
     }))
     return (
       <ErrorBoundary onExit={() => setScreen('play')}>
@@ -623,7 +623,7 @@ export default function App() {
     if (!me && user) return <LoadingScreen />
     // ログインなしで解放しているときは、全キャラを持っているものとして見せる
     const ownedMap = user && me ? me.owned || {} : Object.fromEntries(ALL_CHARACTERS.map((c) => [c.id, 1]))
-    return <ErrorBoundary onExit={goHome}><JinjiScreen ownedMap={ownedMap} sigMap={(user && me && me.sig) || {}} enhMap={(user && me && me.enh) || {}} lvMap={(user && me && me.lv) || {}} promoMap={(user && me && me.promo) || {}} skillMap={(user && me && me.skillLv) || {}} materials={(user && me && me.materials) || {}} onLevelUp={user ? async (id, count) => { await levelUpChar(id, count); setMe(await fetchMe()) } : null} onPromote={user ? async (id) => { await promoteChar(id); setMe(await fetchMe()) } : null} onSkillUp={user ? async (id, count) => { await skillUpChar(id, count); setMe(await fetchMe()) } : null} onEnhance={user ? async (id) => { await api.enhanceChar(id); setMe(await api.fetchMe()) } : null} onExit={goHome} /></ErrorBoundary>
+    return <ErrorBoundary onExit={goHome}><JinjiScreen ownedMap={ownedMap} sigMap={(user && me && me.sig) || {}} enhMap={(user && me && me.enh) || {}} lvMap={(user && me && me.lv) || {}} promoMap={(user && me && me.promo) || {}} skillMap={(user && me && me.skillLv) || {}} expMap={(user && me && me.exp) || {}} materials={(user && me && me.materials) || {}} onLevelUp={user ? async (id, use, auto) => { await levelUpChar(id, use, auto); setMe(await fetchMe()) } : null} onPromote={user ? async (id) => { await promoteChar(id); setMe(await fetchMe()) } : null} onCraft={user ? async (from, count) => { await craftMaterial(from, count); setMe(await fetchMe()) } : null} onSkillUp={user ? async (id, count) => { await skillUpChar(id, count); setMe(await fetchMe()) } : null} onEnhance={user ? async (id) => { await api.enhanceChar(id); setMe(await api.fetchMe()) } : null} onExit={goHome} /></ErrorBoundary>
   }
 
   if (current === 'party') {
