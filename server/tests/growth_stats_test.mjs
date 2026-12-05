@@ -17,5 +17,6 @@ assert.equal(lv1.maxHp, Math.round(def.stats.hp * 0.2)); assert.equal(lv1.base.a
 near(lv1.spd, Math.round(def.stats.spd * 0.5 * 100) / 100); near(lv1.skill.mult, def.skill.mult * 0.7)
 const max = mk({ lv: 50, promo: 4, skillLv: 10 })
 assert.equal(max.maxHp, full.maxHp); assert.equal(max.spd, full.spd); near(max.skill.mult, full.skill.mult)
-assert.deepEqual(growthOf({ lv: { x: 30 }, promo: { x: 2 } }, 'x'), { lv: 30, promo: 2, skillLv: 10 })
+assert.deepEqual(growthOf({ lv: { x: 30 }, promo: { x: 2 } }, 'x'), { lv: 30, promo: 2, skillLv: 1 })
+assert.deepEqual(growthOf({ skillLv: { x: 7 } }, 'x'), { lv: 1, promo: 0, skillLv: 7 })
 console.log('growth_stats OK')

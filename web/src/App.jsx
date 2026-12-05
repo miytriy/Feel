@@ -4,7 +4,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { auth } from './firebase.js'
 import { openLogin } from './LoginDialog.jsx'
 import {
-  gateStatus, gateEnter, gateCheck, gateMe, getGateToken, setGateToken, fetchMe, enhanceChar, levelUpChar, promoteChar, saveKeys, saveParties, exchangeTicket, exchangeCrystal, buyPass, fetchCareer, recordMatch, saveReplay, fetchReplays, fetchReplay, deleteReplay, clearCareer, drawGacha, claimLoginBonus, startBattleTicket, finishBattle, fetchGifts, claimGift, redeemCode, markMailRead, setMailStar, deleteMail, purgeReadMail,
+  gateStatus, gateEnter, gateCheck, gateMe, getGateToken, setGateToken, fetchMe, enhanceChar, levelUpChar, promoteChar, skillUpChar, saveKeys, saveParties, exchangeTicket, exchangeCrystal, buyPass, fetchCareer, recordMatch, saveReplay, fetchReplays, fetchReplay, deleteReplay, clearCareer, drawGacha, claimLoginBonus, startBattleTicket, finishBattle, fetchGifts, claimGift, redeemCode, markMailRead, setMailStar, deleteMail, purgeReadMail,
 } from './api.js'
 import BattleScreen from './BattleScreen.jsx'
 import CareerScreen from './CareerScreen.jsx'
@@ -623,7 +623,7 @@ export default function App() {
     if (!me && user) return <LoadingScreen />
     // ログインなしで解放しているときは、全キャラを持っているものとして見せる
     const ownedMap = user && me ? me.owned || {} : Object.fromEntries(ALL_CHARACTERS.map((c) => [c.id, 1]))
-    return <ErrorBoundary onExit={goHome}><JinjiScreen ownedMap={ownedMap} sigMap={(user && me && me.sig) || {}} enhMap={(user && me && me.enh) || {}} lvMap={(user && me && me.lv) || {}} promoMap={(user && me && me.promo) || {}} materials={(user && me && me.materials) || {}} onLevelUp={user ? async (id, count) => { await levelUpChar(id, count); setMe(await fetchMe()) } : null} onPromote={user ? async (id) => { await promoteChar(id); setMe(await fetchMe()) } : null} onEnhance={user ? async (id) => { await api.enhanceChar(id); setMe(await api.fetchMe()) } : null} onExit={goHome} /></ErrorBoundary>
+    return <ErrorBoundary onExit={goHome}><JinjiScreen ownedMap={ownedMap} sigMap={(user && me && me.sig) || {}} enhMap={(user && me && me.enh) || {}} lvMap={(user && me && me.lv) || {}} promoMap={(user && me && me.promo) || {}} skillMap={(user && me && me.skillLv) || {}} materials={(user && me && me.materials) || {}} onLevelUp={user ? async (id, count) => { await levelUpChar(id, count); setMe(await fetchMe()) } : null} onPromote={user ? async (id) => { await promoteChar(id); setMe(await fetchMe()) } : null} onSkillUp={user ? async (id, count) => { await skillUpChar(id, count); setMe(await fetchMe()) } : null} onEnhance={user ? async (id) => { await api.enhanceChar(id); setMe(await api.fetchMe()) } : null} onExit={goHome} /></ErrorBoundary>
   }
 
   if (current === 'party') {

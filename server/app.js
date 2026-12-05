@@ -11,7 +11,7 @@ import { CONFIG } from './config.js'
 import { forgeRelic, normalizeEquip, RELIC_INV_MAX } from './relics.js'
 import { farmStageOf, isFarmLevel, FARM_AMOUNT, FARM_COST, SANITY_MAX, SANITY_REGEN_SEC, sanityNow, sanitySpend, MATERIAL_ITEMS } from '../web/src/farm.js'
 import { PART_IDS } from '../web/src/battle/relicRules.js'
-import { lvOf, promoOf, levelUp, promote, LEVEL_ITEM, PROMO_ITEM } from '../web/src/growth.js'
+import { lvOf, promoOf, skillOf, levelUp, promote, skillUp, LEVEL_ITEM, PROMO_ITEM, SKILL_ITEM } from '../web/src/growth.js'
 import { emptyRank } from '../web/src/battle/rank.js'
 import {
   dayKey, loginBonusStatus, claimLoginBonus, passStatus, buyPass, passBonusOf, isValidBattleLevel, judgeBattleReward, judgeFarmReward,
@@ -103,7 +103,7 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       gems: data.gems, tickets: ticketsOf(data), crystals: Number(data.crystals) || 0, ticketCost: CONFIG.TICKET_COST, crystalFree: !!CONFIG.CRYSTAL_FREE, pass: { ...passStatus(data.pass, t), cost: CONFIG.PASS_CRYSTALS, days: CONFIG.PASS_DAYS, dailyGems: CONFIG.PASS_DAILY_GEMS }, pityCount: data.pityCount, pickupPity: pickupPityNow(data), reprintPity: bannerPityNow(data, 'reprint'), banners: bannersInfo(new Date(now())), owned: data.owned, sig: data.sig || {}, enh: data.enh || {}, keys: data.keys || null, parties: data.parties || null,
       loginBonus: { canClaim: lb.canClaim, streak: lb.streak, nextAmount: lb.nextAmount, passBonus: lb.canClaim ? passBonusOf(data.pass, t) : 0, cycle: CONFIG.LOGIN_BONUS },
       materials: materialsOf(data),
-      lv: data.lv || {}, promo: data.promo || {}, // キャラの育成(レベル・昇進回数。書いていないキャラは Lv1・昇進0)
+      lv: data.lv || {}, promo: data.promo || {}, skillLv: data.skillLv || {}, // キャラの育成(レベル・昇進回数・スキルレベル。書いていないキャラは Lv1・昇進0・スキルLv1)
       farm: { amounts: FARM_AMOUNT, cost: FARM_COST },
       sanity: { v: sanityNow(data.sanity, t), max: SANITY_MAX, regenSec: SANITY_REGEN_SEC, at: data.sanity && typeof data.sanity.v === 'number' && data.sanity.v < SANITY_MAX ? data.sanity.at : null }, // 理性(いまの値。at = 回復を数えはじめた時刻)
       battle: { todayCount: daily, dailyLimit: CONFIG.BATTLE_REWARD_DAILY_LIMIT, rewards: CONFIG.BATTLE_REWARD },
@@ -375,7 +375,7 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       if (r.error) throw new HttpError(400, r.error)
       const upd = r.upd(mats)
       t.set(userRef, { ...upd, updatedAt: FieldValue.serverTimestamp() }, { merge: true })
-      return { lv: upd.lv ? upd.lv[id] : lvOf(data, id), promo: upd.promo ? upd.promo[id] : promoOf(data, id), materials: upd.materials }
+      return { lv: upd.lv ? upd.lv[id] : lvOf(data, id), promo: upd.promo ? upd.promo[id] : promoOf(data, id), skillLv: upd.skillLv ? upd.skillLv[id] : skillOf(data, id), materials: upd.materials }
     })
   }
   app.post('/api/char/levelup', requireAuth, async (req, res) => {
@@ -394,6 +394,18 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       res.json(await growthTx(req.user.uid, id, (data, mats) => {
         const r = promote(data, id, mats)
         return r.error ? r : { upd: (m) => ({ promo: { ...(data.promo || {}), [id]: r.promo }, materials: { ...m, [PROMO_ITEM]: m[PROMO_ITEM] - r.spent } }) }
+      }))
+    } catch (e) { handleError(res, e) }
+  })
+
+  // スキルレベルアップ(スキル強化素材を使う)。上限はキャラクターレベルで決まる(Lv10ごとに+2、最大10)
+  app.post('/api/char/skillup', requireAuth, async (req, res) => {
+    try {
+      const count = Math.max(1, Math.min(100, Math.floor(Number(req.body?.count) || 1)))
+      const id = req.body?.id
+      res.json(await growthTx(req.user.uid, id, (data, mats) => {
+        const r = skillUp(data, id, count, mats)
+        return r.error ? r : { upd: (m) => ({ skillLv: { ...(data.skillLv || {}), [id]: r.skillLv }, materials: { ...m, [SKILL_ITEM]: m[SKILL_ITEM] - r.spent } }) }
       }))
     } catch (e) { handleError(res, e) }
   })
