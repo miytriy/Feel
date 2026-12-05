@@ -941,10 +941,9 @@ function CrestSlots({ state, team, inline = false }) {
   )
 }
 
-// クラス能力の長い枠の記号(墓場=ドクロ / コンボ=重なる斜線)
+// クラス能力の長い枠の記号(墓場=ドクロ。コンボは文字)
 const SkullGlyph = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5c-4.6 0-8 3.2-8 7.5 0 2.4 1.1 4.2 2.8 5.3V19a1 1 0 0 0 1 1h1.7v-2h1.5v2h2v-2h1.5v2h1.7a1 1 0 0 0 1-1v-3.7c1.7-1.1 2.8-2.9 2.8-5.3 0-4.3-3.4-7.5-8-7.5zM8.6 12.4a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8zm6.8 0a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8zM12 13l1.3 2.2h-2.6z" /></svg>
-const ComboGlyph = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20L9 4h3L6 20zm6 0L15 4h3l-6 16zm6 0l6-16h-1.5L14 20z" /></svg>
-const CLASS_GLYPH = { 'コンボ': ComboGlyph, '墓場': SkullGlyph }
+const CLASS_GLYPH = { '墓場': SkullGlyph } // コンボは記号がないので、文字(「コンボ 4」)で出す
 
 // 盤面の横(PC): クレストの丸・クラス能力の長い枠(記号 + 数字)。自分は左下、相手は右上(180°回した並び)
 function SideInfo({ state, team }) {
@@ -959,7 +958,7 @@ function SideInfo({ state, team }) {
       const G = CLASS_GLYPH[c.key]
       return (
         <div key={c.key} data-testid={`class-res-${c.key}`} aria-label={`${c.label} ${c.value}`} title={c.label} style={longBox}>
-          {G ? <span style={{ display: 'grid' }}><G /></span> : <span style={{ color: C.mute, fontSize: 13 }}>{c.label}</span>}
+          {G ? <span style={{ display: 'grid' }}><G /></span> : <span style={{ fontSize: 15 }}>{c.label}</span>}
           <span>{c.value}</span>
         </div>
       )
