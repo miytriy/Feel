@@ -1,3 +1,4 @@
+import { grownStats } from './growthStore.js'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useIsDesktop, C, FONT, DISPLAY } from './ui.js'
 import {
@@ -373,7 +374,8 @@ export const rarityBg = (c) => (c && c.rarity === 'legend' ? RAINBOW : `linear-g
 export const isLeg = (c) => !!(c && c.rarity === 'legend')
 const SI = ({ k }) => <StatIcon stat={k} style={{ fontSize: '1em', verticalAlign: '-0.14em', marginRight: 2 }} />
 const hasMag = (c) => c.skill?.stat === 'mag' || (c.stats.mag || 0) > 0
-const statLine = (c) => c.amulet ? <><SI k="spd" />{c.stats.spd}{c.countdown != null && <> CD {c.countdown}</>}</> : <><SI k="hp" />{c.stats.hp} <SI k="atk" />{c.stats.atk} <SI k="def" />{c.stats.def} <SI k="spd" />{c.stats.spd}{hasMag(c) && <> <SI k="mag" />{c.stats.mag || 0}</>}</>
+const gs = (c) => grownStats(c) || c.stats // レベル・昇進を反映した数字
+const statLine = (c) => c.amulet ? <><SI k="spd" />{gs(c).spd}{c.countdown != null && <> CD {c.countdown}</>}</> : <><SI k="hp" />{gs(c).hp} <SI k="atk" />{gs(c).atk} <SI k="def" />{gs(c).def} <SI k="spd" />{gs(c).spd}{hasMag(c) && <> <SI k="mag" />{gs(c).mag || 0}</>}</>
 
 // ---- 舞台(PC: 1920×1080 / スマホ: 1080×1920)を、画面に収まるように拡大・縮小する ----
 function useStage(W, H) {
@@ -609,7 +611,7 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
             <div key={`p${c.id}`} className="fm-plate" style={{ left: SLOT_POS[i].x - L.pw / 2, top: SLOT_POS[i].y + L.pt, width: L.pw, zIndex: 20, '--rc': tone(c) }}>
               <div className="nm">{c.name}</div>
               <div className="cl">{c.class}</div>
-              <div className="st">{desktop ? statLine(c) : <><SI k="hp" />{c.stats.hp} <SI k="atk" />{c.stats.atk}<br /><SI k="def" />{c.stats.def} <SI k="spd" />{c.stats.spd}{hasMag(c) && <> <SI k="mag" />{c.stats.mag || 0}</>}</>}</div>
+              <div className="st">{desktop ? statLine(c) : <><SI k="hp" />{gs(c).hp} <SI k="atk" />{gs(c).atk}<br /><SI k="def" />{gs(c).def} <SI k="spd" />{gs(c).spd}{hasMag(c) && <> <SI k="mag" />{gs(c).mag || 0}</>}</>}</div>
               <div className="fm-ctl">
                 <button type="button" aria-label="前へ" disabled={i === 0} onClick={() => apply(swapSlots(slots, i, i - 1))}><Tri dir="l" /></button>
                 <button type="button" className="rm" aria-label="外す" onClick={() => { apply(removeChar(slots, i)); if (activeSlot === i) setActiveSlot(null) }}><IconX /></button>

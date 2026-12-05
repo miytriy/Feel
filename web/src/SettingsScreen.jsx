@@ -1,3 +1,4 @@
+import { getGrowthMode, setGrowthMode } from './growthStore.js'
 import { getAllCharsToken, enableAllChars, clearAllChars } from './api.js'
 import { loadSeasonOverride, saveSeasonOverride, seasonAllowed, SEASON_CLASSES } from './seasonOverride.js'
 import { useEffect, useRef, useState } from 'react'
@@ -100,6 +101,8 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
   const [seasonOv, setSeasonOv] = useState(loadSeasonOverride)
   const toggleSeason = (who, c) => setSeasonOv((o) => { const cur = o[who] || []; const next = { ...o, [who]: cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c] }; saveSeasonOverride(next); return next })
   const setSeasonList = (who, list) => setSeasonOv((o) => { const next = { ...o, [who]: list }; saveSeasonOverride(next); return next }) // null=自動 / []=無効(補正なし) / [クラス…]=そのクラスだけ有効
+  const [gmode, setGmode] = useState(getGrowthMode)
+  const pickGmode = (m) => { setGrowthMode(m); setGmode(m) }
   const [leaving, setLeaving] = useState(false)
   const timer = useRef(null)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -117,6 +120,10 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
         { type: 'choice', label: 'ユニットの行動手段がひとつも無いとき、自動でターンを終了する', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.autoEnd === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, autoEnd: k === 'on' }) },
         { type: 'choice', label: '軽い演出(回復・強化・カウントダウンなど)は、終わるのを待たずに次の演出を流す(試験)', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.overlap === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, overlap: k === 'on' }) },
         { type: 'allchars', label: 'カジュアルで全キャラを使う(マスターパスワード)' },
+        ...(unlockLevel >= 2 ? [
+          { type: 'choice', label: '自分のユニットのレベル(最高権限)', options: [{ key: 'normal', label: '育てたレベル' }, { key: 'max', label: '最高レベル(Lv50)に合わせる' }], value: gmode.maxMine ? 'max' : 'normal', onPick: (k) => pickGmode({ ...gmode, maxMine: k === 'max' }) },
+          { type: 'choice', label: '相手(CPU)のユニットのレベル(最高権限)', options: [{ key: 'normal', label: '推奨レベル' }, { key: 'match', label: '味方のレベルに合わせる' }], value: gmode.matchEnemy ? 'match' : 'normal', onPick: (k) => pickGmode({ ...gmode, matchEnemy: k === 'match' }) },
+        ] : []),
         ...(unlockLevel >= 1 || allOn || seasonAllowed() ? [{ type: 'season', who: 'mine', label: 'シーズン補正の付け替え: 自分(マスターパスワード)' }, { type: 'season', who: 'enemy', label: 'シーズン補正の付け替え: 相手(CPU戦・テスト戦のみ)' }] : []),
       ],
       note: 'この端末のブラウザに保存されます。',

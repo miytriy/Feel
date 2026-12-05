@@ -39,6 +39,8 @@ import { IconGem } from './icons.jsx'
 import { loadSettings, saveSettings, cpuDelayOf } from './settings.js'
 import { ALL_CHARACTERS } from './battle/characters/index.js'
 import { setEnhanceLevels } from './enhance.js'
+import { setGrowthData } from './growthStore.js'
+import { recLevelOf } from './growth.js'
 import { ALL_SPELLS } from './battle/spells/index.js'
 import { loadParties, saveParty, getActiveParty, setActiveParty, partyToSlots, partyToSpells, partyCount, putParty, cacheParties, hasAnyParty, normalize as normalizeParties, partiesOf, flatIndex, localIndex } from './battle/parties.js'
 import ErrorBoundary from './ErrorBoundary.jsx'
@@ -79,6 +81,7 @@ const CPU_LEVEL_LIST = CPU_LEVELS.map((l) => ({
   name: `Lv.${l.level}`,
   title: l.name, // 「Lv.1」など
   area: 'CPU戦 ・ 通常戦',
+  recommended: recLevelOf(l.level),
   desc: l.description,
   rule: '相手のキャラクターをすべて倒すと、勝ちです。勝つと、交易石がもらえます(ログイン中のみ・1日5回まで)。CPUのクラスは、毎回ランダムです。',
   rewards: [{ label: '交易石', amount: BATTLE_REWARD[l.level], type: 'gem' }],
@@ -89,6 +92,7 @@ export default function App() {
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [me, setMe] = useState(null)
+  setGrowthData(me) // 育成(Lv・昇進・スキルLv): ゲーム内のどこでも反映
   setEnhanceLevels(me && me.enh) // 署名の強化レベル(戦闘に入るとき、ステータスに反映される)
   const [busy, setBusy] = useState(false)
   const [results, setResults] = useState(null)
@@ -495,7 +499,7 @@ export default function App() {
     const st = farmStageOf(farmStage) || FARM_STAGES[0]
     const san = me && me.sanity ? me.sanity.v : null
     const farmLevels = FARM_LEVELS.map((n) => ({
-      id: `lv${n}`, num: n, name: `Lv.${n}`, title: st.name, area: '周回 ・ 試験空間',
+      id: `lv${n}`, num: n, name: `Lv.${n}`, title: st.name, area: '周回 ・ 試験空間', recommended: recLevelOf(n),
       desc: st.desc,
       rule: user
         ? `CPU戦のLv.${n}と同じ強さの相手と戦います。勝つと、${dropsText(st.drops[n])}がもらえます(挑戦回数の制限なし。1回につき理性 ${FARM_COST[n]} を使います${san != null ? `。いまの理性 ${san}` : ''})。`
@@ -604,7 +608,6 @@ export default function App() {
           format={cpuRun.format || 'rotation'}
           levelInit={cpuRun.level}
           teamInit={cpuRun.team}
-          growthData={me}
           spellsInit={cpuRun.spells}
           testInit={cpuRun.test || null}
           dptMode={cpuRun.dpt || null}

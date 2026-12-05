@@ -60,7 +60,7 @@ export function buildTeam(reg, team, { owned = null, enh = {}, format = reg.rota
   if (!sv.ok) return { error: sv.reason }
   // 部位つき遺物: 画面から届いた中身は使わず、サーバーに保存してある、そのユーザーの装備だけを反映する
   const withPieces = (d) => { const p = relicData && reg.rotations.relicAllowedIn(format) ? piecesOf(relicData, d.id) : []; return p.length ? { ...d, relicPieces: p } : d }
-  const withGrowth = (d) => (relicData ? { ...d, growth: growthOf(relicData, d.id) } : d) // 育成(Lv・昇進・スキルLv)。ログインしていない人は、カードの数字のまま
+  const withGrowth = (d) => (d.stats && !d.amulet ? { ...d, growth: growthOf(relicData, d.id) } : d) // 育成(Lv・昇進・スキルLv)。ログインしていない人は Lv1・昇進0回(どこでも同じルール)
   return { defs: chars.map((d) => reg.enhance.enhanceDef(withGrowth(withPieces(withRelic(d))), enh[d.id] || 0)), spells, chars }
 }
 

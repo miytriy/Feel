@@ -26,7 +26,7 @@ import { CommentaryOverlay, collectHistory, addHistory, emptyHistory } from './B
 import { useIsDesktop, C as BASE, alpha, DISPLAY, useRemembered } from './ui.js'
 import { StatIcon } from './icons.jsx'
 import { withRelicPieces } from './relicInv.js'
-import { growthOf } from './growth.js'
+import { withGrowth, withEnemyGrowth } from './growthStore.js'
 import { ME, OPP, setMe, winnerView } from './perspective.js'
 import { VanishFx, VANISH_BASE_MS } from './VanishFx.jsx'
 import { useHotkey } from './keys.js'
@@ -1535,7 +1535,7 @@ function DptLive({ stats, round, onReset }) {
   )
 }
 
-export default function BattleScreen({ format = 'rotation', settingsView = null, onExit, cpuDelay = 700, rewardApi: rewardApiProp = null, partyApi = null, levelInit = null, teamInit = null, spellsInit = null, onBackLevel = null, onBackTeam = null, online = null, testInit = null, dptMode = null, growthData = null }) {
+export default function BattleScreen({ format = 'rotation', settingsView = null, onExit, cpuDelay = 700, rewardApi: rewardApiProp = null, partyApi = null, levelInit = null, teamInit = null, spellsInit = null, onBackLevel = null, onBackTeam = null, online = null, testInit = null, dptMode = null }) {
   // online(対人戦): { client, side, opp, init(サーバーが決めた最初の状態), left, turnMs }。サーバーが審判で、行動はサーバーに送り、返ってきた状態を再生する
   if (online) setMe(online.side); else setMe('A')
   const rewardApi = testInit ? null : rewardApiProp // テスト戦(検証用): 報酬も戦績も、記録しない
@@ -1892,9 +1892,9 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     setFeed([])
     setSideLog([])
     setFlagFx({})
-    const cpuTeam = testInit ? testInit.team : buildCpuTeam(ALL_CHARACTERS, cpuChars, Math.random, level, ALL_SPELLS) // Lv.5以上は、シナジーのある編成。テスト戦は、自分で選んだ相手のチーム
+    const cpuTeam = testInit ? testInit.team : withEnemyGrowth(buildCpuTeam(ALL_CHARACTERS, cpuChars, Math.random, level, ALL_SPELLS), level, team) // Lv.5以上は、シナジーのある編成。テスト戦は、自分で選んだ相手のチーム
     const cpuSpells = testInit ? testInit.spells : level >= SPELL_LEVEL ? buildCpuSpells(ALL_SPELLS, cpuTeam, Math.random, level) : [] // Lv.5以上のCPUは、編成に合う強いスペルを持つ
-    const first = createBattle(team.map((d) => enhanceDef(growthData && !testInit && !dptMode ? { ...withRelicPieces(d, format), growth: growthOf(growthData, d.id) } : withRelicPieces(d, format))), cpuTeam, { catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG, pool: ownedPool(cpuChars), spells: { A: spellSet, B: cpuSpells }, keepTurn: { [ME]: loadSettings().autoEnd === false }, season: seasonOpts() })
+    const first = createBattle(team.map((d) => enhanceDef(withGrowth(withRelicPieces(d, format)))), cpuTeam, { catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG, pool: ownedPool(cpuChars), spells: { A: spellSet, B: cpuSpells }, keepTurn: { [ME]: loadSettings().autoEnd === false }, season: seasonOpts() })
     { const seed = newSeed(); replayRef.current = testInit || dptMode ? null : { seed, eng: seededRng(seed), init: packInit(first), actions: [] } }
     statsRef.current = newStats()
     const firstActor = first.units.find((u) => u.uid === first.active)

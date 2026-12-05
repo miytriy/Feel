@@ -138,3 +138,16 @@ export const speedRate = (promo) => { const t = Math.max(1, Math.min(SPEED_MAX_T
 export const skillRate = (skillLv) => SKILL_RATES[Math.max(1, Math.min(MAX_SKILL_LV, Math.floor(Number(skillLv) || MAX_SKILL_LV))) - 1] / 100
 // 育成の数字(def.growth)を作る: { lv, promo, skillLv }。書いていなければ Lv1・昇進0・スキルLv1
 export const growthOf = (data, id) => ({ lv: lvOf(data, id), promo: promoOf(data, id), skillLv: skillOf(data, id) })
+
+// 育成の割合を、ステータスに当てはめる(戦闘・編成画面・人事で、同じ計算を使う)。魔力は、持っているキャラだけ
+export function growStats(stats, gr) {
+  if (!stats || !gr) return stats
+  const r = statRate(gr.lv), sr = speedRate(gr.promo)
+  const o = { ...stats }
+  for (const k of ['hp', 'atk', 'mag', 'def']) if (o[k]) o[k] = Math.round(o[k] * r)
+  if (o.spd) o.spd = Math.round(o.spd * sr * 100) / 100
+  return o
+}
+// 相手(CPU)のキャラのレベル: 試験空間・CPU戦の推奨レベル(CPU Lv.n = 推奨 Lv.10×n。仮)。昇進とスキルLvは、そのレベルで届く最大
+export const recLevelOf = (cpuLevel) => Math.max(START_LEVEL, Math.min(maxLevel(), 10 * (Math.floor(Number(cpuLevel)) || 1)))
+export const growthAtLevel = (lv) => { const l = Math.max(START_LEVEL, Math.min(maxLevel(), Math.floor(Number(lv)) || START_LEVEL)); return { lv: l, promo: Math.min(MAX_PROMO, Math.ceil(l / LEVEL_STEP) - 1), skillLv: skillCap(l) } }

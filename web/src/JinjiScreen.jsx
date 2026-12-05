@@ -11,6 +11,7 @@ import { itemName } from './farm.js'
 import { RELIC_PARTS, PART_IDS, RELIC_RARITIES, RELIC_STATS, relicLines, relicTotals, statText, applyRelics } from './battle/relicRules.js'
 import { ENHANCE_STEP } from './enhance.js'
 import { unlockLevel } from './unlock.js'
+import { grownStats } from './growthStore.js'
 import { RARITY, fold, collectRelated } from './CodexScreen.jsx'
 import { Emblem, hash } from './emblem.jsx'
 import { artOf, useArtStatus } from './charArt.jsx'
@@ -422,7 +423,7 @@ function Tiles({ cols, rows, close }) {
 
 // 能力値の内訳: 基礎(キャラ本来の値)と、強化・セット遺物・部位つき遺物で足されている分(extra)。バトルに出るときの計算(engine.js)と同じ順
 function statBreakdown(c, pieces, enhLv) {
-  const s = c.stats
+  const s = grownStats(c) || c.stats // レベル・昇進を反映した基礎(engine.js が育成を先に反映するのと同じ)
   const base = { hp: s.hp, atk: s.atk, def: s.def, spd: s.spd, mag: s.mag ?? 0, critRate: s.critRate ?? 5, critDmg: s.critDmg ?? 50, dmgResist: s.dmgResist ?? 0, physUp: 0, magUp: 0, healUp: 0, effHit: 0 }
   const f = { ...base }
   if (enhLv > 0 && !c.amulet) for (const k of ['hp', 'atk', 'def', 'spd']) f[k] += enhLv * ENHANCE_STEP
@@ -836,7 +837,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
   const infoPos = desktop ? { left: 120, top: 310 } : {}
 
   const showStat = (k) => {
-    const v = c.stats[k]
+    const v = (grownStats(c) || c.stats)[k]
     return v ?? STAT_DEFAULT[k] ?? null
   }
 
@@ -855,7 +856,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
       <div className="jp-bar tap" data-testid="jp-stat-open" role="button" tabIndex={0} onClick={() => setStatOpen(true)} onKeyDown={(e) => { if (e.key === 'Enter') setStatOpen(true) }}>能力値<em>詳細 ›</em></div>
       <div className="jp-stats tap" role="button" tabIndex={0} onClick={() => setStatOpen(true)}>
         {['atk', 'hp', 'def', 'spd'].map((k) => (
-          <div key={k}><div className="ic"><StatIcon stat={k} /></div><small>{STAT_LABEL[k]}</small><b>{c.stats[k]}{sb[k].extra ? <u>{sb[k].extra > 0 ? '+' : ''}{sb[k].extra}</u> : null}</b></div>
+          <div key={k}><div className="ic"><StatIcon stat={k} /></div><small>{STAT_LABEL[k]}</small><b>{sb[k].base}{sb[k].extra ? <u>{sb[k].extra > 0 ? '+' : ''}{sb[k].extra}</u> : null}</b></div>
         ))}
       </div>
       <div className="jp-mini">

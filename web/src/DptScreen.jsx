@@ -3,6 +3,7 @@ import { C, FONT, DISPLAY, useRemembered } from './ui.js'
 import { ScreenHeader } from './chrome.jsx'
 import { measureMany, enemyDef, DPT_DEFAULTS, DUMMY_BASE } from './dpt.js'
 import { enhanceDef } from './enhance.js'
+import { withGrowth } from './growthStore.js'
 import { withRelicPieces } from './relicInv.js'
 import { ALL_CHARACTERS, charById } from './battle/characters/index.js'
 import { ARTIFACT_CATALOG } from './battle/artifact/index.js'
@@ -98,7 +99,7 @@ export default function DptScreen({ team, spells = [], format = 'rotation', onCh
     try {
       const real = ALL_CHARACTERS.filter((c) => !isTestChar(c))
       const r = await measureMany({
-        team: (team || []).filter(Boolean).map((d) => enhanceDef(withRelicPieces(d, format))), spells, pool: real, catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG,
+        team: (team || []).filter(Boolean).map((d) => enhanceDef(withGrowth(withRelicPieces(d, format)))), spells, pool: real, catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG,
         enemies: enemies.map((e) => enemyDef(e, charById)), enemyAttack: !!opts.enemyAttack, enemyLevel: opts.enemyLevel, refill: opts.refill !== false, rounds: opts.rounds, level: opts.level,
         onProgress: (r0) => setProg(r0), isCancelled: () => cancelRef.current,
       }, opts.runs || 1)
