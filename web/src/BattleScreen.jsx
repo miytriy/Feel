@@ -560,7 +560,7 @@ function CountBadge({ kind, value: target, big, hold = 0 }) {
   )
 }
 
-export function UnitCard({ unit, active, selected, checked = false, selectable, lift = true, inspected, onClick, onFocusCard, big = false, fx = null, hl = false, tick = 0, loss = 0, role = null, flagTick = 0 }) {
+export function UnitCard({ unit, active, selected, checked = false, selectable, lift = true, inspected, onClick, onFocusCard, onDragStart = null, big = false, fx = null, hl = false, tick = 0, loss = 0, role = null, flagTick = 0 }) {
   // 破壊: HPの数字とバーが、同じ速さで0へ減っていく。消滅: HPは減らないので、消える直前の値のまま(0にしない)
   const lastHp = useRef(unit.hp)
   if (unit.alive) lastHp.current = unit.hp
@@ -622,7 +622,10 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       aria-label={unit.name}
       onClick={onClick}
       onFocus={onFocusCard}
+      onPointerDown={onDragStart || undefined}
+      data-draggable={onDragStart ? '1' : undefined}
       style={{
+        ...(onDragStart ? { touchAction: 'none', cursor: 'grab' } : null), // いま動くユニット: 相手へドラッグして攻撃(スマホで、ドラッグ中に画面が動かないように)
         minWidth: 0, boxSizing: 'border-box', padding: big ? 10 : 4, ...(big ? { minHeight: 112 } : { height: 106, overflow: 'visible' }), // 戦闘画面が動かないように、スマホ幅のカードは高さを固定 borderRadius: big ? 10 : 8, fontSize: big ? 13 : 10, lineHeight: 1.3,
         background: C.card,
         borderRadius: big ? 9 : 7, // 黄色い光(inset -3 / 角丸 12・10)と同じ中心の丸み。レア度の枠・破壊の光は inherit で追従
@@ -999,9 +1002,9 @@ const LogGlyph = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="cur
 
 function Row({ title, color, children, big = false, extra = null, tight = false }) {
   return (
-    <div style={{ marginTop: big ? 0 : tight ? 4 : 10 }}>
+    <div style={{ marginTop: big ? 0 : tight ? 4 : 10, ...(big ? { height: '100%' } : null) }}>
       {(title || extra) && <div style={{ fontSize: big ? 13 : 11, color, fontWeight: 700, marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>{title}{extra}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: big ? 10 : 4 }}>{children}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: big ? 10 : 4, ...(big ? { height: '100%' } : null) }}>{children}</div>
     </div>
   )
 }
@@ -1051,7 +1054,7 @@ function SelInfoPanel({ uid, big = false, children }) {
     return () => window.removeEventListener('resize', measure)
   }, [uid])
   return (
-    <div data-testid="sel-info" data-side={side} style={{ position: 'fixed', top: big ? 136 : 160, [side]: big ? 16 : 6, zIndex: 10, width: big ? 360 : 'min(300px, 64vw)', maxHeight: big ? 'calc(100vh - 110px)' : '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }} className="no-sb">
+    <div data-testid="sel-info" data-side={side} style={{ position: 'fixed', top: big ? 280 : 160, [side]: big ? 16 : 6, zIndex: 10, width: big ? 360 : 'min(300px, 64vw)', maxHeight: big ? 'calc(100vh - 300px)' : '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }} className="no-sb">
       {children}
     </div>
   )
@@ -1649,11 +1652,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (!fitOn) return undefined
     const calc = () => {
       const p = panelRef.current, b = boardRef.current
-      if (!p || !b) return
+      if (!b) return
       const heightAt = (v) => { b.style.setProperty('--fit', String(v)); return b.getBoundingClientRect().height }
       const top = b.getBoundingClientRect().top + window.scrollY
       const wrapBottom = desktop ? 28 : 12
-      const avail = window.innerHeight - top - p.offsetHeight - wrapBottom - 8
+      const avail = window.innerHeight - top - (p ? p.offsetHeight : 0) - wrapBottom - 8
       const full = heightAt(1)
       let s = 1
       if (full > avail) {
@@ -1965,6 +1968,59 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (!selected || !selectableSet.includes(selected)) return
     act(mode ? { type: 'trait', trait: mode, target: selected } : { type: 'skill', target: selected })
   }
+  // ドラッグで攻撃: いま動く自分のユニットから、相手のユニットへ線を引いて離すと、スキルを使う(特性の対象選びも同じ)
+  const canDrag = playerTurn && !!actor && !choosing && !isAccel && !modePicking && !confirming && selectableSet.length > 0
+  const [actorHidden, setActorHidden] = useState(false) // 空いている所をタップして、いま動くユニットの情報パネルを閉じた
+  useEffect(() => { setActorHidden(false) }, [state && state.active])
+  const dragCtx = useRef(null)
+  dragCtx.current = { selectableSet, mode, act }
+  const arrowRef = useRef(null), arrowPath = useRef(null), arrowHead = useRef(null)
+  const dragSuppress = useRef(0) // ドラッグが終わった直後のクリックは、カードの選択として扱わない
+  const cardAt = (x, y) => { // その位置にあるカード(上に情報パネルなどが重なっていても、その下のカードを拾う)
+    for (const t of document.elementsFromPoint(x, y)) { const c = t.closest ? t.closest('[data-uid]') : null; if (c) return c }
+    return null
+  }
+  const startDrag = (e, u) => {
+    if (e.button != null && e.button !== 0) return
+    const el = e.currentTarget
+    const r0 = el.getBoundingClientRect()
+    const ox = r0.left + r0.width / 2, oy = r0.top + r0.height / 2
+    const sx = e.clientX, sy = e.clientY
+    let moving = false, over = null
+    const clearOver = () => { if (over) { over.removeAttribute('data-dragover'); over = null } }
+    const draw = (x, y, ok) => {
+      const p = arrowPath.current, h = arrowHead.current, svg = arrowRef.current
+      if (!p || !svg) return
+      svg.style.opacity = '1'
+      const dx = x - ox, dy = y - oy, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len
+      const col = ok ? '#ffd23a' : '#ffffff'
+      p.setAttribute('d', `M${ox} ${oy} L${x} ${y}`); p.setAttribute('stroke', col)
+      h.setAttribute('d', `M${x} ${y} L${x - ux * 18 - uy * 9} ${y - uy * 18 + ux * 9} L${x - ux * 18 + uy * 9} ${y - uy * 18 - ux * 9} Z`); h.setAttribute('fill', col)
+    }
+    const move = (ev) => {
+      if (!moving && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return
+      moving = true
+      const card = cardAt(ev.clientX, ev.clientY)
+      const ok = !!card && dragCtx.current.selectableSet.includes(card.getAttribute('data-uid'))
+      if (over !== (ok ? card : null)) { clearOver(); if (ok) { over = card; card.setAttribute('data-dragover', '1') } }
+      draw(ev.clientX, ev.clientY, ok)
+    }
+    const end = (ev) => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end)
+      if (arrowRef.current) arrowRef.current.style.opacity = '0'
+      clearOver()
+      if (!moving) return // 動かさなかった: ふつうのタップ(情報パネルを出す)
+      dragSuppress.current = Date.now()
+      if (ev.type === 'pointercancel') return
+      const card = cardAt(ev.clientX, ev.clientY)
+      const uid = card && card.getAttribute('data-uid')
+      const c = dragCtx.current
+      if (!uid || !c.selectableSet.includes(uid)) return
+      setSelected(uid); setInspect(uid)
+      c.act(c.mode ? { type: 'trait', trait: c.mode, target: uid } : { type: 'skill', target: uid })
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end)
+  }
   const handleAccel = () => {
     if (!accelActs.length) return
     if (accelActs.every((a) => a.target == null)) return act(accelActs[0])
@@ -1978,6 +2034,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     setInspect(u.uid)
   }
   const handleCard = (u) => {
+    if (Date.now() - dragSuppress.current < 350) return // ドラッグの直後のクリックは無視
     if (playerTurn && choosing && selectableSet.includes(u.uid)) {
       if (pickList.includes(u.uid)) { setPicks(pickList.slice(0, pickList.indexOf(u.uid))); return } // 選んだユニットをもう一度タップ: 選びをやめる(そのあとに選んだものも、選び直し)
       const next = [...pickList, u.uid]
@@ -2186,7 +2243,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const shown = (u) => u.field === 'summon' && (u.alive || dyingUids.has(u.uid))
   const enemySummons = view.units.filter((u) => u.team !== ME && shown(u))
   const playerSummons = view.units.filter((u) => u.team === ME && shown(u))
-  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: desktop ? 84 : 106, minHeight: desktop ? 84 : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }}>召喚物なし</div>) // 召喚物がいなくても場所は空けておく(画面が動かないように)
+  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: desktop ? '100%' : 106, minHeight: desktop ? 84 : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }}>召喚物なし</div>) // 召喚物がいなくても場所は空けておく(画面が動かないように)
   const resultText = state.winner === ME ? '勝利!' : state.winner === 'A' || state.winner === 'B' ? '敗北…' : '引き分け'
   const inspected = inspect && inspect !== selected ? getUnit(state, inspect) : null // 選択中の相手は、操作パネルに詳しく出すので、ここでは重ねて出さない
   const modeTrait = mode ? actor.traits.find((t) => t.id === mode) : null
@@ -2225,6 +2282,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       inspected={u.uid === inspect}
       onClick={() => handleCard(u)}
       onFocusCard={() => handleFocus(u)}
+      onDragStart={canDrag && u.uid === actor.uid ? (e) => startDrag(e, u) : null}
       big={desktop}
     />
     )
@@ -2320,17 +2378,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   })()
   // 選択したユニットの性能メモ: 左上か右上。選んだユニットと重ならない側に出す
   // 性能メモは常に1つだけ。最後にタップしたユニット(なければ選択中のユニット)のものを出す
-  const infoUnit = (inspect && getUnit(state, inspect)) || selectedUnit
-  const selInfo = infoUnit && (
-    <SelInfoPanel uid={infoUnit.uid} big={desktop}>
-      {infoUnit.uid === selected
-        ? <TargetInfo unit={infoUnit} expected={expectedDmg} loss={lossShown} big={desktop} />
-        : <InspectBox unit={infoUnit} big={desktop} />}
-    </SelInfoPanel>
-  )
   const panelInner = (
     <>
-      <div style={{ textAlign: 'right', marginBottom: 4 }}><button type="button" data-testid="toggle-desc" onClick={toggleDesc} style={{ border: `1px solid ${C.line}`, background: 'transparent', color: C.mute, borderRadius: 999, padding: '1px 10px', fontSize: 11, cursor: 'pointer' }}>{showDesc ? '説明を隠す' : '説明を見る'}</button></div>
         {state.winner && !playing ? (
           <div>
             <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>{resultText}</div>
@@ -2406,8 +2455,12 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
             )}{' '}
             <button onClick={() => act({ type: 'endTurn' })} style={buttonStyle(false, false)}>見送る</button>
           </div>
-        ) : (
-          <div style={desktop ? undefined : { display: 'contents' }}>
+        ) : null}
+    </>
+  )
+  // 自分の番の操作(特性・進化・攻撃ボタン): 操作パネルはなくした。自分のユニットの情報パネルの一番下に出す
+  const normalInner = () => (
+          <div>
             <div style={{ fontSize: 13, marginBottom: 6 }}>
               <b>{actor.name}</b> の番: スキル「{actor.skill.name}」({TYPE_LABEL[actor.skill.type]}){actor.doubleSkill ? ` ・1ターンに2回(2回目はMP${actor.doubleSkill.mpCost})${(actor.skillsThisTurn || 0) >= 1 ? ' ・1回目は済み' : ''}` : ''}
             </div>
@@ -2470,24 +2523,50 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                     : '上の「相手」から攻撃する相手をタップ'}
             </div>
 
-            <div style={desktop ? undefined : { position: 'sticky', bottom: -10, background: C.card, padding: '6px 0 2px', marginTop: 4 }}>
+            <div style={{ marginTop: 4 }}>
             {(mode || skillTargets.length > 0) && (
               <button data-testid="attack-go" onClick={handleConfirm} disabled={!selected || !selectableSet.includes(selected)} style={buttonStyle(true, !selected || !selectableSet.includes(selected))}>
                 {mode ? `${modeTrait?.name}を使う` : '攻撃する'}
               </button>
             )}{' '}
-            {mode && <button onClick={() => { setMode(null); setSelected(null) }} style={buttonStyle(false, false)}>やめる</button>}{' '}
-            {canEnd && !mode && <button data-testid="end-turn" onClick={() => act({ type: 'endTurn' })} style={buttonStyle(skillTargets.length === 0, false)}>ターン終了</button>}
+            {mode && <button onClick={() => { setMode(null); setSelected(null) }} style={buttonStyle(false, false)}>やめる</button>}
             </div>
+            <div style={{ textAlign: 'right', marginTop: 6 }}><button type="button" data-testid="toggle-desc" onClick={toggleDesc} style={{ border: `1px solid ${C.line}`, background: 'transparent', color: C.mute, borderRadius: 999, padding: '1px 10px', fontSize: 11, cursor: 'pointer' }}>{showDesc ? '説明を隠す' : '説明を見る'}</button></div>
           </div>
-        )}
-    </>
+  )
+  // 自分のユニット(いま動くユニット)の情報パネルには、特性・進化・攻撃ボタンを出す。選んだ相手の情報パネルには、攻撃ボタンだけ出す
+  const showPrompt = !!(choosing || isAccel || modePicking || confirming) && !state.winner && !playing && !cpuTurn
+  const infoUnit = (inspect && getUnit(state, inspect)) || selectedUnit || (desktop && playerTurn && !showPrompt && !actorHidden && actor ? actor : null) // スマホは、盤面を隠さないよう、自分のユニットをタップしたときだけ
+  const actionsHere = playerTurn && !showPrompt && infoUnit && (infoUnit.uid === actor.uid ? normalInner() : (mode || skillTargets.length > 0) && infoUnit.uid === selected ? (
+    <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <button data-testid="attack-go" onClick={handleConfirm} disabled={!selected || !selectableSet.includes(selected)} style={buttonStyle(true, !selected || !selectableSet.includes(selected))}>{mode ? `${modeTrait?.name}を使う` : '攻撃する'}</button>
+      {mode && <button aria-label="戻る" onClick={() => { setMode(null); setSelected(null) }} style={buttonStyle(false, false)}>やめる</button>}
+    </div>
+  ) : null)
+  const selInfo = infoUnit && (
+    <SelInfoPanel uid={infoUnit.uid} big={desktop}>
+      {infoUnit.uid === selected
+        ? <TargetInfo unit={infoUnit} expected={expectedDmg} loss={lossShown} big={desktop} />
+        : <InspectBox unit={infoUnit} big={desktop} />}
+      {actionsHere}
+    </SelInfoPanel>
+  )
+  // ターン終了: 小さなボタン(PCは自分のキャラの段の右、スマホは右下)。キーボードの Space もこのボタンを押す
+  const endBtn = playerTurn && canEnd && !mode && !showPrompt && (
+    <button type="button" data-testid="end-turn" data-keep="1" onClick={() => act({ type: 'endTurn' })} style={{ ...buttonStyle(skillTargets.length === 0, false), whiteSpace: 'nowrap', ...(desktop ? null : { position: 'fixed', right: 10, bottom: 'calc(10px + env(safe-area-inset-bottom))', zIndex: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.5)' }) }}>ターン終了</button>
+  )
+  // 選ぶ場面(対象・モード・使う/使わない・アクセラレート)だけ、小さな枠を下に出す(終わると消える)
+  const promptCard = showPrompt && (
+    <div data-keep="1" data-testid="prompt-card" className="no-sb" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 'calc(12px + env(safe-area-inset-bottom))', zIndex: 12, width: 'min(560px, calc(100vw - 20px))', maxHeight: '40vh', overflowY: 'auto', boxSizing: 'border-box', padding: 12, borderRadius: 10, background: C.card, border: `1px solid ${C.line}`, boxShadow: '0 6px 24px rgba(0,0,0,0.55)' }}>
+      {panelInner}
+    </div>
   )
   // 空いている所(カード・ボタン・性能メモ・操作バー以外)をタップすると、選択と性能メモを消す
   const dismissInfo = (e) => {
     if (e.target.closest('[data-uid], button, a, input, select, label, [data-testid="sel-info"], [data-keep], [role="dialog"]')) return
     if (selected) setSelected(null)
     if (inspect) setInspect(null)
+    if (!selected && !inspect) setActorHidden(true) // 何も選んでいないときの空きタップ: いま動くユニットの情報パネルも閉じる
   }
   const speedBar = null // スキップボタンは廃止(再生の速さは固定)
   const nameOf = (uid) => state.units.find((u) => u.uid === uid)?.name ?? ''
@@ -2545,6 +2624,12 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   ]
   const overlays = (
     <>
+      {createPortal(
+        <svg ref={arrowRef} data-testid="drag-arrow" aria-hidden="true" style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 3000, opacity: 0, willChange: 'opacity' }}>
+          <path ref={arrowPath} d="" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeDasharray="2 9" />
+          <path ref={arrowHead} d="" fill="#fff" />
+          <style>{'[data-dragover="1"]{outline:3px solid #ffd23a;outline-offset:2px}'}</style>
+        </svg>, document.body)}
       {netBanner && <div data-testid="pvp-net" style={{ position: 'fixed', top: 8, left: '50%', transform: 'translateX(-50%)', zIndex: 200, padding: '6px 14px', borderRadius: 999, background: 'rgba(20,20,28,.88)', color: '#fff', fontSize: 13, pointerEvents: 'none' }}>{netBanner}</div>}
       {!online && intro && <StageIntro level={level} levelInfo={levelInfo} cpuChars={cpuChars} first={introFirst} onClose={() => { setIntro(false); setIntroFirst(false); if (introFirst && !startShownRef.current) { startShownRef.current = true; setStartFx(true) } }} />}
       {play && groupEvs.some((x) => x.type === 'evolveReady') && <EvolveReadyFx key={`er-${play.i}`} />}
@@ -2592,8 +2677,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         <ActionBar state={view} big avFx={avFx} />
         {selInfo}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', paddingRight: 4, boxSizing: 'border-box' }}>
-            <div data-testid="desk-board" style={{ display: 'grid', gridTemplateColumns: 'minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
+          <div className="no-sb" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', margin: '0 auto', paddingRight: 4, boxSizing: 'border-box' }}>
+            <div data-testid="desk-board" style={{ flex: '1 0 auto', display: 'grid', gridTemplateColumns: '156px minmax(0, 1fr) 156px', gridTemplateRows: 'minmax(112px, 1.25fr) minmax(84px, 1fr) minmax(84px, 1fr) minmax(112px, 1.25fr)', columnGap: 14, rowGap: 10, alignItems: 'stretch' }}>
               {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
               <div style={{ gridColumn: 1, gridRow: 1 }}><RailButton label="ポーズ" testid="rail-pause" onClick={() => { if (!leaveAsk) setMenuOpen(true) }}><PauseGlyph /></RailButton></div>
               <div style={{ gridColumn: 1, gridRow: 2 }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
@@ -2607,13 +2692,12 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
               <div style={{ gridColumn: 3, gridRow: 1, alignSelf: 'start' }}><SideInfo state={view} team={OPP()} /></div>
               <div style={{ gridColumn: 3, gridRow: 2, alignSelf: 'center', justifySelf: 'start' }}><MpOval state={view} team={OPP()} /></div>
               <div style={{ gridColumn: 3, gridRow: 3, alignSelf: 'center', justifySelf: 'start', marginTop: 4 }}><MpOval state={view} team={ME} /></div>
+              <div style={{ gridColumn: 3, gridRow: 4, alignSelf: 'end', justifySelf: 'start' }}>{endBtn}</div>
             </div>
             {spellsBlock}
             {artifactBlock}
           </div>
-          <div data-keep="1" className="no-sb" style={{ flex: '0 0 auto', maxHeight: '34vh', overflowY: 'auto', width: '100%', maxWidth: 1100, margin: '0 auto', boxSizing: 'border-box', padding: 14, borderRadius: 10, background: C.card, border: `1px solid ${C.line}`, fontSize: 14 }}>
-            {panelInner}
-          </div>
+          {promptCard}
         </div>
       </div>
     )
@@ -2647,9 +2731,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
 
       <div style={{ flex: 1, minHeight: 10 }} />
       {wikiOverlay}
-      <div ref={panelRef} data-keep="1" className="no-sb" style={{ position: 'sticky', bottom: 0, zIndex: 9, margin: '0 -12px', padding: '6px 12px calc(6px + env(safe-area-inset-bottom))', height: 'min(168px, 30vh)', boxSizing: 'border-box', overflowY: 'auto', background: C.card, borderTop: `2px solid ${C.line}`, boxShadow: '0 -4px 12px rgba(31,42,68,0.12)' }}>
-        {panelInner}
-      </div>
+      {promptCard}
+      {endBtn}
     </div>
   )
 }
