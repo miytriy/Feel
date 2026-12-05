@@ -21,23 +21,26 @@ const EXP_DROPS = {
   5: { exp3: 1, exp2: 1, exp1: 2, credit: 3000 }, // 27,000 EXP(+確率で上級1個)
 }
 export const EXP_BONUS = { 5: { item: 'exp3', n: 1, p: 0.1 } } // Stage V の追加ドロップ。確率 p は仮
+// 試験空間・昇進素材(難易度 I〜V): 確定ドロップ + 追加の確率ドロップ(+1個)。期待値は 1.3 / 1.7 / 2.2 / 2.6 / 3.2 個
+const PROMO_DROPS = { 1: { promo: 1, credit: 1000 }, 2: { promo: 1, credit: 1500 }, 3: { promo: 2, credit: 2000 }, 4: { promo: 2, credit: 2500 }, 5: { promo: 3, credit: 3000 } }
+export const PROMO_BONUS = { 1: { item: 'promo', n: 1, p: 0.3 }, 2: { item: 'promo', n: 1, p: 0.7 }, 3: { item: 'promo', n: 1, p: 0.2 }, 4: { item: 'promo', n: 1, p: 0.6 }, 5: { item: 'promo', n: 1, p: 0.2 } }
 // ★ スキル・昇進・武器のステージのドロップは、仮の数字(経験値だけ、数字をもらっている)
 const CREDIT_BY_LEVEL = { 1: 1000, 2: 1500, 3: 2000, 4: 2500, 5: 3000 }
 const SKILL_DROPS = { 1: { skill1: 3 }, 2: { skill1: 5 }, 3: { skill2: 3 }, 4: { skill2: 5 }, 5: { skill3: 3 } }
 export const FARM_STAGES = [
   { id: 'exp', cat: 'agent', name: '試験空間・経験値', desc: 'キャラクターの経験値素材(初級・中級・上級)を獲得できます。', drops: EXP_DROPS },
-  { id: 'promo', cat: 'agent', name: '試験空間・昇進素材', desc: 'キャラクターの昇進素材を獲得できます。', drops: Object.fromEntries(Object.keys(CREDIT_BY_LEVEL).map((l) => [l, { promo: ({ 1: 3, 2: 5, 3: 8, 4: 12, 5: 18 })[l], credit: CREDIT_BY_LEVEL[l] }])) },
+  { id: 'promo', cat: 'agent', name: '試験空間・昇進素材', desc: 'キャラクターの昇進素材(全キャラクター共通)を獲得できます。', drops: PROMO_DROPS },
   { id: 'skill', cat: 'agent', name: '試験空間・スキル強化', desc: 'スキル素材(初級・中級・上級)を獲得できます。', drops: Object.fromEntries(Object.keys(SKILL_DROPS).map((l) => [l, { ...SKILL_DROPS[l], credit: CREDIT_BY_LEVEL[l] }])) },
   { id: 'wexp', cat: 'weapon', name: '試験空間・武器経験値', desc: '武器の経験値素材を獲得できます。', drops: Object.fromEntries(Object.keys(CREDIT_BY_LEVEL).map((l) => [l, { wexp: ({ 1: 3, 2: 5, 3: 8, 4: 12, 5: 18 })[l], credit: CREDIT_BY_LEVEL[l] }])) },
   { id: 'wbreak', cat: 'weapon', name: '試験空間・武器突破', desc: '武器突破の素材を獲得できます。', drops: Object.fromEntries(Object.keys(CREDIT_BY_LEVEL).map((l) => [l, { wbreak: ({ 1: 3, 2: 5, 3: 8, 4: 12, 5: 18 })[l], credit: CREDIT_BY_LEVEL[l] }])) },
 ]
-// 1周で、実際にもらえるもの { 素材id: 個数 }(rand は 0以上1未満の乱数。テストで差し替える)
+// 1周で、実際にもらえるもの(確定 + 確率の追加) { 素材id: 個数 }(rand は 0以上1未満の乱数。テストで差し替える)
 export function farmDrops(stageId, level, rand = Math.random) {
   const st = FARM_STAGES.find((x) => x.id === stageId)
   const base = st?.drops?.[Number(level)]
   if (!base) return {}
   const out = { ...base }
-  const b = stageId === 'exp' ? EXP_BONUS[Number(level)] : null
+  const b = stageId === 'exp' ? EXP_BONUS[Number(level)] : stageId === 'promo' ? PROMO_BONUS[Number(level)] : null
   if (b && rand() < b.p) out[b.item] = (out[b.item] || 0) + b.n
   return out
 }

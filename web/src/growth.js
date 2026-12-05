@@ -5,7 +5,7 @@
 // ■ 昇進: 昇進素材 + クレジット。Lvが上限のときだけできる。昇進すると基礎速度が上がる。
 // ■ スキル強化: スキル素材(初級・中級・上級)+ クレジット。上限は、キャラクターレベルで決まる(Lv10ごとに+2、最大10)。素材の合成: 初級3個 → 中級1個、中級3個 → 上級1個。
 // ■ 使う通貨は、クレジット(育成などに使う)。
-// ★ 消費量(クレジットの量・昇進素材・スキル素材の個数)は、仮の数字。変えるときは、ここだけ直す。EXPの表と素材の価値は、決まった数字。
+// ★ 消費量(クレジットの量・スキル素材の個数)は、仮の数字。変えるときは、ここだけ直す。EXPの表・素材の価値・昇進素材の数は、決まった数字。
 export const LEVEL_STEP = 10 // 昇進が必要になるレベルの間隔
 export const MAX_PROMO = 4 // 昇進は、4回まで(Lv10・20・30・40で昇進し、最終の最大レベルは50)
 export const START_LEVEL = 1
@@ -30,7 +30,7 @@ export const levelAtExp = (exp) => { const e = Math.max(0, Number(exp) || 0); fo
 
 export const capOf = (promo) => (Math.max(0, promo | 0) + 1) * LEVEL_STEP
 export const maxLevel = () => capOf(MAX_PROMO)
-export const promoCost = (promo) => 10 * (promo + 1) // 昇進 promo回目 → promo+1回目 に必要な昇進素材(仮)
+export const promoCost = (promo) => 3 * (promo + 1) // 昇進素材(全キャラ共通): 第1昇進3個・第2昇進6個・第3昇進9個・第4昇進12個(合計30個)
 export const promoCredit = (promo) => 2000 * (promo + 1) // 昇進に使うクレジット(仮)
 export const levelCredit = (exp) => Math.ceil(exp / 20) // レベルアップに使うクレジット(入った EXP 20 につき 1。仮)
 
