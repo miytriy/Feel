@@ -914,14 +914,14 @@ const classResOf = (state, team) => {
 }
 const sideBox = () => ({ padding: '3px 12px', borderRadius: 999, border: `1px solid ${C.line}`, background: C.card, color: C.ink, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1.5, boxSizing: 'border-box' }) // 盤面の横の枠は、陣営の色を使わず、シンプルな色
 
-// クレストのエリア: 丸5つ(クレストは最大5つ)。自分は上2・下3、相手は180°回して上3・下2。置かれたクレストは丸に頭文字(カウントダウンは右上の数字)。ポイントすると名前と説明
+// クレストのエリア: 丸5つ(クレストは最大5つ)。自分は上2・下3、相手は上3・下2。置かれたクレストは丸に頭文字(カウントダウンは右上の数字)。ポイントすると名前と説明
 const SIDE_W = 200 // 丸のかたまりと、クラス能力の長い枠の幅
-function CrestSlots({ state, team }) {
+function CrestSlots({ state, team, inline = false }) {
   const crests = state.crests[team] || []
   const rows = team === ME ? [2, 3] : [3, 2]
   let n = 0
   return (
-    <div data-testid={`crest-slots-${team === ME ? 'me' : 'opp'}`} style={{ width: SIDE_W, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+    <div data-testid={`crest-slots-${team === ME ? 'me' : 'opp'}`} style={{ width: inline ? 'auto' : SIDE_W, flex: 'none', display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
       {rows.map((cnt, r) => (
         <div key={r} style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
           {Array.from({ length: cnt }, () => {
@@ -975,8 +975,8 @@ function SideInfo({ state, team }) {
   ]
   return (
     <div data-testid={`side-${mine ? 'me' : 'opp'}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', minWidth: 0 }}>
-      {/* 自分: 上から クレスト → ブースト数ボタン → ドクロなどの枠(いちばん下)。相手は180°回した並び */}
-      {mine ? <><CrestSlots state={state} team={team} />{witchBoxes}{resBoxes}</> : <>{resBoxes}<CrestSlots state={state} team={team} /></>}
+      {/* 自分: 上から クレスト → ブースト数ボタン → ドクロなどの枠(いちばん下)。相手: クレストの丸(上3・下2)の右に、クラス能力の枠 */}
+      {mine ? <><CrestSlots state={state} team={team} />{witchBoxes}{resBoxes}</> : <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}><CrestSlots state={state} team={team} inline /><div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{resBoxes}</div></div>}
     </div>
   )
 }
