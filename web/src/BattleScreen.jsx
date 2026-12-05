@@ -914,27 +914,40 @@ const classResOf = (state, team) => {
 }
 const sideBox = (col) => ({ padding: '3px 12px', borderRadius: 999, border: `2px solid ${col}`, background: alpha(col, 14), color: C.ink, fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.5, boxSizing: 'border-box' })
 
-// クレストのエリア: 丸5つ(クレストは最大5つ)。置かれたクレストは丸に頭文字(カウントダウンは右上の数字)。ポイントすると名前と説明
+// クレストのエリア: 丸5つ(クレストは最大5つ)。自分は上2・下3、相手は180°回して上3・下2。置かれたクレストは丸に頭文字(カウントダウンは右上の数字)。ポイントすると名前と説明
+const SIDE_W = 200 // 丸のかたまりと、クラス能力の長い枠の幅
 function CrestSlots({ state, team }) {
   const col = TEAM_COLOR[team]
   const crests = state.crests[team] || []
+  const rows = team === ME ? [2, 3] : [3, 2]
+  let n = 0
   return (
-    <div data-testid={`crest-slots-${team === ME ? 'me' : 'opp'}`} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-      {Array.from({ length: 5 }, (_, i) => {
-        const c = crests[i]
-        return (
-          <span key={i} data-testid="crest-slot" title={c ? `${c.name}${c.countdown != null ? `(カウントダウン ${c.countdown})` : ''}\n${c.desc ?? ''}` : '空きのクレスト枠'}
-            style={{ position: 'relative', width: 30, height: 30, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 800, color: c ? C.active : C.mute, background: c ? C.softWarn : 'transparent', border: `2px ${c ? 'solid' : 'dashed'} ${c ? col : C.line}` }}>
-            {c ? c.name.slice(0, 1) : ''}
-            {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: col, color: '#fff', fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
-          </span>
-        )
-      })}
+    <div data-testid={`crest-slots-${team === ME ? 'me' : 'opp'}`} style={{ width: SIDE_W, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+      {rows.map((cnt, r) => (
+        <div key={r} style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
+          {Array.from({ length: cnt }, () => {
+            const i = n++
+            const c = crests[i]
+            return (
+              <span key={i} data-testid="crest-slot" title={c ? `${c.name}${c.countdown != null ? `(カウントダウン ${c.countdown})` : ''}\n${c.desc ?? ''}` : '空きのクレスト枠'}
+                style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 800, color: c ? C.active : C.mute, background: c ? C.softWarn : 'transparent', border: `2px ${c ? 'solid' : 'dashed'} ${c ? col : C.line}` }}>
+                {c ? c.name.slice(0, 1) : ''}
+                {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: col, color: '#fff', fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
+              </span>
+            )
+          })}
+        </div>
+      ))}
     </div>
   )
 }
 
-// 盤面の横(PC): クレストの丸・クラス能力の枠・長い枠(名前・EP・奥義ほか)。自分は左下、相手は右上(180°回した並び)
+// クラス能力の長い枠の記号(墓場=ドクロ / コンボ=重なる斜線)
+const SkullGlyph = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5c-4.6 0-8 3.2-8 7.5 0 2.4 1.1 4.2 2.8 5.3V19a1 1 0 0 0 1 1h1.7v-2h1.5v2h2v-2h1.5v2h1.7a1 1 0 0 0 1-1v-3.7c1.7-1.1 2.8-2.9 2.8-5.3 0-4.3-3.4-7.5-8-7.5zM8.6 12.4a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8zm6.8 0a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8zM12 13l1.3 2.2h-2.6z" /></svg>
+const ComboGlyph = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20L9 4h3L6 20zm6 0L15 4h3l-6 16zm6 0l6-16h-1.5L14 20z" /></svg>
+const CLASS_GLYPH = { 'コンボ': ComboGlyph, '墓場': SkullGlyph }
+
+// 盤面の横(PC): クレストの丸・クラス能力の長い枠(記号 + 数字)・EPなどの小さな行。自分は左下、相手は右上(180°回した並び)
 function SideInfo({ state, team }) {
   const col = TEAM_COLOR[team]
   const mine = team === ME
@@ -951,25 +964,33 @@ function SideInfo({ state, team }) {
     ['コンボ', state.comboCount?.[team] ?? 0, !clsKeys.has('コンボ') && (state.comboCount?.[team] ?? 0) > 0],
     ['連携', state.link[team], state.link[team] > 0],
   ].filter((c) => c[2])
+  const longBox = { ...sideBox(col), width: SIDE_W, borderRadius: 8, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 20 }
   const classBoxes = [
-    ...cls.map((c) => <div key={c.key} data-testid={`class-res-${c.key}`} style={sideBox(col)}>{c.label} ×{c.value}</div>),
+    ...cls.map((c) => {
+      const G = CLASS_GLYPH[c.key]
+      return (
+        <div key={c.key} data-testid={`class-res-${c.key}`} aria-label={`${c.label} ${c.value}`} title={c.label} style={longBox}>
+          {G ? <span style={{ color: col, display: 'grid' }}><G /></span> : <span style={{ color: col, fontSize: 13 }}>{c.label}</span>}
+          <span>{c.value}</span>
+        </div>
+      )
+    }),
     ...(witchBtn ? [(
       <button key="boost" type="button" data-testid="boost-toggle" aria-pressed={showBoost} onClick={() => setShowBoost(!showBoost)}
-        style={{ ...sideBox(showBoost ? '#1d4f91' : '#6ec1ff'), background: showBoost ? '#1d4f91' : '#6ec1ff', color: showBoost ? '#fff' : '#0b2540', cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 700 }}>
+        style={{ ...longBox, justifyContent: 'center', background: showBoost ? '#1d4f91' : '#6ec1ff', borderColor: showBoost ? '#1d4f91' : '#6ec1ff', color: showBoost ? '#fff' : '#0b2540', cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 700 }}>
         {showBoost ? `ブースト数非表示 ×${state.boost?.[team] ?? 0}` : 'ブースト数表示'}
       </button>
     )] : []),
   ]
   const info = (
-    <div data-testid="side-info" style={{ ...sideBox(col), borderRadius: 10, padding: '5px 10px', display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 13 }}>
+    <div data-testid="side-info" style={{ width: SIDE_W, display: 'flex', flexWrap: 'wrap', gap: '0 10px', justifyContent: 'center', fontSize: 12, color: C.ink }}>
       <b style={{ color: col }}>{mine ? '自分' : '相手'}</b>
       {rest.map(([k, v]) => <span key={k}><span style={{ color: col }}>{k}</span> {v}</span>)}
     </div>
   )
   return (
-    <div data-testid={`side-${mine ? 'me' : 'opp'}`} style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: mine ? 'flex-start' : 'flex-end', minWidth: 0 }}>
-      <CrestSlots state={state} team={team} />
-      {mine ? <>{classBoxes}{info}</> : <>{info}{classBoxes}</>}
+    <div data-testid={`side-${mine ? 'me' : 'opp'}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', minWidth: 0 }}>
+      {mine ? <><CrestSlots state={state} team={team} />{classBoxes}{info}</> : <>{info}{classBoxes}<CrestSlots state={state} team={team} /></>}
     </div>
   )
 }
