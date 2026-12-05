@@ -947,7 +947,7 @@ const SkullGlyph = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="c
 const ComboGlyph = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20L9 4h3L6 20zm6 0L15 4h3l-6 16zm6 0l6-16h-1.5L14 20z" /></svg>
 const CLASS_GLYPH = { 'コンボ': ComboGlyph, '墓場': SkullGlyph }
 
-// 盤面の横(PC): クレストの丸・クラス能力の長い枠(記号 + 数字)・EPなどの小さな行。自分は左下、相手は右上(180°回した並び)
+// 盤面の横(PC): クレストの丸・クラス能力の長い枠(記号 + 数字)。自分は左下、相手は右上(180°回した並び)
 function SideInfo({ state, team }) {
   const col = TEAM_COLOR[team]
   const mine = team === ME
@@ -955,17 +955,8 @@ function SideInfo({ state, team }) {
   const cls = classResOf(state, team)
   const clsKeys = new Set(cls.map((c) => c.key))
   const witchBtn = mine && classesOf(state, team).has('ウィッチ')
-  const rest = [
-    ['EP', state.ep[team], true],
-    ['奥義', `${gaugeOf(state, team)}${tierOf(gaugeOf(state, team))}`, true],
-    ['信仰', state.faith[team], state.faith[team] > 0],
-    ['土の印', state.earth?.[team] ?? 0, (state.earth?.[team] ?? 0) > 0],
-    ['墓場', state.graveyard[team], !clsKeys.has('墓場') && state.graveyard[team] > 0],
-    ['コンボ', state.comboCount?.[team] ?? 0, !clsKeys.has('コンボ') && (state.comboCount?.[team] ?? 0) > 0],
-    ['連携', state.link[team], state.link[team] > 0],
-  ].filter((c) => c[2])
   const longBox = { ...sideBox(col), width: SIDE_W, borderRadius: 8, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 20 }
-  const classBoxes = [
+  const resBoxes = [
     ...cls.map((c) => {
       const G = CLASS_GLYPH[c.key]
       return (
@@ -975,6 +966,8 @@ function SideInfo({ state, team }) {
         </div>
       )
     }),
+  ]
+  const witchBoxes = [
     ...(witchBtn ? [(
       <button key="boost" type="button" data-testid="boost-toggle" aria-pressed={showBoost} onClick={() => setShowBoost(!showBoost)}
         style={{ ...longBox, justifyContent: 'center', background: showBoost ? '#1d4f91' : '#6ec1ff', borderColor: showBoost ? '#1d4f91' : '#6ec1ff', color: showBoost ? '#fff' : '#0b2540', cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 700 }}>
@@ -982,15 +975,10 @@ function SideInfo({ state, team }) {
       </button>
     )] : []),
   ]
-  const info = (
-    <div data-testid="side-info" style={{ width: SIDE_W, display: 'flex', flexWrap: 'wrap', gap: '0 10px', justifyContent: 'center', fontSize: 12, color: C.ink }}>
-      <b style={{ color: col }}>{mine ? '自分' : '相手'}</b>
-      {rest.map(([k, v]) => <span key={k}><span style={{ color: col }}>{k}</span> {v}</span>)}
-    </div>
-  )
   return (
     <div data-testid={`side-${mine ? 'me' : 'opp'}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', minWidth: 0 }}>
-      {mine ? <><CrestSlots state={state} team={team} />{classBoxes}{info}</> : <>{info}{classBoxes}<CrestSlots state={state} team={team} /></>}
+      {/* 自分: 上から クレスト → ブースト数ボタン → ドクロなどの枠(いちばん下)。相手は180°回した並び */}
+      {mine ? <><CrestSlots state={state} team={team} />{witchBoxes}{resBoxes}</> : <>{resBoxes}<CrestSlots state={state} team={team} /></>}
     </div>
   )
 }
