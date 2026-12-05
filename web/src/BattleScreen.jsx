@@ -912,12 +912,11 @@ const classResOf = (state, team) => {
   const classes = classesOf(state, team)
   return Object.entries(CLASS_RES).filter(([c]) => classes.has(c)).map(([c, r]) => ({ key: r.label, label: r.label, value: r.of(state, team) }))
 }
-const sideBox = (col) => ({ padding: '3px 12px', borderRadius: 999, border: `2px solid ${col}`, background: alpha(col, 14), color: C.ink, fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.5, boxSizing: 'border-box' })
+const sideBox = () => ({ padding: '3px 12px', borderRadius: 999, border: `1px solid ${C.line}`, background: C.card, color: C.ink, fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', lineHeight: 1.5, boxSizing: 'border-box' }) // 盤面の横の枠は、陣営の色を使わず、シンプルな色
 
 // クレストのエリア: 丸5つ(クレストは最大5つ)。自分は上2・下3、相手は180°回して上3・下2。置かれたクレストは丸に頭文字(カウントダウンは右上の数字)。ポイントすると名前と説明
 const SIDE_W = 200 // 丸のかたまりと、クラス能力の長い枠の幅
 function CrestSlots({ state, team }) {
-  const col = TEAM_COLOR[team]
   const crests = state.crests[team] || []
   const rows = team === ME ? [2, 3] : [3, 2]
   let n = 0
@@ -930,9 +929,9 @@ function CrestSlots({ state, team }) {
             const c = crests[i]
             return (
               <span key={i} data-testid="crest-slot" title={c ? `${c.name}${c.countdown != null ? `(カウントダウン ${c.countdown})` : ''}\n${c.desc ?? ''}` : '空きのクレスト枠'}
-                style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 800, color: c ? C.active : C.mute, background: c ? C.softWarn : 'transparent', border: `2px ${c ? 'solid' : 'dashed'} ${c ? col : C.line}` }}>
+                style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 600, color: C.ink, background: c ? C.card : 'transparent', border: `1px ${c ? 'solid' : 'dashed'} ${c ? C.mute : C.line}` }}>
                 {c ? c.name.slice(0, 1) : ''}
-                {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: col, color: '#fff', fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
+                {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: C.mute, color: C.paper, fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
               </span>
             )
           })}
@@ -949,19 +948,18 @@ const CLASS_GLYPH = { 'コンボ': ComboGlyph, '墓場': SkullGlyph }
 
 // 盤面の横(PC): クレストの丸・クラス能力の長い枠(記号 + 数字)。自分は左下、相手は右上(180°回した並び)
 function SideInfo({ state, team }) {
-  const col = TEAM_COLOR[team]
   const mine = team === ME
   const [showBoost, setShowBoost] = useRemembered('bt-boost-show', false) // ウィッチのブースト数表示(初期は非表示。押すたびに切り替わる)
   const cls = classResOf(state, team)
   const clsKeys = new Set(cls.map((c) => c.key))
   const witchBtn = mine && classesOf(state, team).has('ウィッチ')
-  const longBox = { ...sideBox(col), width: SIDE_W, borderRadius: 8, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 20 }
+  const longBox = { ...sideBox(), width: SIDE_W, borderRadius: 8, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, fontSize: 20 }
   const resBoxes = [
     ...cls.map((c) => {
       const G = CLASS_GLYPH[c.key]
       return (
         <div key={c.key} data-testid={`class-res-${c.key}`} aria-label={`${c.label} ${c.value}`} title={c.label} style={longBox}>
-          {G ? <span style={{ color: col, display: 'grid' }}><G /></span> : <span style={{ color: col, fontSize: 13 }}>{c.label}</span>}
+          {G ? <span style={{ display: 'grid' }}><G /></span> : <span style={{ color: C.mute, fontSize: 13 }}>{c.label}</span>}
           <span>{c.value}</span>
         </div>
       )
@@ -985,8 +983,7 @@ function SideInfo({ state, team }) {
 
 // MPの楕円(召喚物の段の横)
 function MpOval({ state, team }) {
-  const col = TEAM_COLOR[team]
-  return <div data-testid={`mp-oval-${team === ME ? 'me' : 'opp'}`} style={{ ...sideBox(col), padding: '8px 18px', fontSize: 18, borderRadius: 999 }}><span style={{ color: col }}>MP</span> {state.mp[team]}/{state.mpMax[team]}</div>
+  return <div data-testid={`mp-oval-${team === ME ? 'me' : 'opp'}`} style={{ ...sideBox(), padding: '8px 18px', fontSize: 18, borderRadius: 999 }}><span style={{ color: C.mute }}>MP</span> {state.mp[team]}/{state.mpMax[team]}</div>
 }
 
 // 盤面の左のボタン: ポーズ(バトルメニュー)・バトルログ
@@ -1004,7 +1001,7 @@ const LogGlyph = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="cur
 function Row({ title, color, children, big = false, extra = null, tight = false }) {
   return (
     <div style={{ marginTop: big ? 0 : tight ? 4 : 10 }}>
-      <div style={{ fontSize: big ? 13 : 11, color, fontWeight: 700, marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>{title}{extra}</div>
+      {(title || extra) && <div style={{ fontSize: big ? 13 : 11, color, fontWeight: 700, marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>{title}{extra}</div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: big ? 10 : 4 }}>{children}</div>
     </div>
   )
@@ -2603,10 +2600,10 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
               <div style={{ gridColumn: 1, gridRow: 2 }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
               <div style={{ gridColumn: 1, gridRow: 4, alignSelf: 'end' }}><SideInfo state={view} team={ME} /></div>
               {/* 中: 相手 → 相手の召喚物 → 自分の召喚物 → 自分 */}
-              <div style={{ gridColumn: 2, gridRow: 1 }}><Row big title="相手" color={C.enemy}>{enemies.map(card)}</Row></div>
-              <div style={{ gridColumn: 2, gridRow: 2 }}><Row big title="相手の召喚物" color={C.enemy}>{summonCards(enemySummons)}</Row></div>
-              <div style={{ gridColumn: 2, gridRow: 3, marginTop: 4 }}><Row big title="自分の召喚物" color={C.player}>{summonCards(playerSummons)}</Row></div>
-              <div style={{ gridColumn: 2, gridRow: 4 }}><Row big title="自分" color={C.player}>{players.map(card)}</Row></div>
+              <div style={{ gridColumn: 2, gridRow: 1 }}><Row big color={C.enemy}>{enemies.map(card)}</Row></div>
+              <div style={{ gridColumn: 2, gridRow: 2 }}><Row big color={C.enemy}>{summonCards(enemySummons)}</Row></div>
+              <div style={{ gridColumn: 2, gridRow: 3, marginTop: 4 }}><Row big color={C.player}>{summonCards(playerSummons)}</Row></div>
+              <div style={{ gridColumn: 2, gridRow: 4 }}><Row big color={C.player}>{players.map(card)}</Row></div>
               {/* 右: 相手のクレスト・クラス能力・情報(右上) / MP */}
               <div style={{ gridColumn: 3, gridRow: 1, alignSelf: 'start' }}><SideInfo state={view} team={OPP()} /></div>
               <div style={{ gridColumn: 3, gridRow: 2, alignSelf: 'center', justifySelf: 'start' }}><MpOval state={view} team={OPP()} /></div>
