@@ -929,7 +929,7 @@ function CrestSlots({ state, team }) {
             const c = crests[i]
             return (
               <span key={i} data-testid="crest-slot" title={c ? `${c.name}${c.countdown != null ? `(カウントダウン ${c.countdown})` : ''}\n${c.desc ?? ''}` : '空きのクレスト枠'}
-                style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 600, color: C.ink, background: c ? C.card : 'transparent', border: `1px ${c ? 'solid' : 'dashed'} ${c ? C.mute : C.line}` }}>
+                style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 600, color: C.ink, background: c ? C.card : 'transparent', border: `2px solid ${c ? C.ink : C.mute}` }}> {/* クレストがなくても、丸ははっきり見える */}
                 {c ? c.name.slice(0, 1) : ''}
                 {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: C.mute, color: C.paper, fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
               </span>
