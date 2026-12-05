@@ -968,7 +968,7 @@ function SideInfo({ state, team }) {
   ]
   const nightmare = classesOf(state, team).has('ナイトメア')
   const skullBox = nightmare ? null : ( // ナイトメア以外は、クラス能力欄の下に「ドクロ N」
-    <div key="skull" data-testid="skull-box" aria-label={`墓場 ${state.graveyard?.[team] ?? 0}`} title="墓場" style={longBox}><span style={{ display: 'grid' }}><SkullGlyph /></span><span>{state.graveyard?.[team] ?? 0}</span></div>
+    <div key="skull" data-testid="skull-box" aria-label={`墓場 ${state.graveyard?.[team] ?? 0}`} title="墓場" style={{ ...sideBox(), padding: '1px 10px', borderRadius: 999, display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, alignSelf: 'center' }}><span style={{ display: 'grid', transform: 'scale(0.7)', margin: '-4px' }}><SkullGlyph /></span><span>{state.graveyard?.[team] ?? 0}</span></div>
   )
   const witchBoxes = [
     ...(witchBtn ? [(
@@ -981,7 +981,7 @@ function SideInfo({ state, team }) {
   return (
     <div data-testid={`side-${mine ? 'me' : 'opp'}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', minWidth: 0, width: '100%' }}>
       {/* 自分: 上から クレスト → ブースト数ボタン → ドクロなどの枠(いちばん下)。相手: クレストの丸(上3・下2)の右に、クラス能力の枠 */}
-      {mine ? <><CrestSlots state={state} team={team} />{witchBoxes}{resBoxes}{skullBox}</> : <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', maxWidth: '100%' }}><CrestSlots state={state} team={team} inline /><div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: '100%' }}>{resBoxes}{skullBox}</div></div>}
+      {mine ? <><CrestSlots state={state} team={team} />{witchBoxes}{resBoxes}{skullBox}</> : <>{skullBox}<div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', maxWidth: '100%' }}><CrestSlots state={state} team={team} inline /><div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: '100%' }}>{resBoxes}</div></div></>}
     </div>
   )
 }
@@ -1048,7 +1048,7 @@ function SelInfoPanel({ uid, big = false, children }) {
   const [pw, setPw] = useState(360)
   useLayoutEffect(() => {
     const measure = () => {
-      if (big) { const b = document.querySelector('[data-testid="desk-board"]'); if (b) setTop(Math.round(b.getBoundingClientRect().top)) } // PC: 盤面の上端に合わせる(相手のクレストの下から)
+      if (big) { const b = document.querySelector('[data-testid="desk-board"]'); if (b) setTop(Math.round(b.getBoundingClientRect().top) + 130) } // PC: 盤面の上端に合わせる(相手のクレストの下から)
       const el = document.querySelector(`[data-uid="${uid}"]`)
       if (!el) return
       const r = el.getBoundingClientRect()
@@ -1057,7 +1057,7 @@ function SelInfoPanel({ uid, big = false, children }) {
       if (big) { // 画面の横が狭いときは、カードに重ならないよう幅を縮める(240まで)
         const rs = [...document.querySelectorAll('[data-uid]')].map((n) => n.getBoundingClientRect()).filter((q) => q.width > 0)
         const avail = sd === 'right' ? window.innerWidth - Math.max(...rs.map((q) => q.right)) - 28 : Math.min(...rs.map((q) => q.left)) - 28
-        setPw(Math.max(240, Math.min(360, Math.floor(avail))))
+        setPw(Math.max(240, Math.min(360, Math.floor(avail - 130))))
       }
     }
     measure()
@@ -2307,6 +2307,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // 「レベルを選ぶ / 強さを選び直す」。下の panelInner より前に置く(あとに置くと、勝敗がついた画面で「初期化する前に使っている」エラーになる)
   const backLevel = () => { if (flow) (onBackLevel || onExit)(); else setState(null) }
   // スペル: 場の下の空いているところに出す(自分の番のとき)
+  const deskReserve = desktop ? Math.min(280, (state.spells[ME].length ? 22 + 36 * state.spells[ME].length : 0) + ((state.artifacts?.[ME]?.length || 0) ? 22 + 40 * (state.artifacts?.[ME]?.length || 0) : 0)) : 0 // 下のスペル・アーティファクト欄の分(出入りで盤面が動かないよう、いつも空けておく)
   const spellsBlock = state.spells[ME].length > 0 && !state.winner && !playing && !cpuTurn && !choosing && !isAccel && (
     <div style={{ marginBottom: 8 }}>
       <div style={{ fontSize: 11, color: C.mute, marginBottom: 4 }}>スペル(MPを使う・1枠につき1回・行動は消えません)</div>
@@ -2676,9 +2677,9 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         {errBox}
         <ActionBar state={view} big avFx={avFx} />
         {selInfo}
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="no-sb desk-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
-            <style>{'.desk-scroll{padding-right:4px}@media (min-width:1700px){.desk-scroll{padding-right:380px;max-width:1880px !important}}'}</style>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
+          <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
+            
             <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 0 }} />
             <div data-testid="desk-board" style={{ display: 'grid', gridTemplateColumns: 'minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
               {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
@@ -2697,10 +2698,13 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                 <MpOval state={view} team={ME} />
               </div>
             </div>
-            {spellsBlock}
-            {artifactBlock}
             <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 0 }} />
           </div>
+          {(spellsBlock || artifactBlock) && (
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+              <div data-keep="1" style={{ width: 'min(1040px, 100%)', pointerEvents: 'auto' }}>{spellsBlock}{artifactBlock}</div>
+            </div>
+          )}
           {promptCard}
         </div>
       </div>
