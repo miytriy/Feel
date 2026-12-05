@@ -902,15 +902,14 @@ function TeamStatus({ state, team, big = false, inline = false }) {
 }
 
 // ---------- PC盤面の、まわりの部品(スケッチのレイアウト) ----------
-// クラス能力の数字: そのクラスのキャラがチームにいるときだけ、専用の枠に出す(エルフ=コンボ / ロイヤル=連携 / ウィッチ=スペルブースト / ナイトメア=墓場)
+// クラス能力の欄(そのクラスのキャラがチームにいるときだけ出る): エルフ=コンボ / ナイトメア=墓場 / ウィッチ=ブースト数の表示ボタン(自分だけ)。ほかのクラスは、欄なし
 const CLASS_RES = {
   'エルフ': { label: 'コンボ', of: (st, t) => st.comboCount?.[t] ?? 0 },
-  'ロイヤル': { label: '連携', of: (st, t) => st.link?.[t] ?? 0 },
-  'ウィッチ': { label: 'スペルブースト', of: (st, t) => st.boost?.[t] ?? 0 },
   'ナイトメア': { label: '墓場', of: (st, t) => st.graveyard?.[t] ?? 0 },
 }
+const classesOf = (state, team) => new Set(state.units.filter((u) => u.team === team && u.field === 'main').map((u) => u.class))
 const classResOf = (state, team) => {
-  const classes = new Set(state.units.filter((u) => u.team === team && u.field === 'main').map((u) => u.class))
+  const classes = classesOf(state, team)
   return Object.entries(CLASS_RES).filter(([c]) => classes.has(c)).map(([c, r]) => ({ key: r.label, label: r.label, value: r.of(state, team) }))
 }
 const sideBox = (col) => ({ padding: '3px 12px', borderRadius: 999, border: `2px solid ${col}`, background: alpha(col, 14), color: C.ink, fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', lineHeight: 1.5, boxSizing: 'border-box' })
@@ -939,8 +938,10 @@ function CrestSlots({ state, team }) {
 function SideInfo({ state, team }) {
   const col = TEAM_COLOR[team]
   const mine = team === ME
+  const [showBoost, setShowBoost] = useRemembered('bt-boost-show', false) // ウィッチのブースト数表示(初期は非表示。押すたびに切り替わる)
   const cls = classResOf(state, team)
   const clsKeys = new Set(cls.map((c) => c.key))
+  const witchBtn = mine && classesOf(state, team).has('ウィッチ')
   const rest = [
     ['EP', state.ep[team], true],
     ['奥義', `${gaugeOf(state, team)}${tierOf(gaugeOf(state, team))}`, true],
@@ -948,10 +949,17 @@ function SideInfo({ state, team }) {
     ['土の印', state.earth?.[team] ?? 0, (state.earth?.[team] ?? 0) > 0],
     ['墓場', state.graveyard[team], !clsKeys.has('墓場') && state.graveyard[team] > 0],
     ['コンボ', state.comboCount?.[team] ?? 0, !clsKeys.has('コンボ') && (state.comboCount?.[team] ?? 0) > 0],
-    ['連携', state.link[team], !clsKeys.has('連携') && state.link[team] > 0],
-    ['スペルブースト', state.boost?.[team] ?? 0, !clsKeys.has('スペルブースト') && (state.boost?.[team] ?? 0) > 0],
+    ['連携', state.link[team], state.link[team] > 0],
   ].filter((c) => c[2])
-  const classBoxes = cls.map((c) => <div key={c.key} data-testid={`class-res-${c.key}`} style={sideBox(col)}>{c.label} ×{c.value}</div>)
+  const classBoxes = [
+    ...cls.map((c) => <div key={c.key} data-testid={`class-res-${c.key}`} style={sideBox(col)}>{c.label} ×{c.value}</div>),
+    ...(witchBtn ? [(
+      <button key="boost" type="button" data-testid="boost-toggle" aria-pressed={showBoost} onClick={() => setShowBoost(!showBoost)}
+        style={{ ...sideBox(showBoost ? '#1d4f91' : '#6ec1ff'), background: showBoost ? '#1d4f91' : '#6ec1ff', color: showBoost ? '#fff' : '#0b2540', cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 700 }}>
+        {showBoost ? `ブースト数非表示 ×${state.boost?.[team] ?? 0}` : 'ブースト数表示'}
+      </button>
+    )] : []),
+  ]
   const info = (
     <div data-testid="side-info" style={{ ...sideBox(col), borderRadius: 10, padding: '5px 10px', display: 'flex', flexWrap: 'wrap', gap: '2px 10px', fontSize: 13 }}>
       <b style={{ color: col }}>{mine ? '自分' : '相手'}</b>
