@@ -1,6 +1,9 @@
 import { applyRelics } from './relicRules.js'
 import { growStats, skillRate } from '../growth.js'
 import { SEASON_BONUS, newSeason, seasonMods, seasonComboUp, seasonComboReset, seasonEnter, seasonEnhance, setSeasonRng, seasonInit, seasonSummonMax, seasonDrain, seasonFairies, seasonConv, seasonSkillHit, seasonPierce, seasonNightmareHit, seasonMpExtra, seasonBoost, seasonMpMax, seasonGrave, seasonDestroyed, seasonHealed, seasonCountdown, seasonArtifact } from './season.js'
+// 実装されているキャラの一覧(ローテーション別の「ランダムに配置」で使う)。画面は characters/index.js、サーバーは registry.js が、読み込んだあとに渡す
+let CHAR_POOL = []
+export function setCharPool(list) { CHAR_POOL = Array.isArray(list) ? list : [] }
 import ghostToken from './characters/nightmare/tokens/nightmare_token_02.js' // テスト戦の「ゴースト無限湧き」用
 import EARTH_SHARD from './amulet/witch/1/witch_amulet_01.js' // 土の印がないときに召喚される「大地の魔片」
 // Feel Battle - バトルの処理(段階4: アーマー・墓場・召喚物・アミュレット・遺物 を追加。段階3までの進化・EP・信仰値・カウントダウン・クレスト・連携・奥義・アクセラレートを含む)
@@ -935,6 +938,7 @@ function filterOf(obj, keys) {
 }
 const matchUnit = (u, f) => !!u
   && (!f.name || u.name === f.name)
+  && (!f.notName || u.name !== f.notName) // この名前以外
   && (!f.type || hasType(u, f.type))
   && (!f.class || u.class === f.class)
   && (!f.field || u.field === f.field) // 'main' = 場のキャラクターだけ / 'summon' = 召喚物(アミュレットも)だけ
@@ -1138,6 +1142,13 @@ function candidatesOf(state, source, e, ctx = {}) {
   return hasFilter(f) ? list.filter((u) => matchUnit(u, f)) : list
 }
 
+// summon の randomPool: { rotation: 'ローテーションの名前', notName?: 'この名前以外' } → 実装されているそのローテーションのキャラ(トークン・アミュレット以外)から、1体ごとにランダムに召喚する。
+//   count: 'destroyed' なら、ここまでの効果で破壊した数だけ(「破壊した数だけランダムなユニットを配置する」)
+function expandPool(e, ctx) {
+  const rp = e.randomPool
+  const pool = CHAR_POOL.filter((c) => !c.token && !c.amulet && c.rotation === rp.rotation && (!rp.notName || c.name !== rp.notName))
+  return { ...e, randomUnits: pool, count: e.count === 'destroyed' ? (ctx.destroyed || 0) : e.count, ...(pool.length ? {} : { count: 0 }) }
+}
 // 候補が0体 → 何もしない / 1体 → 自動で選ぶ / 2体以上 → state.pending に残して、選ばれるまで待つ(ファンファーレのときだけ)
 function runEffects(state, source, effects, ctx = {}) {
   // repeat: n … 同じ効果を n 回行う(COSTS のコスト(土の印・墓場)は、最初の1回だけ払う。対象は毎回選び直す)
@@ -1145,7 +1156,7 @@ function runEffects(state, source, effects, ctx = {}) {
   if (ctx.multi === undefined) ctx = { ...ctx, multi: effects.filter((x) => x.choose).length > 1 } // 「味方1体と相手1体を選ぶ」のように、選ぶ効果が2つ以上あるとき
   let skipGroup = null // コストが払えなかった repeat の組は、残りも行わない
   for (let idx = 0; idx < effects.length; idx++) {
-    const e = effects[idx]
+    const e = effects[idx].type === 'summon' && effects[idx].randomPool ? expandPool(effects[idx], ctx) : effects[idx]
     if (e.repGroup != null && e.repGroup === skipGroup) continue
     if (e.condition && !checkCond(state, source, e.condition)) continue
     if (e.everyTurns > 1 || e.everyTurns === 1) { // 「Nターンに1回」: 自分のターンが来るたびに数えて、N回に1回だけ働く(最初の1回目から働く)

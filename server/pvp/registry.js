@@ -62,6 +62,7 @@ export async function loadRegistry() {
   }
   chars.sort((a, b) => a.id.localeCompare(b.id)); spells.sort((a, b) => a.id.localeCompare(b.id))
   const engine = await import(pathToFileURL(path.join(BATTLE, 'engine.js')).href)
+  engine.setCharPool(chars)
   const ai = await import(pathToFileURL(path.join(BATTLE, 'ai.js')).href)
   const formation = await import(pathToFileURL(path.join(BATTLE, 'formation.js')).href)
   const rotations = await import(pathToFileURL(path.join(BATTLE, 'rotations.js')).href)
