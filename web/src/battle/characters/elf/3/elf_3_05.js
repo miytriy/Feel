@@ -1,8 +1,8 @@
-import deathStrike from '../../../spells/elf/basic/elf_spell_06.js' // 加えるスペル「絶命の痛撃」
+import deathStrike from '../../../spells/elf/3/elf_spell_06.js' // 加えるスペル「絶命の痛撃」
 
-// 絶命の顕現・エズディア(ローテーション: ー / タイプ: ー)
+// 絶命の顕現・エズディア(ローテーション: 絶傑の継承者 = フォルダ 3 / タイプ: ー)
 export default {
-  id: 'elf_21', name: '絶命の顕現・エズディア', class: 'エルフ', rarity: 'legend',
+  id: 'elf_3_05', name: '絶命の顕現・エズディア', class: 'エルフ', rarity: 'legend',
   stats: { hp: 600, atk: 610, def: 90, spd: 38 },
   tags: ['大ダメージ', '奇策'],
   skill: { name: '攻撃', stat: 'atk', type: 'physical', mult: 1.0 }, // 相手単体に攻撃力100%分の物理ダメージ
