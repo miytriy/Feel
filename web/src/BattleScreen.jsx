@@ -1410,7 +1410,7 @@ function pullDestroy(evs) {
     let j = k - 1
     while (j >= 0 && evs[j].type !== 'turn' && evs[j].target !== e.target) j--
     if (j < 0 || evs[j].type !== 'damage' || evs[j].target !== e.target || k - j <= 1) continue
-    if (evs.slice(j + 1, k).some((x) => x.type === 'summon' || x.type === 'turn')) continue
+    if (evs.slice(j + 1, k).some((x) => x.type === 'turn')) continue // 間に召喚がはさまっても寄せる(ファンファーレの「倒す → 召喚」で、倒れた相手が暗いまま待ってから破壊の演出が出るのを防ぐ)
     moves.push([j, k])
   }
   if (!moves.length) return evs
