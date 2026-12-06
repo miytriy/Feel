@@ -81,7 +81,7 @@ const CPU_LEVEL_LIST = CPU_LEVELS.map((l) => ({
   name: `Lv.${l.level}`,
   title: l.name, // 「Lv.1」など
   area: 'CPU戦 ・ 通常戦',
-  recommended: recLevelOf(l.level),
+  recommended: `LV.${recLevelOf(l.level)}〜`,
   desc: l.description,
   rule: '相手のキャラクターをすべて倒すと、勝ちです。勝つと、交易石がもらえます(ログイン中のみ・1日5回まで)。CPUのクラスは、毎回ランダムです。',
   rewards: [{ label: '交易石', amount: BATTLE_REWARD[l.level], type: 'gem' }],
@@ -499,7 +499,7 @@ export default function App() {
     const st = farmStageOf(farmStage) || FARM_STAGES[0]
     const san = me && me.sanity ? me.sanity.v : null
     const farmLevels = FARM_LEVELS.map((n) => ({
-      id: `lv${n}`, num: n, name: `Lv.${n}`, title: st.name, area: '周回 ・ 試験空間', recommended: recLevelOf(n),
+      id: `lv${n}`, num: n, name: `Lv.${n}`, title: st.name, area: '周回 ・ 試験空間', recommended: `LV.${recLevelOf(n)}〜`,
       desc: st.desc,
       rule: user
         ? `CPU戦のLv.${n}と同じ強さの相手と戦います。勝つと、${dropsText(st.drops[n])}がもらえます(挑戦回数の制限なし。1回につき理性 ${FARM_COST[n]} を使います${san != null ? `。いまの理性 ${san}` : ''})。`

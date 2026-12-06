@@ -148,6 +148,7 @@ export function growStats(stats, gr) {
   if (o.spd) o.spd = Math.round(o.spd * sr * 100) / 100
   return o
 }
-// 相手(CPU)のキャラのレベル: 試験空間・CPU戦の推奨レベル(CPU Lv.n = 推奨 Lv.10×n。仮)。昇進とスキルLvは、そのレベルで届く最大
-export const recLevelOf = (cpuLevel) => Math.max(START_LEVEL, Math.min(maxLevel(), 10 * (Math.floor(Number(cpuLevel)) || 1)))
+// 相手(CPU)のキャラのレベル = 試験空間の推奨キャラLv(難易度 I〜V = CPU Lv.1〜5 は Lv.1 / 10 / 20 / 30 / 40)。CPU戦も同じ。昇進とスキルLvは、そのレベルで届く最大
+export const REC_LEVELS = [1, 10, 20, 30, 40]
+export const recLevelOf = (cpuLevel) => REC_LEVELS[Math.max(1, Math.min(REC_LEVELS.length, Math.floor(Number(cpuLevel)) || 1)) - 1]
 export const growthAtLevel = (lv) => { const l = Math.max(START_LEVEL, Math.min(maxLevel(), Math.floor(Number(lv)) || START_LEVEL)); return { lv: l, promo: Math.min(MAX_PROMO, Math.ceil(l / LEVEL_STEP) - 1), skillLv: skillCap(l) } }

@@ -22,7 +22,7 @@ assert.deepEqual(growthOf({ skillLv: { x: 7 } }, 'x'), { lv: 1, promo: 0, skillL
 console.log('growth_stats OK')
 { // 相手のレベル(推奨レベル)
   const { recLevelOf, growthAtLevel, growStats } = await import('../../web/src/growth.js')
-  assert.equal(recLevelOf(1), 10); assert.equal(recLevelOf(5), 50); assert.equal(recLevelOf(9), 50)
+  assert.deepEqual([1, 2, 3, 4, 5].map(recLevelOf), [1, 10, 20, 30, 40]); assert.equal(recLevelOf(9), 40)
   assert.deepEqual(growthAtLevel(10), { lv: 10, promo: 0, skillLv: 2 }); assert.deepEqual(growthAtLevel(35), { lv: 35, promo: 3, skillLv: 8 }); assert.deepEqual(growthAtLevel(50), { lv: 50, promo: 4, skillLv: 10 })
   assert.deepEqual(growStats({ hp: 1000, atk: 100, def: 50, spd: 100 }, { lv: 1, promo: 0 }), { hp: 200, atk: 20, def: 10, spd: 50 })
   console.log('rec OK')
