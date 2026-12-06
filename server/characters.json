@@ -8,6 +8,7 @@
   { "id": "neutral_11_01", "name": "天弓の賦・サヴェル", "class": "ニュートラル", "rarity": "legend", "rotation": "11" },
   { "id": "neutral_2_04", "name": "颶風の天業・グリームニル", "class": "ニュートラル", "rarity": "legend", "rotation": "2" },
   { "id": "neutral_2_06", "name": "運命の黄昏・オーディン", "class": "ニュートラル", "rarity": "legend", "rotation": "2" },
+  { "id": "neutral_3_01", "name": "干絶の顕現・ギルネリーゼ", "class": "ニュートラル", "rarity": "legend", "rotation": "3" },
   { "id": "neutral_basic_01", "name": "不屈のファイター", "class": "ニュートラル", "rarity": "bronze", "rotation": "basic" },
   { "id": "neutral_basic_02", "name": "ベルエンジェル・リア", "class": "ニュートラル", "rarity": "bronze", "rotation": "basic" },
   { "id": "neutral_basic_03", "name": "煌響の使者・アンリエット", "class": "ニュートラル", "rarity": "silver", "rotation": "basic" },
