@@ -1216,8 +1216,8 @@ function runEffects(state, source, effects, ctx = {}) {
       const team = source.team
       const taken = ctx.copyTaken || []
       const opts = []
-      for (const a of state.artifacts[team]) if (!a.def.noField && a.cost <= (e.maxCost ?? 99)) opts.push({ key: `art:${a.slot}`, name: `[手持ち] ${a.name}`, def: a.def })
-      for (const u of state.units) if (u.alive && u.team === team && !u.isAmulet) opts.push({ key: `unit:${u.uid}`, name: `[場] ${u.name}`, def: u.charDef })
+      for (const a of state.artifacts[team]) if (!a.def.noField && !(e.handOnly && a.def.amulet) && a.cost <= (e.maxCost ?? 99)) opts.push({ key: `art:${a.slot}`, name: `[手持ち] ${a.name}`, def: a.def })
+      if (!e.handOnly) for (const u of state.units) if (u.alive && u.team === team && !u.isAmulet) opts.push({ key: `unit:${u.uid}`, name: `[場] ${u.name}`, def: u.charDef })
       const left = opts.filter((o) => !taken.includes(o.key))
       if (!ctx.copyStop && taken.length < (e.max ?? 2) && left.length && ctx.allowPending) {
         state.pending = {
