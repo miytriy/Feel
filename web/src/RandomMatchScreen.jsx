@@ -393,7 +393,7 @@ export default function RandomMatchScreen({ settingsView = null, team, spells, o
           ) : (
             <div style={{ padding: '70px 0', color: C.mute, fontSize: 13 }}>{err ? '' : '読み込み中…'}</div>
           )}
-          <div className="rk-chip" data-testid="rule-chip"><RotationMark size={22} />ローテーション</div>
+          {(() => { const [Mk, nm] = { rotation: [RotationMark, 'ローテーション'], unlimited: [UnlimitedMark, 'アンリミテッド'], infinity: [InfinityMark, 'インフィニティ'] }[format]; return <div className="rk-chip" data-testid="rule-chip" key={format}><Mk size={22} />{nm}</div> })()}
           <div className="rk-bwrap"><span className="rk-orbit" /><span className="rk-orbit r" /><span className="rk-wave" /><div className="rk-breathe"><button type="button" className="rk-battle" data-testid="rank-battle" disabled={busy || (ranked && !rank) || chars.length === 0} onClick={start}><span className="rk-bclip" /><span style={{ position: 'relative' }}>バトル</span></button></div></div>
           {!ranked && onRoom && <button type="button" className="rk-btn" style={{ marginTop: 6 }} onClick={onRoom} disabled={busy} data-testid="to-room">部屋コードで友だちと対戦</button>}
         </aside>
