@@ -417,6 +417,7 @@ function checkCond(state, unit, c) {
   if (c.hpAbove != null && (unit.hp / unit.maxHp) * 100 < c.hpAbove) return false
   if (c.awaken && state.mpMax[unit.team] < AWAKEN_MP) return false // 【覚醒】
   if (c.notAwaken && state.mpMax[unit.team] >= AWAKEN_MP) return false // 【覚醒】でないとき(「200ダメージではなく400ダメージ」の、200のほう)
+  if (c.bothMpMax != null && (state.mpMax.A < c.bothMpMax || state.mpMax.B < c.bothMpMax)) return false // 自分と相手のMP最大値が、どちらもこれ以上のとき
   if (c.mpMax != null && state.mpMax[unit.team] < c.mpMax) return false // 自分のMP最大値が、これ以上のとき
   if (c.acted && !unit.hasActed) return false // 自身が行動したあと(自分のターンを1度終えたあと)
   if (c.evolved != null && unit.evolved !== c.evolved) return false
@@ -798,6 +799,8 @@ const TARGETS = {
   enemyFieldRandom: { side: 'enemy', scope: 'unit', pick: 'random' },
   enemyOne: { side: 'enemy', scope: 'auto', pick: 'chosenRandom', enemyAuto: true, cand: 'mainAmulet' },
   enemyFieldOne: { side: 'enemy', scope: 'unit', pick: 'chosenRandom', pool: 'enemyUnits' },
+  fieldFollowerOne: { side: 'field', scope: 'followerAll', pick: 'chosenRandom' }, // 場のフォロワー(敵味方・キャラ + 召喚物)から1体を選ぶ
+  fieldOtherFollowerOne: { side: 'field', scope: 'followerAll', pick: 'chosenRandom', other: true }, // 場の他のフォロワー(自分以外)から1体を選ぶ
   allyFollowerOne: { side: 'ally', scope: 'follower', pick: 'chosenRandom' }, // 自分の場のフォロワー(キャラ + 召喚物)から1体を選ぶ
   enemyFollowerOne: { side: 'enemy', scope: 'follower', pick: 'chosenRandom' }, // 相手の場のフォロワー(キャラ + 召喚物)から1体を選ぶ
   fieldOthers: { side: 'field', scope: 'main', pick: 'all', other: true },
