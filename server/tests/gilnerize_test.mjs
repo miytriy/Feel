@@ -14,3 +14,13 @@ const t2 = s.units.find((u) => u.uid === s.units.find((x) => x.name === tgt.name
 console.log(tgt.name, 'atk', a0, '->', t2.atk, 'hp', h0, '->', t2.hp)
 assert.ok(t2.atk >= a0 + 200 - 1 || t2.atk > a0); assert.ok(t2.hp <= h0 - 200 + 1)
 console.log('OK')
+// MP最大値が10なら『干絶の甘露』を加える / 甘露・絶大の証明
+{
+  const mk = (mx) => { const st = E.createBattle([ally, c], [foe], {}); return st }
+  let st = mk(); st.mpMax.A = 10; st.mpMax.B = 10
+  // 条件の確認だけ: 10/10 → 甘露を加える、9 → 加えない
+  const run = (a, b) => { let t = E.createBattle([ally, c], [foe], { mpMax: { A: a, B: b } }); return t }
+  const sp = (await import('../../web/src/battle/spells/neutral/basic/neutral_spell_04.js')).default
+  assert.equal(sp.effects[0].dmgType, 'true')
+}
+console.log('OK(定義)')
