@@ -81,7 +81,7 @@ export function MatchedOverlay({ me = 'あなた', opp = '相手', ranked = fals
   )
 }
 
-export default function PvpScreen({ settingsView = null, team, spells, onExit, onBackTeam, myName = 'あなた' }) {
+export default function PvpScreen({ settingsView = null, team, spells, format = 'rotation', onExit, onBackTeam, myName = 'あなた' }) {
   const desktop = useIsDesktop()
   const clientRef = useRef(null)
   const [phase, setPhase] = useState('menu') // menu | creating | joining | waiting | battle
@@ -110,7 +110,7 @@ export default function PvpScreen({ settingsView = null, team, spells, onExit, o
       else if (m.type === 'closed') back(m.reason || '部屋が閉じられました')
       else if (m.type === 'offline' && phaseRef.current !== 'waiting') back('対戦サーバーにつながりませんでした。サーバーが起動中の可能性があります。少し待って、もう一度お試しください。')
     })
-    if (mode === 'create') { setPhase('creating'); client.create(teamPayload()) }
+    if (mode === 'create') { setPhase('creating'); client.create(teamPayload(), format) }
     else { setPhase('joining'); client.join(input.trim().toUpperCase(), teamPayload()) }
   }
   useEffect(() => () => { if (clientRef.current) clientRef.current.close() }, [])

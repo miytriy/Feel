@@ -268,12 +268,11 @@ function useCountUp(target, ms = 900) {
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 // team: 使うチーム(キャラ定義) / spells: スペル / onChangeTeam: 「確認」→チームを選び直す / onRoom: 部屋コードで対戦 / loggedIn: ログイン中か
-export default function RandomMatchScreen({ settingsView = null, team, spells, onChangeTeam, onRoom, loggedIn = true, onExit, myName = 'あなた' }) {
+export default function RandomMatchScreen({ settingsView = null, team, spells, onChangeTeam, onRoom, loggedIn = true, format = 'rotation', onFormat = () => {}, onExit, myName = 'あなた' }) {
   const desktop = useIsDesktop()
   const clientRef = useRef(null)
   const [modeSel, setMode] = useRemembered('random.mode', 'rank')
-  const [formatSel, setFormat] = useRemembered('random.format', 'rotation') // 対戦ルール(形式): rotation / unlimited / infinity
-  const format = ['rotation', 'unlimited', 'infinity'].includes(formatSel) ? formatSel : 'rotation'
+  const setFormat = onFormat // 対戦ルール(形式)は App が持つ(デッキの選択も同じルールで絞るため)
   const mode = loggedIn ? modeSel : 'casual' // ログインしていなければ、カジュアルだけ
   const ranked = mode === 'rank'
   const [rank, setRank] = useState(null)

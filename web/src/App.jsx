@@ -123,6 +123,8 @@ export default function App() {
   const [cpuLevel, setCpuLevel] = useState(2) // 選んだCPUのレベル
   const [cpuFormatSel, setCpuFormat] = useRemembered('cpu.format', 'rotation') // CPU戦の対戦ルール(形式)。そのルールで使えるキャラ・スペルだけを、チームに選べる
   const [partyFormatSel, setPartyFormat] = useRemembered('party.format', 'rotation') // 編成画面で開いているフォーマット(出入りしても、最後に選んだものに戻る)
+  const [randomFormatSel, setRandomFormat] = useRemembered('random.format', 'rotation') // ランダムマッチの対戦ルール(形式)。使うデッキも、このルールのものになる
+  const randomFormat = ['rotation', 'unlimited', 'infinity'].includes(randomFormatSel) ? randomFormatSel : 'rotation'
   const partyFormat = ['rotation', 'unlimited', 'infinity'].includes(partyFormatSel) ? partyFormatSel : 'rotation'
   const cpuFormat = ['rotation', 'unlimited', 'infinity'].includes(cpuFormatSel) ? cpuFormatSel : 'rotation'
   const [cpuSel, setCpuSel] = useRemembered('cpu.level', 'lv2') // CPU戦で最後に選んでいた項目(レベル / テスト戦)
@@ -422,7 +424,7 @@ export default function App() {
       }
     : null
   const partyApi = partyApiFor(cpuFormat) // CPU戦: 選んだ対戦ルールのパーティー
-  const randomPartyApi = partyApiFor('rotation') // ランダムマッチ・ルーム対戦は、いまはローテーションだけ
+  const randomPartyApi = partyApiFor(randomFormat) // ランダムマッチ: 選んだ対戦ルールのパーティー
 
   if (current === 'play') {
     return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
@@ -456,10 +458,12 @@ export default function App() {
           settingsView={battleSettings}
           team={saved.team}
           spells={saved.spells}
+          format={randomFormat}
+          onFormat={(f) => { setRankRun(null); setRandomFormat(f) }} // ルールを変えたら、そのルールの編成にもどす
           myName={me && me.displayName ? me.displayName : 'あなた'}
           onChangeTeam={() => setScreen('randomteam')}
           loggedIn={!!user}
-          onRoom={() => { setPvpRun({ id: Date.now(), team: saved.team, spells: saved.spells }); setScreen('pvp') }}
+          onRoom={() => { setPvpRun({ id: Date.now(), team: saved.team, spells: saved.spells, format: randomFormat }); setScreen('pvp') }}
           onExit={() => setScreen('play')}
         />
       </ErrorBoundary>
@@ -470,9 +474,10 @@ export default function App() {
       <ErrorBoundary onExit={() => setScreen('random')}>
         <FormationScreen
           title="使用デッキ"
-          allChars={ALL_CHARACTERS.filter((c) => c.rotation == null || rotationAllowed('rotation', c.rotation, c.id))}
+          guideFormat={randomFormat}
+          allChars={ALL_CHARACTERS.filter((c) => c.rotation == null || rotationAllowed(randomFormat, c.rotation, c.id))}
           defaultIds={DEFAULT_PLAYER_IDS}
-          allSpells={ALL_SPELLS.filter((sp) => !sp.token)}
+          allSpells={ALL_SPELLS.filter((sp) => !sp.token && (sp.rotation == null || rotationAllowed(randomFormat, sp.rotation, sp.id)))}
           parties={randomPartyApi ? randomPartyApi.parties : null}
           partyIdxInit={randomPartyApi ? (randomPartyApi.activeIdx ?? 0) : null}
           onSaveParty={randomPartyApi ? randomPartyApi.save : null}
@@ -489,7 +494,7 @@ export default function App() {
     if (!pvpRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => setScreen('play')}>
-        <PvpScreen settingsView={battleSettings} key={pvpRun.id} team={pvpRun.team} spells={pvpRun.spells} onExit={() => setScreen('random')} />
+        <PvpScreen settingsView={battleSettings} key={pvpRun.id} team={pvpRun.team} spells={pvpRun.spells} format={pvpRun.format} onExit={() => setScreen('random')} />
       </ErrorBoundary>
     )
   }
