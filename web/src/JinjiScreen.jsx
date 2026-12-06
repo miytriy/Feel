@@ -8,6 +8,7 @@ import { ROLE_TAGS } from './battle/characters/tags.js'
 import { useRelicInv, equippedOf, ownerMap, equipRelic, forgeRelic, deleteRelic, RELICS_USABLE } from './relicInv.js'
 import { capOf, maxLevel, promoCost, promoCredit, MAX_PROMO, START_LEVEL, MAX_SKILL_LV, skillCap, skillCost, skillRate, cumExp, EXP_ITEMS, CRAFT_RATE } from './growth.js'
 import { itemName } from './farm.js'
+import { LevelBar, PromoInfo, GrowthScreen, levelFrac, CSS as GROWTH_CSS } from './JinjiGrowth.jsx'
 import { RELIC_PARTS, PART_IDS, RELIC_RARITIES, RELIC_STATS, relicLines, relicTotals, statText, applyRelics } from './battle/relicRules.js'
 import { ENHANCE_STEP } from './enhance.js'
 import { unlockLevel } from './unlock.js'
@@ -335,11 +336,14 @@ const CSS = `
 .jp.p .jp-pane { left: 64px; right: 64px; top: 1440px; width: auto; max-height: 840px; }
 .jp.p .jp-grid { padding: 160px 64px 60px; } .jp.p .jp-gc { grid-template-columns: repeat(4, 1fr); }
 @media (prefers-reduced-motion: reduce) { .jp, .jp * { animation: none !important; transition: none !important; } }
+${GROWTH_CSS}
 /* ---- 新しい構成: 一覧の右(サマリー)・武器・装備・潜在・取替 ---- */
 .jp-sum { position: absolute; z-index: 5; right: 190px; top: 310px; width: 560px; color: #fff; animation: jp-right 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards; }
 .jp-sum.gone { animation: jp-right-out 0.22s ease-in forwards; pointer-events: none; }
 .jp-sum-h { display: flex; align-items: center; gap: 14px; padding: 14px 22px; background: ${C.player}; color: #1d1d20; font-size: 28px; font-weight: 800; clip-path: polygon(0 0, 100% 0, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
 .jp-sum-h .pp { background: var(--rbg); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: 4px; font-size: 24px; } .jp-sum-h em { margin-left: auto; font-style: normal; font-size: 22px; }
+.jg-open { display: block; width: 100%; margin-top: 10px; padding: 14px; border: 2px solid #fff; border-radius: 999px; background: rgba(0,0,0,0.78); color: #fff; font-size: 26px; font-weight: 800; cursor: pointer; font-family: ${DISPLAY}; } .jg-open:hover, .jg-open:focus-visible { background: #fff; color: #111; outline: none; }
+.jg-more { width: 100%; } .jg-more summary { cursor: pointer; font-size: 18px; color: #c9c9ce; margin: 6px 0; }
 .jp-sum-rows { display: grid; gap: 10px; margin-top: 12px; }
 .jp-sum-r { display: flex; align-items: center; justify-content: space-between; min-height: 0; padding: 16px 22px; border: 0; border-left: 8px solid #5a5a62; background: rgba(0,0,0,0.78); color: #fff; font-size: 30px; text-align: left; cursor: pointer; transition: transform .15s, border-color .15s; }
 div.jp-sum-r { cursor: default; }
@@ -666,7 +670,7 @@ function PotentialPage({ gone }) {
   )
 }
 
-export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, lvMap = {}, promoMap = {}, skillMap = {}, expMap = {}, materials = {}, onLevelUp = null, onPromote = null, onSkillUp = null, onCraft = null, onEnhance = null, onExit }) {
+export default function JinjiScreen({ onFarm = null, ownedMap = {}, sigMap = {}, enhMap = {}, lvMap = {}, promoMap = {}, skillMap = {}, expMap = {}, materials = {}, onLevelUp = null, onPromote = null, onSkillUp = null, onCraft = null, onEnhance = null, onExit }) {
   useArtStatus() // 絵が読み込めないと分かったら、描き直す
   const desktop = useIsDesktop()
   const L = desktop ? LAYOUT.d : LAYOUT.p
@@ -736,6 +740,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
   useEffect(() => {
     const h = (e) => {
       if (e.defaultPrevented) return // キー設定(keys.js)が処理したキーは、ここでは扱わない
+      if (growOpen || promoInfo) return // 全画面・虫眼鏡は、「戻る」「閉じる」ボタンを keys.js が押す
       if (statOpen) { if (e.key === 'Escape') setStatOpen(false); return }
       if (gridOpen) { if (e.key === 'Escape') closeGrid(); return }
       if (searchOpen && e.target && e.target.tagName === 'INPUT') { if (e.key === 'Escape') setSearchOpen(false); return }
@@ -744,7 +749,7 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
     return () => window.removeEventListener('keydown', h)
   }) // eslint-disable-line react-hooks/exhaustive-deps
   // キーボード: 2つの層。キャラクターの列(上下・左右でキャラを変える)→ Enter →「一覧」のタブ(上下で項目を変える)。Esc で1つ前の層(キャラクターの列)へ戻る
-  const kbFree = () => !statOpen && !gridOpen && !swapOpen && !detail && !leaving && !opening && !(searchOpen && document.activeElement && document.activeElement.tagName === 'INPUT')
+  const kbFree = () => !growOpen && !promoInfo && !statOpen && !gridOpen && !swapOpen && !detail && !leaving && !opening && !(searchOpen && document.activeElement && document.activeElement.tagName === 'INPUT')
   const inTabs = () => !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.jp-tabs'))
   const inChars = () => { const a = document.activeElement; return !a || a === document.body || !!(a.closest && a.closest('.jp-list')) }
   const focusChar = (id) => setTimeout(() => { const el = listRef.current && listRef.current.querySelector(`[data-id="${id}"]`); if (el) { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } }, 0)
@@ -827,6 +832,8 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
   const relic = relicName ? RELICS[relicName] : null
   const relicCount = c ? equippedOf(c.id, relInv).length : 0
   const [statOpen, setStatOpen] = useState(false)
+  const [growOpen, setGrowOpen] = useState(false) // レベルアップ・昇進の全画面
+  const [promoInfo, setPromoInfo] = useState(false) // 昇進の進捗(虫眼鏡)
   const sb = c ? statBreakdown(c, equippedOf(c.id, relInv), (enhMap && enhMap[c.id]) || 0) : null
   const rel = c ? collectRelated(c) : { units: [], spells: [] }
   const relCount = rel.units.length + rel.spells.length
@@ -883,8 +890,9 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
   const yel = c && (
     <div className={`jp-sum${tabGone ? ' gone' : ''}`} style={vars} data-testid="jp-sum">
       <div className="jp-sum-h">{RARITY[c.rarity]?.label || c.rarity}<span className="pp">{'◆'.repeat(PIPS[c.rarity] || 0)}</span><em>署名 ×{sigN}</em></div>
+      <LevelBar lv={lv} cap={lvCap} frac={levelFrac(expNow, lvCap)} onInfo={() => setPromoInfo(true)} />
+      <button type="button" className="jg-open" data-testid="jp-growth-open" onClick={() => setGrowOpen(true)}>{atCap && lv < maxLevel() ? '昇進' : 'レベルアップ'}</button>
       <div className="jp-sum-rows">
-        <div className="jp-sum-r" data-testid="sum-level"><small>レベル(昇進{promoN}回)</small><b>Lv.{lv}<i>/{lvCap}</i></b></div>
         <button type="button" className="jp-sum-r" data-first data-testid="sum-weapon" onClick={() => goTab('wp')}><small>武器</small><b>なし</b></button>
         <button type="button" className="jp-sum-r" data-testid="sum-equip" onClick={() => goTab('eq')}><small>装備</small><b>{relicCount}/{PART_IDS.length}</b></button>
         <button type="button" className="jp-sum-r" data-testid="sum-potential" onClick={() => goTab('pt')}><small>潜在レベル</small><b>Lv.0</b></button>
@@ -895,20 +903,14 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
         <button type="button" data-testid="detail-rl" onClick={() => setDetail('rl')}>関連<b>{relCount}</b></button>
       </div>
       <div className="jp-sum-e" data-testid="jp-growth">
-        <div data-testid="jp-exp">EXP <b>{lvExpNow.toLocaleString('ja-JP')}</b><small>/{lvExpNeed.toLocaleString('ja-JP')}(合計 {expNow.toLocaleString('ja-JP')})</small></div>
-        {EXP_ITEMS.map((it) => (
-          <button key={it.id} type="button" data-testid={`jp-exp-${it.id}`} disabled={grBusy || !onLevelUp || atCap || (materials[it.id] || 0) < 1} onClick={() => growth(() => onLevelUp(c.id, { [it.id]: 1 }))}>{itemName(it.id).replace('経験値素材', '')} +{it.exp.toLocaleString('ja-JP')}<small> ×{materials[it.id] || 0}</small></button>
-        ))}
-        {!atCap && <button type="button" data-testid="jp-levelup5" disabled={grBusy || !onLevelUp || !hasExpItem} onClick={() => growth(() => onLevelUp(c.id, null, true))}>上限まで</button>}
-        {atCap && lv >= maxLevel() && <small className="m">最大レベルです</small>}
-        {atCap && lv < maxLevel() && <button type="button" data-testid="jp-promote" disabled={grBusy || !onPromote || promoHave < promoCost(promoN) || credit < promoCredit(promoN)} onClick={() => growth(() => onPromote(c.id))}>{`昇進する(昇進素材 ${promoCost(promoN)} + クレジット ${promoCredit(promoN).toLocaleString('ja-JP')})`}</button>}
-        {atCap && lv < maxLevel() && <small className="m">Lv{lvCap}です。昇進すると、さらに上げられます</small>}
         <div data-testid="jp-skill">スキル <b>Lv.{skillLv}</b><small>/{skCap}(最大{MAX_SKILL_LV})</small></div>
         <button type="button" data-testid="jp-skillup" disabled={grBusy || !onSkillUp || skAtCap || (materials[skillCost(skillLv).item] || 0) < skillCost(skillLv).n || credit < skillCost(skillLv).credit} onClick={() => growth(() => onSkillUp(c.id, 1))}>{skillLv >= MAX_SKILL_LV ? 'スキル最大レベル' : skAtCap ? `スキルLv${skCap}(上限)` : `スキルレベルアップ(${itemName(skillCost(skillLv).item)} ${skillCost(skillLv).n} + クレジット ${skillCost(skillLv).credit.toLocaleString('ja-JP')})`}</button>
         {skAtCap && skillLv < MAX_SKILL_LV && <small className="m">キャラクターのレベルを上げると、スキルをさらに上げられます</small>}
+        <details className="jg-more"><summary>素材の合成・所持</summary>
         <button type="button" data-testid="jp-craft1" disabled={grBusy || !onCraft || (materials.skill1 || 0) < CRAFT_RATE} onClick={() => growth(() => onCraft('skill1', 1))}>合成: 初級{CRAFT_RATE}→中級1</button>
         <button type="button" data-testid="jp-craft2" disabled={grBusy || !onCraft || (materials.skill2 || 0) < CRAFT_RATE} onClick={() => growth(() => onCraft('skill2', 1))}>合成: 中級{CRAFT_RATE}→上級1</button>
         <small className="m" data-testid="jp-have">所持: {['exp1', 'exp2', 'exp3', 'skill1', 'skill2', 'skill3', 'promo', 'credit'].map((k) => `${itemName(k)} ${(materials[k] || 0).toLocaleString('ja-JP')}`).join(' / ')}{grMsg ? ` ・ ${grMsg}` : ''}</small>
+        </details>
       </div>
       <div className="jp-sum-e">
         <div>強化 <b>Lv.{enhLv}</b><small>全ステータス +{enhLv * 10}</small></div>
@@ -1016,6 +1018,8 @@ export default function JinjiScreen({ ownedMap = {}, sigMap = {}, enhMap = {}, l
         {c && tab === 'pt' && <PotentialPage gone={tabGone} />}
         {pane}
         {swapOpen && c && <SwapOverlay c={c} inv={relInv} onClose={() => setSwapOpen(false)} />}
+        {growOpen && c && <GrowthScreen c={c} lv={lv} promoN={promoN} expNow={expNow} materials={materials} onLevelUp={onLevelUp} onPromote={onPromote} onFarm={onFarm} onClose={() => setGrowOpen(false)} />}
+        {promoInfo && c && <PromoInfo c={c} promoN={promoN} lv={lv} materials={materials} onClose={() => setPromoInfo(false)} />}
         {statOpen && c && <StatDetail c={c} sb={sb} enh={enhLv} onClose={() => setStatOpen(false)} />}
 
         {c && (
