@@ -55,6 +55,7 @@ export const KEYWORDS = {
   dash: { label: '疾走', desc: '場に出たターンでもスキルを発動できる。ラウンド開始時に行動順100%アップ' },
   finisher: { label: '必殺', desc: 'スキルでダメージを与えるとき、ターゲットに対象の最大HP15%分の必殺ダメージを与える。そのターゲットが召喚物だったとき、それを破壊する' },
   drain: { label: 'ドレイン', desc: 'スキルで与えたダメージと同じだけ自身を回復' },
+  noDamage: { label: 'ダメージ0', desc: '受けるダメージを0にする(HPは減らない)' },
   barrier: { label: 'バリア', desc: '攻撃を一回0ダメージにして壊れる' },
   noAttackFollower: { label: 'フォロワーを攻撃できない', desc: 'スキルでフォロワー(キャラ・召喚物)を攻撃できない(攻撃できる相手がいないので、スキルを発動できない)' },
   silence: { label: 'スキル発動不可', desc: 'スキルを発動できない' },
@@ -403,6 +404,7 @@ const comboOf = (state, unit) => state.comboCount[unit.team] // コンボは、�
 function checkCond(state, unit, c) {
   if (!c) return true
   if (c.link != null && state.link[unit.team] < c.link) return false
+  if (c.selfTurn && state.active !== unit.uid) return false // 自身のターン(そのキャラ自身の行動中)
   if (c.gauge != null && gaugeOf(state, unit.team) < c.gauge) return false
   if (c.ultimate && gaugeOf(state, unit.team) < ULTIMATE_GAUGE) return false
   if (c.liberation && gaugeOf(state, unit.team) < LIBERATION_GAUGE) return false
@@ -599,6 +601,7 @@ function dealDamage(target, dmg, isTrue = false, dmgType = 'physical') {
 function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'physical') {
   if (!target.alive) return 0
   if (target.isAmulet) return 0 // アミュレットには体力がなく、ダメージを受けない(なくなるのは、破壊・消滅・カウントダウンだけ)
+  if (hasKw(target, 'noDamage')) { state.log.push(`${target.name}はダメージを受けない`); return 0 } // 受けるダメージ0
   if (target.barrier > 0) {
     target.barrier = 0
     state.log.push(`${target.name}のバリアが攻撃を防いだ!`)
