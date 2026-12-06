@@ -22,6 +22,7 @@ const CREST_MAX = 5 // クレストを置ける数
 const ULTIMATE_GAUGE = 10 // 奥義ゲージがこの値以上のとき【奥義】が働く
 const LIBERATION_GAUGE = 15 // 奥義ゲージがこの値以上のとき【解放奥義】が働く
 const MAX_ACTIONS_PER_TURN = 30 // 1ターンに使える特性・進化の回数の安全上限
+const FATE_AV = 3000 // 死神ユニットの初期行動値
 const MAX_TURNS = 1500 // これを超えたら引き分け(膠着対策)
 const MAGIC_CONVERSION = 0.7 // 魔力参照の攻撃は、攻撃力の70%を魔力に変換する
 const FINISHER_RATE = 0.15 // 必殺: 相手の最大HPの15%
@@ -344,6 +345,8 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
     link: { A: 0, B: 0 }, traitCount: { A: 0, B: 0 }, summonSeq: Math.max(startSummons.A, startSummons.B), pending: null,
     active: null, activeKind: null, winner: null, log: ['バトル開始!'],
     comboReset: { A: null, B: null }, comboCount: { A: 0, B: 0 },
+    fate: { A: { kind: 'reaper', baseAV: FATE_AV, curAV: FATE_AV }, B: { kind: 'reaper', baseAV: FATE_AV, curAV: FATE_AV } }, // 死神ユニット(戦闘開始時に、プレイヤーごとに1つ。行動値3000。このターンを迎えるとそのプレイヤーは敗北)。勝利ユニットに変身すると、迎えたプレイヤーが勝利
+    formations: { A: null, B: null }, // 【〇〇編成】(クレストで決まる。{ name, rotation })
     evolveReadyShown: { A: false, B: false }, // 「進化可能」の演出を、そのチームで出したか(各チーム1回。そのチームの最初のターンの頭に出す)
     keepTurn: { A: !!opts.keepTurn?.A, B: !!opts.keepTurn?.B }, // 設定「行動手段が無いとき自動でターンを終了」をオフにしたチーム(true なら、行動できなくても自動では終わらず、自分で終える)
     catalog: opts.catalog || [], // 全カードの定義(「ビショップ・アミュレットの中から召喚」など、所持に関係なく全カードから選ぶ能力の候補)
@@ -746,7 +749,7 @@ function emit(state, type, data = {}) {
     o.accelAV = u.accel ? u.accel.curAV : null
     units[u.uid] = o
   }
-  state.events.push({ type, ...data, round: state.round, units, totalAV: state.totalAV, comboReset: { A: state.comboReset.A && { ...state.comboReset.A }, B: state.comboReset.B && { ...state.comboReset.B } }, crestSlots: crestSlots(state), logLen: state.log.length, mp: { ...state.mp }, ep: { ...state.ep }, comboCount: { ...state.comboCount } })
+  state.events.push({ type, ...data, round: state.round, units, totalAV: state.totalAV, comboReset: { A: state.comboReset.A && { ...state.comboReset.A }, B: state.comboReset.B && { ...state.comboReset.B } }, fate: { A: { ...state.fate.A }, B: { ...state.fate.B } }, crestSlots: crestSlots(state), logLen: state.log.length, mp: { ...state.mp }, ep: { ...state.ep }, comboCount: { ...state.comboCount } })
 }
 
 // 直近に発動した能力(画面に説明を出すための記録): kind=種類(ファンファーレ・特性・スペルなど) owner=持ち主の名前 name=能力名 desc=説明
@@ -921,8 +924,11 @@ function placeCrest(state, source, def, onEnemy = false) {
   crest.originDef = source.charDef // 置いたキャラの元の定義(「置いたキャラと同じキャラを召喚」のため)
   area.push(crest)
   state.log.push(`クレスト【${def.name}】を置いた`)
+  if (def.formation) { state.formations[holder] = { ...def.formation }; state.log.push(`${holder === 'A' ? '自分' : '相手'}の編成が【${def.formation.name}】になった`) } // 【〇〇編成】: 「ランダムなユニットを配置する」は、この編成のユニットから選ぶ
+  if (def.fateVictory && state.fate?.[holder]?.kind === 'reaper') { state.fate[holder].kind = 'victory'; state.log.push(`${holder === 'A' ? '自分' : '相手'}のタイムラインの死神ユニットが勝利ユニットに変身した`) } // 行動値はそのまま
 }
 
+export const placeCrestForTest = (state, source, def) => { placeCrest(state, source, def); recalc(state) } // テスト用: 進化を待たずにクレストを置く
 // 墓場(チーム共有): ユニットが破壊されたとき +1(11/28。被弾時の増加は廃止)
 const GRAVE_PER_DEATH = 1
 // ユニットの絞り込み: filter: { name, type, class, field, follower, keyword, minSpd(いまの速度がこれ以上), damaged(ダメージを受けている=HPが最大HP未満) }(書いたものすべてに合うユニットだけ)
@@ -1142,11 +1148,12 @@ function candidatesOf(state, source, e, ctx = {}) {
   return hasFilter(f) ? list.filter((u) => matchUnit(u, f)) : list
 }
 
-// summon の randomPool: { rotation: 'ローテーションの名前', notName?: 'この名前以外' } → 実装されているそのローテーションのキャラ(トークン・アミュレット以外)から、1体ごとにランダムに召喚する。
+// summon の randomPool: { rotation: 'ローテーションの名前' または formation: true(いまの【〇〇編成】), notName?: 'この名前以外' } → 実装されているそのローテーションのキャラ(トークン・アミュレット以外)から、1体ごとにランダムに召喚する。
 //   count: 'destroyed' なら、ここまでの効果で破壊した数だけ(「破壊した数だけランダムなユニットを配置する」)
-function expandPool(e, ctx) {
+function expandPool(e, ctx, state, source) {
   const rp = e.randomPool
-  const pool = CHAR_POOL.filter((c) => !c.token && !c.amulet && c.rotation === rp.rotation && (!rp.notName || c.name !== rp.notName))
+  const rot = rp.formation ? state.formations?.[source.team]?.rotation : rp.rotation // formation: true → いまの【〇〇編成】のローテーション
+  const pool = !rot ? [] : CHAR_POOL.filter((c) => !c.token && !c.amulet && c.rotation === rot && (!rp.notName || c.name !== rp.notName))
   return { ...e, randomUnits: pool, count: e.count === 'destroyed' ? (ctx.destroyed || 0) : e.count, ...(pool.length ? {} : { count: 0 }) }
 }
 // 候補が0体 → 何もしない / 1体 → 自動で選ぶ / 2体以上 → state.pending に残して、選ばれるまで待つ(ファンファーレのときだけ)
@@ -1156,7 +1163,7 @@ function runEffects(state, source, effects, ctx = {}) {
   if (ctx.multi === undefined) ctx = { ...ctx, multi: effects.filter((x) => x.choose).length > 1 } // 「味方1体と相手1体を選ぶ」のように、選ぶ効果が2つ以上あるとき
   let skipGroup = null // コストが払えなかった repeat の組は、残りも行わない
   for (let idx = 0; idx < effects.length; idx++) {
-    const e = effects[idx].type === 'summon' && effects[idx].randomPool ? expandPool(effects[idx], ctx) : effects[idx]
+    const e = effects[idx].type === 'summon' && effects[idx].randomPool ? expandPool(effects[idx], ctx, state, source) : effects[idx]
     if (e.repGroup != null && e.repGroup === skipGroup) continue
     if (e.condition && !checkCond(state, source, e.condition)) continue
     if (e.everyTurns > 1 || e.everyTurns === 1) { // 「Nターンに1回」: 自分のターンが来るたびに数えて、N回に1回だけ働く(最初の1回目から働く)
@@ -2176,6 +2183,7 @@ function shiftAV(state, amount) {
   for (const team of ['A', 'B']) {
     const cr = state.comboReset[team]
     if (cr) cr.curAV = Math.max(0, cr.curAV - amount)
+    if (state.fate?.[team]) state.fate[team].curAV = Math.max(0, state.fate[team].curAV - amount)
     for (const c of state.crests[team]) if (c.slot) c.slot.curAV = Math.max(0, c.slot.curAV - amount)
   }
 }
@@ -2229,6 +2237,8 @@ function advance(state, opts) {
       const cr = state.comboReset[team]
       if (cr) slots.push({ u: null, kind: 'comboReset', team, av: cr.curAV, spd: -1 })
     }
+    // 死神ユニット・勝利ユニット(プレイヤーごと。キャラの行動のあとに回る)
+    for (const team of ['A', 'B']) if (state.fate?.[team]) slots.push({ u: null, kind: 'fate', team, av: state.fate[team].curAV, spd: -3 })
     // 持ち主のいないクレストのカウントダウン(元の持ち主の速度で並ぶ。コンボリセットと同じく、キャラの行動のあとに回る)
     for (const team of ['A', 'B']) for (const c of state.crests[team]) if (c.slot) slots.push({ u: null, kind: 'crest', crest: c, team, av: c.slot.curAV, spd: -2 })
     let slot = slots[0]
@@ -2249,6 +2259,16 @@ function advance(state, opts) {
 
     shiftAV(state, Math.max(0, slot.av))
     state.totalAV += Math.max(0, slot.av)
+
+    if (slot.kind === 'fate') { // 死神ユニット(そのプレイヤーは敗北)・勝利ユニット(そのプレイヤーは勝利)の番。同時に来たら、勝利が先(同じ種類どうしは引き分け)
+      const due = ['A', 'B'].filter((t) => state.fate[t].curAV <= EPS)
+      const wins = due.filter((t) => state.fate[t].kind === 'victory'), loses = due.filter((t) => state.fate[t].kind === 'reaper')
+      const win = wins.length === 1 ? wins[0] : loses.length === 1 && !wins.length ? (loses[0] === 'A' ? 'B' : 'A') : null
+      for (const t of due) state.log.push(state.fate[t].kind === 'victory' ? `${t === 'A' ? '自分' : '相手'}側の勝利ユニットのターンが来た` : `${t === 'A' ? '自分' : '相手'}側の死神ユニットのターンが来た`)
+      state.winner = win || 'draw'
+      state.active = null
+      return state
+    }
 
     if (slot.kind === 'crest') { // 持ち主のいないクレストの番: カウントダウンが1つ進む(行動は選ばない)
       slot.crest.slot.curAV = slot.crest.slot.baseAV

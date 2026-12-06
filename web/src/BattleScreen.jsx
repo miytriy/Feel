@@ -72,6 +72,7 @@ export function buildTimeline(state, count = 12) {
   for (const team of ['A', 'B']) {
     const cr = state.comboReset?.[team]
     if (cr) items.push({ time: cr.curAV, sys: team })
+    if (state.fate?.[team]) items.push({ time: state.fate[team].curAV, fate: team, kind: state.fate[team].kind }) // 死神・勝利ユニット
     // 持ち主のいないクレストのカウントダウン(次の1回だけ)
     for (const c of state.crests?.[team] || []) {
       if (c.slot && c.countdown > 0) items.push({ time: c.slot.curAV, crestTeam: team, crest: c, left: c.countdown })
@@ -117,6 +118,7 @@ export function ActionBar({ state, big = false, avFx = null }) {
     if (it.round) return `r${it.round}`
     if (it.crest) return `crest-${it.crest.name}-${i}`
     if (it.sys) return `sys${it.sys}-${i}`
+    if (it.fate) return `fate${it.fate}`
     const b = `${it.unit.uid}${it.accel ? 'a' : ''}`
     return `${b}-${(it.accel ? it.unit.accelActs || 0 : it.unit.acts || 0) + (it.k || 0)}`
   }
@@ -215,6 +217,17 @@ export function ActionBar({ state, big = false, avFx = null }) {
             }}
           >
             CD{it.left} {it.crest.name}
+          </div>
+        ) : it.fate ? (
+          <div
+            key={`fate${it.fate}`}
+            title={it.kind === 'victory' ? '勝利ユニット: このターンを迎えるとそのプレイヤーはバトルに勝利する' : '死神ユニット: このターンを迎えるとそのプレイヤーはバトルに敗北する'}
+            style={{
+              flex: '0 0 auto', width: W, height: H, boxSizing: 'border-box', padding: '3px 4px', borderRadius: 6, fontSize: big ? 11 : 9, lineHeight: 1.25, fontWeight: 700,
+              overflow: 'hidden', background: it.kind === 'victory' ? '#3a2f08' : '#1b1424', color: it.kind === 'victory' ? '#ffd24a' : '#d7c2ff', border: `2px solid ${TEAM_COLOR[it.fate]}`,
+            }}
+          >
+            {it.kind === 'victory' ? '勝利' : '死神'}
           </div>
         ) : it.sys ? (
           <div
@@ -2196,6 +2209,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       round: ev.round ?? state.round,
       totalAV: ev.totalAV ?? state.totalAV,
       comboReset: ev.comboReset ?? state.comboReset,
+      fate: ev.fate ?? state.fate,
       crests: ev.crestSlots ? Object.fromEntries(['A', 'B'].map((t) => [t, (state.crests?.[t] || []).map((c, ci) => ({ ...c, ...(ev.crestSlots[t][ci] || {}) }))])) : state.crests,
       log: state.log.slice(0, ev.logLen),
       mp: { ...state.mp, ...ev.mp }, ep: { ...state.ep, ...ev.ep }, comboCount: { ...state.comboCount, ...ev.comboCount },
