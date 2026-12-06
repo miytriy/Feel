@@ -57,7 +57,7 @@ const hpStyle = (hp, unit, white = false) => {
   if (hp < base) return { color: unit.hpDown === 'effect' ? DOWN_ORANGE : DOWN_RED, fontWeight: 700 }
   return white ? { color: '#fff' } : undefined
 }
-const PRE_MAX = 3 // 先行入力で覚えておける数
+const PRE_MAX = 6 // 先行入力(待機状態)で覚えておける行動の数
 const TYPE_LABEL = { physical: '物理', magic: '魔法', true: '確定' }
 
 // これから行動する順番(アクションバー)。ラウンドの区切りも入れる
@@ -1617,10 +1617,9 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const [rewardMsg, setRewardMsg] = useState('') // 報酬の結果の表示
   const [careerMsg, setCareerMsg] = useState('') // 戦績の記録の結果の表示
   const mult = cpuDelay / 700 // 再生の速さ(固定 700 = 1。速さの設定は廃止)
-  const [pre, setPre] = useState([]) // 先行入力(最大3つ): 演出中・相手の番のあいだにした操作を覚えておき、自分の番が来たら、順に実行する。{ id, kind: 'skill'|'trait'|'endTurn', actor?, target?, index? }
+  const [pre, setPre] = useState([]) // 先行入力(待機状態の行動): 演出中に、次に動く自分のユニット・スペルを操作すると、ここに入る。演出が終わると、順に実行する。{ id, action, actorUid, endsTurn, label }
   const preSeq = useRef(0)
   const preCtx = useRef(null) // いまの画面の状態(実行するときに、最新の値を読む)
-  const queuePre = (it) => setPre((q) => (q.length >= PRE_MAX ? q : [...q, { ...it, id: ++preSeq.current }]))
   const [auto, setAuto] = useState(false) // オート(∞): 自分の番も、CPUと同じ考え方で自動で進める
   const [play, setPlay] = useState(() => (online ? initialPlay(online.init) : null)) // 再生中の記録 { events, i, prevActive, prevAbility }。null なら再生していない
   const playing = !!play
@@ -1632,7 +1631,19 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
 
   const actor = state ? getActiveUnit(state) : null
   const cpuTurn = !online && !!actor && actor.team === 'B' && !state.winner
-  const playerTurn = !!actor && actor.team === ME && !state.winner && !playing && !(online && waitingSend) && !online?.replay // リプレイの再生中は、操作できない
+  const ownReady = !!actor && actor.team === ME && !state.winner && !(online && waitingSend) && !online?.replay // リプレイの再生中は、操作できない
+  const standbyEnd = pre.some((it) => it.endsTurn) // 待機状態に、番を終える行動(スキル・ターン終了)が入っている
+  const preMode = ownReady && playing && !state.pending && !standbyEnd // 先行入力: 演出中でも、次に動く自分のユニットとスペルを操作できる
+  const playerTurn = ownReady && !standbyEnd && (!playing || preMode)
+  const preLabelOf = (a) => {
+    const nm = (uid) => state.units.find((u) => u.uid === uid)?.name || '?'
+    if (a.type === 'endTurn') return `${actor.name}: ターン終了`
+    if (a.type === 'skill') return `${actor.name}の攻撃 → ${nm(a.target)}`
+    if (a.type === 'spell') return `スペル: ${state.spells[ME].find((x) => x.slot === a.spell)?.name ?? ''}${a.enhance ? '(エンハンス)' : ''}`
+    if (a.type === 'evolve') return `${actor.name}: 進化`
+    if (a.type === 'trait') return `${actor.name}: ${actor.traits.find((t) => t.id === a.trait)?.name ?? '特性'}${a.target ? ` → ${nm(a.target)}` : ''}`
+    return a.type
+  }
   const legal = playerTurn ? legalActions(state) : []
   const selectedGone = !!(selected && state && !state.units.some((u) => u.uid === selected && u.alive))
   useEffect(() => { // 選んでいた対象が倒れて(いなくなって)いたときだけ、選択を消す。スキルを使えない番(入場直後など)を挟んでも、選択は残す
@@ -1717,10 +1728,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   }, [fitOn, desktop, state])
   useHotkey('battle.menu', () => { if (!state || leaveAsk) return false; setMenuOpen(true); return true }) // Esc: バトルメニュー(開いている間の Esc は「バトルへ戻る」が受ける)
   useHotkey('battle.log', () => { if (!state) return false; setLogOpen((v) => !v) })
-  const preOn = () => !!state && !state.winner && !online?.replay && !playerTurn && !intro && !startFx && !leaveAsk && !menuOpen // 先行入力を受け付けるとき(自分の番ではない間)
-  const selEnemy = () => (selected && state?.units.some((u) => u.uid === selected && u.team !== ME && u.alive) ? selected : null)
-  useHotkey('battle.endTurn', () => pressBtn('end-turn') || (preOn() && (queuePre({ kind: 'endTurn' }), true)))
-  useHotkey('battle.attack', () => pressBtn('attack-go') || (preOn() && !!selEnemy() && (queuePre({ kind: 'skill', target: selEnemy() }), true)))
+  useHotkey('battle.endTurn', () => pressBtn('end-turn'))
+  useHotkey('battle.attack', () => pressBtn('attack-go'))
   useHotkey('battle.auto', () => pressBtn('hud-auto'))
   useHotkey('battle.field', () => { // カーソルをフィールドに移す(選んでいるカードがあればそこ、なければ相手の先頭)
     const cards = [...document.querySelectorAll('[data-field-card]')]
@@ -1730,7 +1739,6 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   })
   ;[1, 2, 3, 4].forEach((n) => useHotkey(`battle.trait${n}`, () => { // 特性を、上から順に使う
     const b = [...document.querySelectorAll('[data-trait-btn]')][n - 1]
-    if (!b && preOn()) { queuePre({ kind: 'trait', index: n, target: selEnemy() }); return true }
     if (!b || b.disabled) return false
     b.click()
   }))
@@ -1951,29 +1959,34 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = (action) => {
+    if (playing && preMode) { // 先行入力: 演出中の操作は、待機状態に入れる(演出が終わったら実行される)。スキル・ターン終了を待機に入れたら、その人の番は終わり
+      setMode(null)
+      if (selected && state?.units.find((u) => u.uid === selected)?.team === ME) setSelected(null)
+      setPre((q) => (q.length >= PRE_MAX ? q : [...q, { id: ++preSeq.current, action, actorUid: actor.uid, endsTurn: action.type === 'skill' || action.type === 'endTurn', label: preLabelOf(action) }]))
+      return
+    }
     setMode(null) // 相手の選択(selected)は残す。味方を選んでいたとき(特性など)は消す(次の攻撃のボタンが押せなくならないように)
     if (selected && state?.units.find((u) => u.uid === selected)?.team === ME) setSelected(null)
     if (action.type !== 'choose' || action.target === 'no') pendingLog.current = [] // 選ばなかった(使わない・ほかの行動)なら、保留中のログは捨てる
     if (online) { if (waitingSend) return; setWaitingSend(true); online.client.action(action); return }
     commit(step(state, action))
   }
-  // 先行入力: 自分の番になって、演出が終わったら、覚えておいた操作を1つずつ実行する(実行できない操作は捨てる。動かす人が決まっているものは、その人の番まで待つ)
+  // 先行入力: 演出が終わったら、待機状態の行動を順に実行する。スペルが続くときは、まとめて一気に使う(演出は続けて流れる)。実行できなくなった行動(MP不足・対象なし・動く人が変わった)は捨てる
   useEffect(() => {
+    if (!pre.length) return
     const c = preCtx.current
-    if (state?.winner || !state) { if (pre.length) setPre([]); return }
-    if (!pre.length || !c || !c.playerTurn || c.blocked) return
-    const head = pre[0]
-    if (head.actor && head.actor !== c.actor.uid) { if (!state.units.some((u) => u.uid === head.actor && u.alive)) setPre((q) => q.slice(1)); return }
-    let action = null
-    if (head.kind === 'endTurn') action = c.legal.find((a) => a.type === 'endTurn')
-    else if (head.kind === 'skill') {
-      const sk = c.legal.filter((a) => a.type === 'skill')
-      if (!sk.length) return // この番はスキルを使えない(入場直後など): 次の番まで待つ
-      action = sk.find((a) => a.target === head.target)
+    if (!state || state.winner) { setPre([]); return }
+    if (playing || !c || c.blocked || state.pending) return
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+    const ok = (st, it) => { const a = getActiveUnit(st); return !!a && a.team === ME && a.uid === it.actorUid && !st.pending && legalActions(st).some((x) => same(x, it.action)) }
+    if (!ok(state, pre[0])) { setPre(pre[0].actorUid === getActiveUnit(state)?.uid ? pre.slice(1) : []); return } // 動く人が変わったら、古い待機は全部捨てる
+    if (!online && pre[0].action.type === 'spell') {
+      let st = state, evs = [], n = 0
+      while (n < pre.length && pre[n].action.type === 'spell' && ok(st, pre[n])) { const nx = step(st, pre[n].action); evs = [...evs, ...(nx.events || [])]; nx.events = evs; st = nx; n++ }
+      setPre(pre.slice(n)); commit(st)
+      return
     }
-    else if (head.kind === 'trait') { const t = c.actor.traits[head.index - 1]; if (t) action = c.legal.find((a) => a.type === 'trait' && a.trait === t.id && a.spell == null && (a.target == null || a.target === head.target)) }
-    setPre((q) => q.slice(1))
-    if (action) c.act(action)
+    setPre(pre.slice(1)); c.act(pre[0].action)
   }, [pre, state, play, intro, startFx, leaveAsk, logOpen, menuOpen, auto]) // eslint-disable-line react-hooks/exhaustive-deps
   // ---- 対人戦: サーバーからの知らせ ----
   useEffect(() => {
@@ -2038,16 +2051,14 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   useEffect(() => { setActorHidden(false) }, [state && state.active])
   const dragCtx = useRef(null)
   const [dragHover, setDragHover] = useState(null) // ドラッグで重ねている相手(情報パネルに出して、予想ダメージを赤く点滅させる)
-  const preDragOk = preOn() && !choosing // 自分の番ではない間は、自分のユニットから相手へドラッグして、先行入力できる
-  dragCtx.current = { selectableSet, mode, act, setDragHover, queuePre, preTargets: state ? state.units.filter((x) => x.team !== ME && x.alive).map((x) => x.uid) : [] }
+  dragCtx.current = { selectableSet, mode, act, setDragHover }
   const arrowRef = useRef(null), arrowPath = useRef(null), arrowHead = useRef(null)
   const dragSuppress = useRef(0) // ドラッグが終わった直後のクリックは、カードの選択として扱わない
   const cardAt = (x, y) => { // その位置にあるカード(上に情報パネルなどが重なっていても、その下のカードを拾う)
     for (const t of document.elementsFromPoint(x, y)) { const c = t.closest ? t.closest('[data-uid]') : null; if (c) return c }
     return null
   }
-  const startDrag = (e, u, pre = false) => {
-    const okSet = () => (pre ? dragCtx.current.preTargets : dragCtx.current.selectableSet) // pre: 先行入力のドラッグ(相手の生きているユニットなら、どれでも)
+  const startDrag = (e, u) => {
     if (e.button != null && e.button !== 0) return
     const el = e.currentTarget
     const r0 = el.getBoundingClientRect()
@@ -2069,7 +2080,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       if (!moving && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return
       moving = true
       const card = cardAt(ev.clientX, ev.clientY)
-      const ok = !!card && okSet().includes(card.getAttribute('data-uid'))
+      const ok = !!card && dragCtx.current.selectableSet.includes(card.getAttribute('data-uid'))
       if (over !== (ok ? card : null)) { clearOver(); if (ok) { over = card; card.setAttribute('data-dragover', '1') } dragCtx.current.setDragHover(ok ? card.getAttribute('data-uid') : null) }
       draw(ev.clientX, ev.clientY, ok)
     }
@@ -2084,9 +2095,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       const card = cardAt(ev.clientX, ev.clientY)
       const uid = card && card.getAttribute('data-uid')
       const c = dragCtx.current
-      if (!uid || !okSet().includes(uid)) return
+      if (!uid || !c.selectableSet.includes(uid)) return
       setSelected(uid); setInspect(uid)
-      if (pre) { c.queuePre({ kind: 'skill', actor: u.uid, target: uid }); return }
       c.act(c.mode ? { type: 'trait', trait: c.mode, target: uid } : { type: 'skill', target: uid })
     }
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end)
@@ -2354,7 +2364,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       inspected={u.uid === inspect}
       onClick={() => handleCard(u)}
       onFocusCard={() => handleFocus(u)}
-      onDragStart={canDrag && u.uid === actor.uid ? (e) => startDrag(e, u) : preDragOk && u.team === ME && u.alive && u.field === 'main' ? (e) => startDrag(e, u, true) : null}
+      onDragStart={canDrag && u.uid === actor.uid ? (e) => startDrag(e, u) : null}
       big={desktop}
     />
     )
@@ -2365,7 +2375,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const backLevel = () => { if (flow) (onBackLevel || onExit)(); else setState(null) }
   // スペル: 場の下の空いているところに出す(自分の番のとき)
   const deskReserve = desktop ? Math.min(280, (state.spells[ME].length ? 22 + 36 * state.spells[ME].length : 0) + ((state.artifacts?.[ME]?.length || 0) ? 22 + 40 * (state.artifacts?.[ME]?.length || 0) : 0)) : 0 // 下のスペル・アーティファクト欄の分(出入りで盤面が動かないよう、いつも空けておく)
-  const spellsBlock = state.spells[ME].length > 0 && !state.winner && !playing && !cpuTurn && !choosing && !isAccel && (
+  const spellsBlock = state.spells[ME].length > 0 && !state.winner && (!playing || preMode) && !cpuTurn && !choosing && !isAccel && (
     <div style={{ marginBottom: 8 }}>
       <div style={{ fontSize: 11, color: C.mute, marginBottom: 4 }}>スペル(MPを使う・1枠につき1回・行動は消えません)</div>
       {state.spells[ME].map((sp) => {
@@ -2571,18 +2581,12 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // 自分のユニット(いま動くユニット)の情報パネルには、特性・進化・攻撃ボタンを出す。選んだ相手の情報パネルには、攻撃ボタンだけ出す
   const showPrompt = !!(choosing || isAccel || modePicking || confirming) && !state.winner && !playing && !cpuTurn
   const infoUnit = (dragHover && getUnit(state, dragHover)) || (inspect && getUnit(state, inspect)) || selectedUnit || (desktop && playerTurn && !showPrompt && !actorHidden && actor ? actor : null) // スマホは、盤面を隠さないよう、自分のユニットをタップしたときだけ
-  preCtx.current = { playerTurn, blocked: !!(intro || startFx || leaveAsk || logOpen || menuOpen || showPrompt || auto), actor, legal, act, state }
-  const preLabel = (it) => {
-    const nm = (uid) => state.units.find((u) => u.uid === uid)?.name || '?'
-    if (it.kind === 'endTurn') return 'ターン終了'
-    if (it.kind === 'skill') return `${it.actor ? `${nm(it.actor)}の` : ''}攻撃 → ${nm(it.target)}`
-    return `特性${it.index}${it.target ? ` → ${nm(it.target)}` : ''}`
-  }
+  preCtx.current = { blocked: !!(intro || startFx || leaveAsk || logOpen || menuOpen || showPrompt || auto), act }
   const preBar = pre.length > 0 && !state.winner && (
     <div data-keep="1" data-testid="pre-input" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: desktop ? 14 : 'calc(64px + env(safe-area-inset-bottom))', zIndex: 11, display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', maxWidth: '92vw' }}>
       {pre.map((it, i) => (
         <button key={it.id} type="button" aria-label={`先行入力${i + 1}を取り消す`} onClick={() => setPre((q) => q.filter((x) => x.id !== it.id))} style={{ border: '1px solid #f1e3b4', borderRadius: 999, background: 'rgba(20, 33, 59, 0.94)', color: '#fff6dc', fontSize: 12, fontWeight: 700, padding: '5px 12px', cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
-          先行入力 {i + 1}: {preLabel(it)} ✕
+          先行入力 {i + 1}: {it.label} ✕
         </button>
       ))}
     </div>
