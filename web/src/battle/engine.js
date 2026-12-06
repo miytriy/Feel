@@ -70,7 +70,7 @@ export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); ret
 export const TRIGGER_LABELS = {
   fanfare: 'ファンファーレ', constant: '常時', active: 'アクティブ', lastWord: 'ラストワード',
   onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
-  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
+  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
 }
 
 // ---------- 遺物(頭・胴・脚・靴のセットを装備したキャラに、セット効果がつく) ----------
@@ -609,7 +609,30 @@ function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'p
   if (!target.alive) target.killedBy = source.uid
   emit(state, 'damage', { src: source.uid, target: target.uid, amount: Math.round(amount), means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType })
   seasonNightmareHit(state, source, target, amount) // シーズン補正②(ナイトメア)
+  if (target.alive && amount > 0 && !state.noSurvive) surviveHit(state, target, source)
   return amount
+}
+
+// ダメージを受けて破壊されなかったとき: 本人の【onSurvive】と、クレストの【allySurvive】(oncePerTurn: そのチームのターン開始ごとに1回 / everyTurns: N回に1回有効)
+function surviveHit(state, target, source) {
+  fire(state, 'onSurvive', target, { other: source })
+  if (target.isAmulet) return
+  for (const crest of [...(state.crests?.[target.team] || [])]) {
+    for (const p of crest.passives) {
+      if (p.trigger !== 'allySurvive') continue
+      if (p.oncePerTurn && crest.surviveUsed) continue
+      const src = crestSource(state, crest)
+      if (!src) continue
+      crest.surviveUsed = true // 条件に合った時点で、1ターン1回を消費する
+      if (p.everyTurns > 1) {
+        crest.everyCnt = crest.everyCnt || {}
+        const n = crest.everyCnt[p.name] || 0
+        crest.everyCnt[p.name] = n + 1
+        if (n % p.everyTurns !== 0) continue
+      }
+      runCrestPassive(state, crest, p, src, { other: target })
+    }
+  }
 }
 
 // 最大HP(と現在HP)を増減する(「最大HP」の増減)。0以下になったら倒れる
@@ -1779,7 +1802,7 @@ function fire(state, trigger, unit, ctx = {}, from = 0) {
 const CREST_OWNER_TRIGGERS = ['turnStart', 'turnEnd']
 const CREST_SUBJECT_TRIGGERS = ['turnStart', 'turnEnd', 'allyTurnStart', 'allyTurnEnd']
 function fireCrests(state, team, trigger, subject, opts) {
-  if (trigger === 'allyTurnStart') for (const c of state.crests[team]) { c.healUsed = false; c.enterUsed = false } // 【味方が回復したとき】【味方が召喚したとき】(oncePerTurn)の回数をリセット
+  if (trigger === 'allyTurnStart') for (const c of state.crests[team]) { c.healUsed = false; c.enterUsed = false; c.surviveUsed = false } // 【味方が回復したとき】【味方が召喚したとき】(oncePerTurn)の回数をリセット
   for (const crest of [...state.crests[team]]) {
     if (CREST_OWNER_TRIGGERS.includes(trigger) && crest.sourceUid !== subject.uid) continue
     for (const p of crest.passives) {
