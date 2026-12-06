@@ -435,6 +435,8 @@ function checkCond(state, unit, c) {
     if (n < c.enteredOthers.atLeast) return false
   }
   if (c.allyHasName && !state.units.some((x) => x.alive && x.team === unit.team && x.uid !== unit.uid && x.name === c.allyHasName)) return false // 自分の場に、その名前のユニットがいる(『休日の王女・プリム』があるなら)
+  if (c.fieldHasName && !state.units.some((x) => x.alive && x.team === unit.team && x.name === c.fieldHasName)) return false // 自分の場に、その名前のユニットがいる(自分自身も数える。スペル用)
+  if (c.noFieldHasName && state.units.some((x) => x.alive && x.team === unit.team && x.name === c.noFieldHasName)) return false // 自分の場に、その名前のユニットがいない(「〜があるなら、Aではなく B」の A のほう)
   if (c.fieldCharsBelow != null && state.units.filter((x) => x.alive && x.field === 'main' && x.team === unit.team).length >= c.fieldCharsBelow) return false // 自分の場の生存しているキャラクターが N 体未満
   if (c.fieldCharsAtLeast != null && state.units.filter((x) => x.alive && x.field === 'main' && x.team === unit.team).length < c.fieldCharsAtLeast) return false // 自分の場の生存しているキャラクターが N 体以上
   return true
