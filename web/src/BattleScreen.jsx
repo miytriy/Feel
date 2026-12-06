@@ -1047,6 +1047,7 @@ function SelInfoPanel({ uid, big = false, children }) {
   const [side, setSide] = useState('right')
   const [top, setTop] = useState(big ? 132 : 160)
   const [pw, setPw] = useState(360)
+  const [bottom, setBottom] = useState(null) // PCは、相手のMPの枠(ターン終了ボタンの上)にかからない所まで
   useLayoutEffect(() => {
     const measure = () => {
       const el = document.querySelector(`[data-uid="${uid}"]`)
@@ -1059,7 +1060,10 @@ function SelInfoPanel({ uid, big = false, children }) {
         const cr = document.querySelector('[data-testid="crest-slots-opp"]')?.getBoundingClientRect() // 相手のクレスト(右上)にも重ならないように
         const rightEdge = Math.max(...rs.map((q) => q.right), cr ? cr.right : 0)
         const avail = sd === 'right' ? window.innerWidth - rightEdge - 28 : Math.min(...rs.map((q) => q.left)) - 28
-        setPw(Math.max(220, Math.min(360, Math.floor(avail))))
+        const w = Math.max(220, Math.min(360, Math.floor(avail)))
+        setPw(w)
+        const mp = document.querySelector('[data-testid="mp-oval-opp"]')?.getBoundingClientRect() // 右側のとき、MPの枠と横に重なるなら、その上まで(ただし、狭すぎるなら重ねる)
+        setBottom(sd === 'right' && mp && mp.right > window.innerWidth - 16 - w - 4 && mp.top - 10 - 132 >= 260 ? Math.floor(mp.top) - 10 : null)
       }
     }
     measure()
@@ -1067,7 +1071,7 @@ function SelInfoPanel({ uid, big = false, children }) {
     return () => window.removeEventListener('resize', measure)
   }, [uid])
   return (
-    <div data-testid="sel-info" data-side={side} style={{ position: 'fixed', top, [side]: big ? 16 : 6, zIndex: 10, width: big ? pw : 'min(300px, 64vw)', maxHeight: big ? `calc(100vh - ${top + 20}px)` : '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }} className="no-sb">
+    <div data-testid="sel-info" data-side={side} style={{ position: 'fixed', top, [side]: big ? 16 : 6, zIndex: 10, width: big ? pw : 'min(300px, 64vw)', maxHeight: big ? (bottom ? Math.max(200, bottom - top) : `calc(100vh - ${top + 20}px)`) : '48vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }} className="no-sb">
       {children}
     </div>
   )
@@ -1282,17 +1286,18 @@ function Abilities({ unit, full }) {
 
 // 不透明な背景: カード色に、チーム色などをうっすら混ぜる(alpha と違い、透けない)
 const tint = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, ${C.card})`
-function InfoCard({ testid, unit, accent, children, big = false, style }) {
+function InfoCard({ testid, unit, accent, children, big = false, style, footer = null }) {
   const edge = accent ?? C.active
   const hp = Math.ceil(unit.hp) === unit.maxHp ? `${unit.maxHp}` : `${Math.ceil(unit.hp)}/${unit.maxHp}`
   const kind = [unit.class, ...String(unit.type || '').split('/')].filter(Boolean).join('/')
   const mag = unit.skill?.stat === 'mag' || unit.mag > 0
+  const NAVY = '#14213b' // 参考画像(アクトの説明パネル)の色味: 濃い紺の地に、青みの見出し、銀青の縁
   return (
-    <div data-testid={testid} style={{ borderRadius: 10, overflow: 'hidden', background: `color-mix(in srgb, ${tint(edge, 9)} 68%, transparent)`, border: `2px solid ${edge}`, boxShadow: `0 0 0 1px ${alpha(edge, 35)}, 0 4px 14px ${alpha('#000000', 28)}`, fontSize: big ? 13 : 12, lineHeight: 1.55, ...style }}>
-      <div style={{ padding: big ? '8px 12px 6px' : '6px 10px 5px', background: `linear-gradient(90deg, ${alpha(edge, 30)}, ${alpha(edge, 6)})` }}>
-        <div style={{ fontWeight: 800, fontSize: big ? 16 : 14, overflowWrap: 'anywhere' }}><SI k="spd" /><span style={unit.spd > unit.base?.spd ? { color: UP_GREEN } : undefined}>{Math.round(unit.spd)}</span>/{unit.name}{unit.evolved ? '(進化済)' : ''}{unit.field === 'summon' ? '(召喚物)' : ''}</div>
+    <div data-testid={testid} style={{ borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0, flex: '0 1 auto', background: 'rgba(16, 26, 46, 0.95)', border: `2px solid color-mix(in srgb, ${edge} 16%, #c4cfe6)`, boxShadow: `0 0 0 1px ${alpha('#06101f', 80)}, 0 4px 14px ${alpha('#000000', 45)}`, fontSize: big ? 13 : 12, lineHeight: 1.55, color: '#eef1f8', ...style }}>
+      <div style={{ flex: 'none', padding: big ? '8px 12px 6px' : '6px 10px 5px', background: `linear-gradient(90deg, color-mix(in srgb, ${edge} 34%, ${NAVY}), ${NAVY} 90%)`, borderBottom: '1px solid rgba(205, 214, 234, 0.35)' }}>
+        <div style={{ fontWeight: 800, fontSize: big ? 16 : 14, overflowWrap: 'anywhere', color: '#fff6dc' }}><SI k="spd" /><span style={unit.spd > unit.base?.spd ? { color: UP_GREEN } : undefined}>{Math.round(unit.spd)}</span>/{unit.name}{unit.evolved ? '(進化済)' : ''}{unit.field === 'summon' ? '(召喚物)' : ''}</div>
         {!unit.isAmulet && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 12px', alignItems: 'baseline', color: C.mute, fontSize: big ? 12 : 11, fontWeight: 600 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 12px', alignItems: 'baseline', color: '#aeb9d0', fontSize: big ? 12 : 11, fontWeight: 600 }}>
             {import.meta.env.DEV && unit.unitType && <span title="ユニットタイプ(開発用。本番では出さない)" style={{ opacity: 0.6 }}>[{unit.unitType}{unit.token ? '・トークン' : ''}]</span>}
             {kind && <span>{kind}</span>}
             <span><SI k="hp" /><span style={hpStyle(unit.hp, unit)}>{hp}</span></span>
@@ -1302,25 +1307,26 @@ function InfoCard({ testid, unit, accent, children, big = false, style }) {
           </div>
         )}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: big ? 10 : 8 }}>{children}</div>
+      <div className="no-sb" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: big ? 10 : 8, overflowY: 'auto', minHeight: 72, flex: '1 1 auto' }}>{children}</div>
+      {footer && <div style={{ flex: 'none', padding: big ? '6px 10px 8px' : '6px 8px 8px', borderTop: '1px solid rgba(205, 214, 234, 0.3)', background: 'rgba(8, 14, 28, 0.55)', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>{footer}</div>}
     </div>
   )
 }
 
 // キャラの詳細(能力の説明)
-function InspectBox({ unit, big = false }) {
+function InspectBox({ unit, big = false, footer = null }) {
   return (
-    <InfoCard testid="inspect" big={big} style={{ marginTop: 8 }} accent={TEAM_COLOR[unit.team]} unit={unit}>
+    <InfoCard testid="inspect" big={big} style={{ marginTop: 8 }} accent={TEAM_COLOR[unit.team]} unit={unit} footer={footer}>
       <Abilities unit={unit} full />
     </InfoCard>
   )
 }
 
 // 選択中の相手(攻撃・特性の対象)の情報。予想ダメージつき
-function TargetInfo({ unit, expected, loss = 0, big = false }) {
+function TargetInfo({ unit, expected, loss = 0, big = false, footer = null }) {
   const ratio = Math.max(0, unit.hp / unit.maxHp)
   return (
-    <InfoCard testid="target-info" big={big} style={{ marginBottom: 8 }} unit={unit}>
+    <InfoCard testid="target-info" big={big} style={{ marginBottom: 8 }} unit={unit} footer={footer}>
       {!unit.isAmulet && (
         <div>
           <div style={{ background: '#1b3a43', height: 10, borderRadius: 4, marginBottom: 3, position: 'relative' }}>
@@ -1341,6 +1347,14 @@ function TargetInfo({ unit, expected, loss = 0, big = false }) {
   )
 }
 
+// 情報パネルの中のボタン(アクト・進化・攻撃など): 金色の帯に、細いクリーム色の縁。参考画像(アクトのボタン)の色味
+const goldBtn = (disabled) => ({
+  width: '100%', maxWidth: 260, padding: '4px 12px', borderRadius: 7, fontSize: 14, fontWeight: 700, letterSpacing: '0.12em', fontFamily: SERIF, cursor: disabled ? 'default' : 'pointer',
+  border: `2px solid ${disabled ? '#6b6a62' : '#f1e3b4'}`,
+  background: disabled ? 'linear-gradient(#58564e, #3d3c37)' : 'linear-gradient(#f6d765 0%, #e2ad1c 52%, #c98f0c 100%)',
+  color: disabled ? '#a8a69b' : '#fff8dc', textShadow: disabled ? 'none' : '0 1px 2px rgba(80,50,0,0.7)',
+  boxShadow: disabled ? 'none' : '0 2px 6px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.45)',
+})
 const buttonStyle = (primary, disabled) => ({
   padding: '10px 14px', borderRadius: 8, fontSize: 14, fontFamily: FONT, cursor: disabled ? 'default' : 'pointer',
   border: `1px solid ${primary ? C.ink : C.line}`,
@@ -1646,8 +1660,6 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const pendingFlash = useRef([]) // 同じく保留している、緑旗を光らせるキャラ
   const sideSeq = useRef(0)
   const dropSideLog = (k) => setSideLog((l) => l.filter((x) => x.k !== k))
-  const [showDesc, setShowDesc] = useState(() => { try { return localStorage.getItem('feel-show-desc') === '1' } catch { return false } }) // 操作パネルの説明文を出すか
-  const toggleDesc = () => { const v = !showDesc; setShowDesc(v); try { localStorage.setItem('feel-show-desc', v ? '1' : '0') } catch { /* 保存できなくても動く */ } }
   useSummonSlide() // 召喚物が消えたとき、隣のカードが一瞬で詰まらず、すっと滑って詰まる
   const [hist, setHist] = useState(emptyHistory) // バトルログの「発動」「破壊」の履歴
   const [logOpen, setLogOpen] = useState(false) // 戦闘実況のオーバーレイを開いている
@@ -2367,7 +2379,6 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                   {fuseArt === x.slot ? '融合をやめる' : '融合'}
                 </button>
               )}
-              {showDesc && x.desc && <span style={{ fontSize: 11, color: C.mute, ...(desktop ? null : { display: 'block', marginTop: 2 }) }}> {x.desc}</span>}
             </div>
           )
         })}
@@ -2476,82 +2487,58 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         ) : null}
     </>
   )
-  // 自分の番の操作(特性・進化・攻撃ボタン): 操作パネルはなくした。自分のユニットの情報パネルの一番下に出す
+  // 自分の番の操作(特性・進化・攻撃ボタン): 自分のユニットの情報パネルの中の一番下に出す。説明文は出さない(パネルに書いてある)
+  const goBtnOn = !!selected && selectableSet.includes(selected)
   const normalInner = () => (
-          <div>
-            {actor.traits.length > 0 && (
-              <div style={{ marginBottom: 8 }}>
-                <div style={{ fontSize: 11, color: C.mute, marginBottom: 4 }}>特性(MPを使う。使ってもターンは続きます)</div>
-                {actor.traits.map((t) => {
-                  const usable = traitActions(t.id).length > 0
-                  const why = t.charges != null && t.charges <= 0 ? '回数切れ' : !t.repeatable && actor.usedTraits.includes(t.id) ? '使用済み' : state.mp[ME] < t.cost ? 'MP不足' : t.condition ? '条件未達' : '対象なし'
-                  return (
-                    <div key={t.id} style={{ marginBottom: 4 }}>
-                      <button
-                        data-trait-btn="1"
-                        onClick={() => handleTrait(t)}
-                        disabled={!usable}
-                        style={{ ...buttonStyle(mode === t.id, !usable), padding: '6px 10px', fontSize: 13 }}
-                      >
-                        {t.name}(MP{t.cost}{t.charges != null ? `・残り${t.charges}回` : ''}){!usable ? ` ${why}` : ''}
-                      </button>
-                      {showDesc && <span style={{ fontSize: 11, color: C.mute, ...(desktop ? null : { display: 'block', marginTop: 2 }) }}> {t.desc}</span>}
-                      {t.fusion && traitActions(t.id).filter((a) => a.spell != null).length > 0 && (
-                        <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
-                          <span style={{ fontSize: 11, color: C.mute }}>素材にするスペル:</span>
-                          {traitActions(t.id).filter((a) => a.spell != null).map((a) => (
-                            <button key={a.spell} data-testid={`fusion-spell-${a.spell}`} onClick={() => act(a)} style={{ ...buttonStyle(false, false), padding: '4px 8px', fontSize: 12 }}>
-                              {state.spells[ME].find((x) => x.slot === a.spell)?.name ?? 'スペル'}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+    <>
+      {actor.traits.map((t) => {
+        const usable = traitActions(t.id).length > 0
+        const why = t.charges != null && t.charges <= 0 ? '回数切れ' : !t.repeatable && actor.usedTraits.includes(t.id) ? '使用済み' : state.mp[ME] < t.cost ? 'MP不足' : t.condition ? '条件未達' : '対象なし'
+        return (
+          <div key={t.id} style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+            <button data-trait-btn="1" onClick={() => handleTrait(t)} disabled={!usable} style={{ ...goldBtn(!usable), ...(mode === t.id ? { outline: '2px solid #fff', outlineOffset: 1 } : null) }}>
+              {t.name}<span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0, marginLeft: 6 }}>(MP{t.cost}{t.charges != null ? `・残り${t.charges}回` : ''}){!usable ? ` ${why}` : ''}</span>
+            </button>
+            {t.fusion && traitActions(t.id).filter((a) => a.spell != null).length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' }}>
+                {traitActions(t.id).filter((a) => a.spell != null).map((a) => (
+                  <button key={a.spell} data-testid={`fusion-spell-${a.spell}`} onClick={() => act(a)} style={{ ...goldBtn(false), width: 'auto', padding: '3px 10px', fontSize: 12 }}>
+                    {state.spells[ME].find((x) => x.slot === a.spell)?.name ?? 'スペル'}
+                  </button>
+                ))}
               </div>
             )}
-
-            {(actor.evolvable || actor.evolved) && (
-              <div style={{ marginBottom: 8 }}>
-                <button
-                  onClick={() => act({ type: 'evolve' })}
-                  disabled={!canEvolve}
-                  style={{ ...buttonStyle(false, !canEvolve), padding: '6px 10px', fontSize: 13 }}
-                >
-                  進化(EP1){!canEvolve ? ` ${actor.evolved ? '進化済み' : state.ep[ME] < 1 ? 'EPなし' : ''}` : ''}
-                </button>
-              </div>
-            )}
-
-            {mode && <div style={{ fontSize: 12, color: C.mute, marginBottom: 8 }}>{selected ? `対象: ${getUnit(state, selected)?.name}` : `【${modeTrait?.name}】の対象をタップ(光っているキャラ)`}</div>}
-
-            <div style={{ marginTop: 4 }}>
-            {(mode || (skillTargets.length > 0 && selected)) && (
-              <button data-testid="attack-go" onClick={handleConfirm} disabled={!selected || !selectableSet.includes(selected)} style={buttonStyle(true, !selected || !selectableSet.includes(selected))}>
-                {mode ? `${modeTrait?.name}を使う` : '攻撃する'}
-              </button>
-            )}{' '}
-            {mode && <button onClick={() => { setMode(null); setSelected(null) }} style={buttonStyle(false, false)}>やめる</button>}
-            </div>
-            {actor.traits.length > 0 && <div style={{ textAlign: 'right', marginTop: 6 }}><button type="button" data-testid="toggle-desc" onClick={toggleDesc} style={{ border: `1px solid ${C.line}`, background: 'transparent', color: C.mute, borderRadius: 999, padding: '1px 10px', fontSize: 11, cursor: 'pointer' }}>{showDesc ? '説明を隠す' : '説明を見る'}</button></div>}
           </div>
+        )
+      })}
+      {(actor.evolvable || actor.evolved) && (
+        <button onClick={() => act({ type: 'evolve' })} disabled={!canEvolve} style={goldBtn(!canEvolve)}>
+          進化<span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0, marginLeft: 6 }}>(EP1){!canEvolve ? ` ${actor.evolved ? '進化済み' : state.ep[ME] < 1 ? 'EPなし' : ''}` : ''}</span>
+        </button>
+      )}
+      {mode && <div style={{ fontSize: 12, color: C.mute, textAlign: 'center' }}>{selected ? `対象: ${getUnit(state, selected)?.name}` : `【${modeTrait?.name}】の対象をタップ(光っているキャラ)`}</div>}
+      {(mode || (skillTargets.length > 0 && selected)) && (
+        <button data-testid="attack-go" onClick={handleConfirm} disabled={!goBtnOn} style={goldBtn(!goBtnOn)}>
+          {mode ? `${modeTrait?.name}を使う` : '攻撃する'}
+        </button>
+      )}
+      {mode && <button aria-label="戻る" onClick={() => { setMode(null); setSelected(null) }} style={{ ...goldBtn(false), background: 'linear-gradient(#5b6578, #3d4558)', border: '2px solid #aab3c6', fontSize: 13 }}>やめる</button>}
+    </>
   )
   // 自分のユニット(いま動くユニット)の情報パネルには、特性・進化・攻撃ボタンを出す。選んだ相手の情報パネルには、攻撃ボタンだけ出す
   const showPrompt = !!(choosing || isAccel || modePicking || confirming) && !state.winner && !playing && !cpuTurn
   const infoUnit = (dragHover && getUnit(state, dragHover)) || (inspect && getUnit(state, inspect)) || selectedUnit || (desktop && playerTurn && !showPrompt && !actorHidden && actor ? actor : null) // スマホは、盤面を隠さないよう、自分のユニットをタップしたときだけ
   const actionsHere = playerTurn && !showPrompt && infoUnit && (infoUnit.uid === actor.uid ? normalInner() : (mode || skillTargets.length > 0) && infoUnit.uid === selected ? (
-    <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-      <button data-testid="attack-go" onClick={handleConfirm} disabled={!selected || !selectableSet.includes(selected)} style={buttonStyle(true, !selected || !selectableSet.includes(selected))}>{mode ? `${modeTrait?.name}を使う` : '攻撃する'}</button>
-      {mode && <button aria-label="戻る" onClick={() => { setMode(null); setSelected(null) }} style={buttonStyle(false, false)}>やめる</button>}
-    </div>
+    <>
+      <button data-testid="attack-go" onClick={handleConfirm} disabled={!goBtnOn} style={goldBtn(!goBtnOn)}>{mode ? `${modeTrait?.name}を使う` : '攻撃する'}</button>
+      {mode && <button aria-label="戻る" onClick={() => { setMode(null); setSelected(null) }} style={{ ...goldBtn(false), background: 'linear-gradient(#5b6578, #3d4558)', border: '2px solid #aab3c6', fontSize: 13 }}>やめる</button>}
+    </>
   ) : null)
   const selInfo = infoUnit && (
     <SelInfoPanel uid={infoUnit.uid} big={desktop}>
       {infoUnit.uid === focusId
-        ? <TargetInfo unit={infoUnit} expected={expectedDmg} loss={lossShown} big={desktop} />
-        : <InspectBox unit={infoUnit} big={desktop} />}
-      {actionsHere}
+        ? <TargetInfo unit={infoUnit} expected={expectedDmg} loss={lossShown} big={desktop} footer={actionsHere || null} />
+        : <InspectBox unit={infoUnit} big={desktop} footer={actionsHere || null} />}
     </SelInfoPanel>
   )
   // ターン終了: 小さなボタン(PCは自分のキャラの段の右、スマホは右下)。キーボードの Space もこのボタンを押す
