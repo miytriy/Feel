@@ -1300,7 +1300,7 @@ function Abilities({ unit, full }) {
 
 // 不透明な背景: カード色に、チーム色などをうっすら混ぜる(alpha と違い、透けない)
 const tint = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, ${C.card})`
-function InfoCard({ testid, unit, accent, children, big = false, style, footer = null }) {
+function InfoCard({ testid, unit, accent, children, big = false, style, footer = null, rate = null }) {
   const edge = accent ?? C.active
   const hp = Math.ceil(unit.hp) === unit.maxHp ? `${unit.maxHp}` : `${Math.ceil(unit.hp)}/${unit.maxHp}`
   const kind = [unit.class, ...String(unit.type || '').split('/')].filter(Boolean).join('/')
@@ -1318,6 +1318,7 @@ function InfoCard({ testid, unit, accent, children, big = false, style, footer =
             <span><SI k="atk" /><span style={unit.atk > unit.base?.atk ? { color: UP_GREEN, fontWeight: 700 } : undefined}>{Math.round(unit.atk)}</span></span>
             <span><SI k="def" /><span style={unit.def > unit.base?.def ? { color: UP_GREEN, fontWeight: 700 } : undefined}>{Math.round(unit.def)}</span></span>
             {mag && <span><SI k="mag" />{Math.round(unit.mag)}</span>}
+            {rate != null && <span data-testid="action-rate" title="行動レート: 行動値も基礎速度も同じユニットのうち、どちらが先に動くかの値(大きいほうが先)">レート{rate}%</span>}
           </div>
         )}
       </div>
@@ -1328,19 +1329,19 @@ function InfoCard({ testid, unit, accent, children, big = false, style, footer =
 }
 
 // キャラの詳細(能力の説明)
-function InspectBox({ unit, big = false, footer = null }) {
+function InspectBox({ unit, big = false, footer = null, rate = null }) {
   return (
-    <InfoCard testid="inspect" big={big} style={{ marginTop: 8 }} accent={TEAM_COLOR[unit.team]} unit={unit} footer={footer}>
+    <InfoCard testid="inspect" big={big} style={{ marginTop: 8 }} accent={TEAM_COLOR[unit.team]} unit={unit} footer={footer} rate={rate}>
       <Abilities unit={unit} full />
     </InfoCard>
   )
 }
 
 // 選択中の相手(攻撃・特性の対象)の情報。予想ダメージつき
-function TargetInfo({ unit, expected, loss = 0, big = false, footer = null }) {
+function TargetInfo({ unit, expected, loss = 0, big = false, footer = null, rate = null }) {
   const ratio = Math.max(0, unit.hp / unit.maxHp)
   return (
-    <InfoCard testid="target-info" big={big} style={{ marginBottom: 8 }} unit={unit} footer={footer}>
+    <InfoCard testid="target-info" big={big} style={{ marginBottom: 8 }} unit={unit} footer={footer} rate={rate}>
       {!unit.isAmulet && (
         <div>
           <div style={{ background: '#1b3a43', height: 10, borderRadius: 4, marginBottom: 3, position: 'relative' }}>
@@ -2581,6 +2582,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // 自分のユニット(いま動くユニット)の情報パネルには、特性・進化・攻撃ボタンを出す。選んだ相手の情報パネルには、攻撃ボタンだけ出す
   const showPrompt = !!(choosing || isAccel || modePicking || confirming) && !state.winner && !playing && !cpuTurn
   const infoUnit = (dragHover && getUnit(state, dragHover)) || (inspect && getUnit(state, inspect)) || selectedUnit || (desktop && playerTurn && !showPrompt && !actorHidden && actor ? actor : null) // スマホは、盤面を隠さないよう、自分のユニットをタップしたときだけ
+  const rate = infoUnit && !infoUnit.isAmulet && infoUnit.alive ? actionRate(state, infoUnit) : null // 行動レート(情報パネルに出す)
   preCtx.current = { blocked: !!(intro || startFx || leaveAsk || logOpen || menuOpen || showPrompt || auto), act }
   const preBar = pre.length > 0 && !state.winner && (
     <div data-keep="1" data-testid="pre-input" style={{ position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: desktop ? 14 : 'calc(64px + env(safe-area-inset-bottom))', zIndex: 11, display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center', maxWidth: '92vw' }}>
@@ -2600,8 +2602,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const selInfo = infoUnit && (
     <SelInfoPanel uid={infoUnit.uid} big={desktop}>
       {infoUnit.uid === focusId
-        ? <TargetInfo unit={infoUnit} expected={expectedDmg} loss={lossShown} big={desktop} footer={actionsHere || null} />
-        : <InspectBox unit={infoUnit} big={desktop} footer={actionsHere || null} />}
+        ? <TargetInfo unit={infoUnit} expected={expectedDmg} loss={lossShown} big={desktop} footer={actionsHere || null} rate={rate} />
+        : <InspectBox unit={infoUnit} big={desktop} footer={actionsHere || null} rate={rate} />}
     </SelInfoPanel>
   )
   // ターン終了: 小さなボタン(PCは自分のキャラの段の右、スマホは右下)。キーボードの Space もこのボタンを押す
