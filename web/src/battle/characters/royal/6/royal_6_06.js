@@ -10,8 +10,8 @@ export default {
   passives: [
     {
       name: 'ファンファーレ', trigger: 'fanfare',
-      desc: '『勇烈の兵士』1枚を自分の場に出す。それは【必殺】を持つ。',
-      log: '『勇烈の兵士』1枚を自分の場に出す。それは【必殺】を持つ。',
+      desc: '『勇烈の兵士』1体を自分の場に召喚する。それは【必殺】を持つ。',
+      log: '『勇烈の兵士』1体を自分の場に召喚する。それは【必殺】を持つ。',
       effects: [{ type: 'summon', count: 1, unit: soldier, gainKeyword: 'finisher' }],
     },
     {
@@ -27,14 +27,14 @@ export default {
   traits: [
     {
       id: 'enhance_7', name: 'エンハンス_7', cost: 7, target: 'self',
-      desc: '【エンハンス_7】『勇烈の兵士』1枚を自分の場に出す。それは【ドレイン】を持つ。',
-      log: '『勇烈の兵士』1枚を自分の場に出す。それは【ドレイン】を持つ。',
+      desc: '【エンハンス_7】『勇烈の兵士』1体を自分の場に召喚する。それは【ドレイン】を持つ。',
+      log: '『勇烈の兵士』1体を自分の場に召喚する。それは【ドレイン】を持つ。',
       effects: [{ type: 'summon', count: 1, unit: soldier, gainKeyword: 'drain' }],
     },
     {
       id: 'enhance_8', name: 'エンハンス_8', cost: 8, target: 'self',
-      desc: '【エンハンス_8】『勇烈の兵士』1枚を自分の場に出す。それは【疾走】を持つ。',
-      log: '『勇烈の兵士』1枚を自分の場に出す。それは【疾走】を持つ。',
+      desc: '【エンハンス_8】『勇烈の兵士』1体を自分の場に召喚する。それは【疾走】を持つ。',
+      log: '『勇烈の兵士』1体を自分の場に召喚する。それは【疾走】を持つ。',
       effects: [{ type: 'summon', count: 1, unit: soldier, gainKeyword: 'dash' }],
     },
   ],

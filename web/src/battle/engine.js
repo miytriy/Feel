@@ -1833,7 +1833,7 @@ function fire(state, trigger, unit, ctx = {}, from = 0) {
     if (earthShort(state, unit.team, p.effects)) continue // 土の印が足りない【土の秘術】の能力は、発動しない(ログなし)
     if (p.oncePerTurn) { if (p.usedSeq === (state.turnSeq || 0)) continue; p.usedSeq = state.turnSeq || 0 } // oncePerTurn: true の能力は、1ターンに1回まで(「それぞれのキャラクターのターンごとに1回」)
     state.log.push(`${unit.name}の${bracket(p.name || TRIGGER_LABELS[trigger])}`)
-    noteAbility(state, passiveLabel(p), unit.name, p.name && p.name !== passiveLabel(p) ? p.name : '', p.desc, unit.team, logOf(state, unit, p), unit.uid, isFlagPassive(p))
+    noteAbility(state, passiveLabel(p), unit.name, p.name && p.name !== passiveLabel(p) ? p.name : '', p.desc, unit.team, (logOf(state, unit, p) || (unit.fanfareEnhance && trigger === 'fanfare' ? '' : logOf(state, unit, p))) + (trigger === 'fanfare' && unit.fanfareEnhance && logOf(state, unit, p) ? [...unit.traits.filter((t) => isEnhance(t) && t.cost < unit.fanfareEnhance.cost), unit.fanfareEnhance].sort((a, b) => a.cost - b.cost).map((t) => t.log ?? '').join('') : ''), unit.uid, isFlagPassive(p))
     runEffects(state, unit, p.effects, { ...ctx, trigger, nextPassive: i + 1 })
     if (state.pending) return // 選ぶのを待つ。続きは、選ばれたあとに行う
   }
@@ -2093,7 +2093,16 @@ function beginTurn(state, unit, opts) {
   }
   fireCrests(state, unit.team, 'allyTurnStart', unit, opts)
   fire(state, 'turnStart', unit, { opts }) // 【自分のターン開始時】(バリア_N など)
-  if (!unit.hasActed && !unit.noFanfare) fire(state, 'fanfare', unit, { opts, allowPending: true }) // 最初のターン開始時だけ(選ぶ効果は、プレイヤーが選ぶまで待つ)
+  if (!unit.hasActed && !unit.noFanfare) {
+    // ファンファーレのときに、エンハンスのコストを払えるなら、同時に発動する(ファンファーレ → 下位 → 上位の順。左のログは1つにまとめる)。
+    // 自分で対象を選ぶ特性(target が 'self' 以外)は、自動では使わない
+    const enh = unit.traits.filter((t) => isEnhance(t) && t.target === 'self' && t.cost <= state.mp[unit.team] && !unit.usedTraits.includes(t.id) && checkCond(state, unit, t.condition)).sort((a, b) => b.cost - a.cost)[0]
+    unit.fanfareEnhance = enh && unit.passiveObjs.some((p) => p.trigger === 'fanfare') ? enh : null
+    fire(state, 'fanfare', unit, { opts, allowPending: true }) // 最初のターン開始時だけ(選ぶ効果は、プレイヤーが選ぶまで待つ)
+    const fe = unit.fanfareEnhance
+    unit.fanfareEnhance = null
+    if (fe && !state.pending && unit.alive && state.mp[unit.team] >= fe.cost) doTrait(state, unit, { trait: fe.id, target: null, withFanfare: true }, opts)
+  }
   resolveDeaths(state, opts)
 }
 
@@ -2464,14 +2473,14 @@ function doTrait(state, actor, action, opts) {
   if (trait.cooldown) trait.wait = trait.cooldown // 使ったあと、自分のターンが cooldown 回まわってくるまで使えない
   recalc(state)
   state.log.push(`${actor.name}の特性【${trait.name}】(MP${trait.cost})`)
-  noteAbility(state, '特性', actor.name, trait.name, trait.desc, actor.team, trait.log, actor.uid)
-  if (isEnhance(trait)) seasonEnhance(state, actor.team) // シーズン補正(ロイヤル)。エンハンス1回につき1回(下位の累積では増えない)
   // 【エンハンス】は、上位を発動すると、下位(同じキャラの、コストが低いエンハンス)もすべて発動する(汎用の仕様)。下位 → 上位の順に効果を行い、下位も、このターンは使い済みにする
   const lowers = isEnhance(trait) ? actor.traits.filter((t) => isEnhance(t) && t.id !== trait.id && t.cost < trait.cost).sort((a, b) => a.cost - b.cost) : []
+  // 左のログは1つにまとめる(下位 → 上位の順に、文をつなげる。発動したぶんだけ出る)
+  if (!action.withFanfare) noteAbility(state, '特性', actor.name, trait.name, trait.desc, actor.team, lowers.length ? [...lowers, trait].map((t) => t.log ?? '').join('') : trait.log, actor.uid)
+  if (isEnhance(trait)) seasonEnhance(state, actor.team) // シーズン補正(ロイヤル)。エンハンス1回につき1回(下位の累積では増えない)
   for (const lo of lowers) {
     if (!actor.usedTraits.includes(lo.id)) actor.usedTraits.push(lo.id)
     state.log.push(`${actor.name}の特性【${lo.name}】(エンハンスの累積)`)
-    noteAbility(state, '特性', actor.name, lo.name, lo.desc, actor.team, lo.log, actor.uid)
     runEffects(state, actor, lo.effects, { opts, chosen: action.target })
   }
   if (trait.fusion) { // 【融合】: 選んだ素材(自分の場のユニット / 手札のスペル)は消える。そのあと、これの【融合したとき】が働く
