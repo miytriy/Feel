@@ -4,7 +4,7 @@ import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
-import { createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, bracket, isEnhance, enhanceBody, fusionFor, spellCostOf } from './battle/engine.js'
+import { actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, bracket, isEnhance, enhanceBody, fusionFor, spellCostOf } from './battle/engine.js'
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
 import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, loadCpuCharSetting, saveCpuCharSetting, isTestChar } from './battle/teams.js'
 import { enhanceDef } from './enhance.js'
@@ -67,8 +67,8 @@ export function buildTimeline(state, count = 12) {
   const items = []
   for (const u of state.units) {
     if (!u.alive) continue
-    items.push({ time: u.curAV, unit: u, k: 0, tie: u.base?.spd ?? u.spd }) // tie: 行動値が同じときの順番(基礎速度が高いほうが先。エンジンと同じ)
-    if (u.accel) items.push({ time: u.accel.curAV, unit: u, accel: true, k: 0, tie: u.accel.speed })
+    items.push({ time: u.curAV, unit: u, k: 0, tie: u.base?.spd ?? u.spd, rate: actionRate(state, u) }) // tie: 行動値が同じときの順番(基礎速度が高いほうが先。エンジンと同じ)
+    if (u.accel) items.push({ time: u.accel.curAV, unit: u, accel: true, k: 0, tie: u.accel.speed, rate: actionRate(state, u) })
   }
   for (const team of ['A', 'B']) {
     const cr = state.comboReset?.[team]
@@ -83,7 +83,7 @@ export function buildTimeline(state, count = 12) {
   const last = items.reduce((m, it) => Math.max(m, it.time), 0)
   const toNext = state.round * 100 - state.totalAV
   for (let k = 0; k < count; k++) { const time = toNext + 100 * k; if (k === 0 || time <= last) items.push({ time, round: state.round + 1 + k }) }
-  items.sort((a, b) => a.time - b.time || (a.round ? 1 : 0) - (b.round ? 1 : 0) || (b.tie ?? -1) - (a.tie ?? -1))
+  items.sort((a, b) => a.time - b.time || (a.round ? 1 : 0) - (b.round ? 1 : 0) || (b.tie ?? -1) - (a.tie ?? -1) || (b.rate ?? 0) - (a.rate ?? 0)) // 行動値も基礎速度も同じなら、行動レートが高いほうが先(エンジンと同じ)
   return items.slice(0, count)
 }
 

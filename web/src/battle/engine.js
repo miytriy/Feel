@@ -124,6 +124,21 @@ function markFollowers(o) {
   if (typeof o.desc === 'string' && o.desc.includes('フォロワー') && Array.isArray(o.effects)) o.effects.forEach((e) => { if (e && typeof e === 'object' && e.followers === undefined) e.followers = true })
   for (const k of Object.keys(o)) if (k !== 'effects' || !Array.isArray(o.effects)) markFollowers(o[k])
 }
+// 行動レート: 行動値が同じ・基礎速度も同じユニットのうち、どちらが先に行動するかの値(大きいほうが先。基準100%)
+//  減少HP: 最大HPから10%減るごとに+10% / 高ステータス: 攻撃力と防御力の高いほうが100ごとに-3% /
+//  編成配置: 編成の左から +10・8・5・3% / 入場順: 場に出た順(いまの味方の中で)に +10・8・5・3% / 行動後: ターンが終わるたびに-15%(重なる)
+const RATE_ORDER_BONUS = [10, 8, 5, 3]
+export function actionRate(state, u) {
+  let r = 100
+  const lost = u.maxHp > 0 ? Math.max(0, 1 - Math.max(0, u.hp) / u.maxHp) : 0
+  r += Math.floor(lost * 10 + 1e-9) * 10
+  r -= Math.floor(Math.max(u.atk, u.def) / 100) * 3
+  if (u.formIdx != null) r += RATE_ORDER_BONUS[u.formIdx] ?? 0
+  r += RATE_ORDER_BONUS[state.units.filter((x) => x.alive && x.team === u.team).indexOf(u)] ?? 0
+  r -= (u.acts || 0) * 15
+  return r
+}
+
 function makeUnit(def, team, index, field = 'main', uid = null) {
   markFollowers(def)
   const s = { ...def.stats }
@@ -158,6 +173,7 @@ function makeUnit(def, team, index, field = 'main', uid = null) {
     flag: !!def.flag || passives.some(isFlagPassive), // 緑旗: 【常時】【攻撃時】【交戦時】の能力を持つ(def.flag: true でも付く)
     ct: null, // ct: このキャラのチームで働いているクラス特性(クラス名。働いていなければ null)
     uid: uid || `${team}${index}`, defId: def.id, rarity: def.rarity || null, name: def.name, class: def.class, type: def.type || null, unitType: def.amulet ? 'アミュレット' : 'キャラクター', token: def.token === true, team, relic: def.relic || null, // type: キャラのタイプ(妖精など)
+    formIdx: field === 'main' ? index : null, // 編成の左から何番目か(行動レート用)
     field, // 'main' = 場のキャラ / 'summon' = 召喚物フィールドの召喚物・アミュレット
     isAmulet: field === 'summon' && !!def.amulet, // アミュレット: スキル攻撃はできず、相手のスキル攻撃の対象にもならない
     maxHp: s.hp, baseMaxHp: s.hp, hp: s.hp, armor: 0, armorRate: 1,
@@ -2244,7 +2260,7 @@ function advance(state, opts) {
     let slot = slots[0]
     for (const sl of slots) {
       const tie = Math.abs(sl.av - slot.av) <= EPS
-      if (sl.av < slot.av - EPS || (tie && (sl.spd > slot.spd || (sl.spd === slot.spd && sl.kind === 'accel' && slot.kind === 'body')))) slot = sl
+      if (sl.av < slot.av - EPS || (tie && (sl.spd > slot.spd || (sl.spd === slot.spd && ((sl.kind === 'accel' && slot.kind === 'body') || (sl.kind === slot.kind && sl.u && slot.u && actionRate(state, sl.u) > actionRate(state, slot.u))))))) slot = sl
     }
     const next = slot.u // コンボリセットのときは null
 
