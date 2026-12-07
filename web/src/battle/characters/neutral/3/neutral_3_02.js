@@ -11,7 +11,7 @@ const CREST = {
   passives: [{
     name: '味方のターン終了時', trigger: 'allyTurnEnd', everyTurns: 3,
     desc: '味方のターン終了時、自分の場の『絶大の顕現・マゼルベイン』以外のユニットすべてを破壊。破壊した数だけランダムなユニットを配置する。3回に1回有効。',
-    log: '味方のターン終了時、自分の場の『絶大の顕現・マゼルベイン』以外のユニットすべてを破壊。破壊した数だけランダムなユニットを配置する。3回に1回有効。',
+    log: '自分の場の『絶大の顕現・マゼルベイン』以外のユニットすべてを破壊。破壊した数だけランダムなユニットを配置する。',
     effects: [
       { type: 'destroy', target: 'allyField', filter: { notName: '絶大の顕現・マゼルベイン' }, settle: true }, // アミュレットも含む(土の印は、能力で破壊できない)
       { type: 'summon', randomPool: { formation: true }, count: 'destroyed' }, // マゼルベイン編成のユニットから、破壊した数だけランダムに

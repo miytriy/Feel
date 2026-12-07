@@ -21,7 +21,7 @@ export default {
     {
       name: '常時', trigger: 'onSurvive', condition: { selfTurn: true },
       desc: 'これがダメージを受けて破壊されなかったとき、自身のターンなら、相手のフォロワーすべてに100物理ダメージを割り振る。',
-      log: 'これがダメージを受けて破壊されなかったとき、自身のターンなら、相手のフォロワーすべてに100物理ダメージを割り振る。',
+      log: '相手のフォロワーすべてに100物理ダメージを割り振る。',
       effects: [{ type: 'damage', stat: 'atk', mult: 0, add: 100, split: true, dmgType: 'physical', target: 'enemies' }],
     },
     {

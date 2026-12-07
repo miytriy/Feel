@@ -7,7 +7,7 @@ const CREST = {
   passives: [{
     name: '烈絶の顕現・ガルミーユ', trigger: 'allySurvive', oncePerTurn: true, everyTurns: 3,
     desc: '自分のフォロワーがダメージを受けて破壊されなかったとき、味方のターンごとに1回、『烈絶の滅牙』1つを加える。3回に1回有効。',
-    log: '自分のフォロワーがダメージを受けて破壊されなかったとき、味方のターンごとに1回、『烈絶の滅牙』1つを加える。3回に1回有効。',
+    log: '『烈絶の滅牙』1つを加える。',
     effects: [{ type: 'enableSpell', count: 1, spell: crushFang }],
   }],
 }
@@ -27,7 +27,7 @@ export default {
     {
       name: '常時', trigger: 'onSurvive', oncePerTurn: true,
       desc: 'これがダメージを受けて破壊されなかったとき、自分のターンごとに1回、相手の場のフォロワーからランダム1体に300物理ダメージ。',
-      log: 'これがダメージを受けて破壊されなかったとき、自分のターンごとに1回、相手の場のフォロワーからランダム1体に300物理ダメージ。',
+      log: '相手の場のフォロワーからランダム1体に300物理ダメージ。',
       effects: [{ type: 'damage', stat: 'atk', mult: 0, add: 300, dmgType: 'physical', target: 'enemyFollowerRandom' }],
     },
   ],
