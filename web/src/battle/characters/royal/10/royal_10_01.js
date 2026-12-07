@@ -21,13 +21,14 @@ export default {
     {
       name: 'ラストワード', trigger: 'lastWord',
       desc: '『神域の物証』1つを自分の場に召喚する。',
+      log: '『神域の物証』1つを自分の場に召喚する。',
       effects: [{ type: 'summon', count: 1, unit: shinsei }],
     },
   ],
   traits: [{
     id: 'enhance_4', name: 'エンハンス_4', cost: 4, target: 'self',
-    desc: '【エンハンス_4】これのコピー1枚を自分の場に召喚する。',
-    log: 'これのコピー1枚を自分の場に召喚する。',
+    desc: '【エンハンス_4】これのコピー1体を自分の場に召喚する。',
+    log: 'これのコピー1体を自分の場に召喚する。',
     effects: [{ type: 'summon', count: 1, copySelf: true }],
   }],
 }
