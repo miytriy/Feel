@@ -11,7 +11,7 @@ export default {
     {
       name: '融合したとき', trigger: 'onFuse',
       desc: 'これに【融合】したとき、自分のMPを2消費して、『没入の実験体』1体を自分の場に召喚する。',
-      log: '自分のMPを2消費して、『没入の実験体』1体を自分の場に召喚する。',
+      log: 'これに【融合】したとき、自分のMPを2消費して、『没入の実験体』1体を自分の場に召喚する。',
       effects: [{ type: 'summon', count: 1, unit: jikken, mpCost: 2 }], // MPが2未満なら、融合はしても召喚はしない
     },
     {
@@ -32,7 +32,7 @@ export default {
           passives: [{
             name: 'クレスト', trigger: 'allyEnter', enterName: '没入の実験体', oncePerTurn: true,
             desc: '自分の『没入の実験体』が場に出たとき、味方のターンごとに1回、それは【疾走】を持つ。',
-            log: 'それは【疾走】を持つ。',
+            log: '自分の『没入の実験体』が場に出たとき、味方のターンごとに1回、それは【疾走】を持つ。',
             effects: [{ type: 'gainKeyword', keyword: 'dash', target: 'entered' }],
           }],
         },

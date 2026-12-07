@@ -4,7 +4,7 @@ import { ScreenHeader } from './chrome.jsx'
 import { StatIcon } from './icons.jsx'
 import { ALL_CHARACTERS, charById } from './battle/characters/index.js'
 import { ALL_SPELLS, spellById } from './battle/spells/index.js'
-import { KEYWORDS, TRIGGER_LABELS, RELICS, bracket, isEnhance, enhanceBody } from './battle/engine.js'
+import { KEYWORDS, TRIGGER_LABELS, passiveLabel as stockLabel, RELICS, bracket, isEnhance, enhanceBody } from './battle/engine.js'
 import { CLASSES } from './battle/characters/validate.js'
 import { rowOf, ROW_OTHER } from './battle/abilityOrder.js'
 
@@ -50,7 +50,7 @@ const passiveDesc = (p) => {
   if (m) return `${m[1]}ターンごとに【潜伏】が戻る。${KEYWORDS.stealth.desc}`
   return KEYWORDS[p]?.desc || ''
 }
-const triggerLabel = (p) => (typeof p === 'object' && p.trigger ? p.tag || TRIGGER_LABELS[p.trigger] || p.trigger : '')
+const triggerLabel = (p) => (typeof p === 'object' && p.trigger ? stockLabel(p) : '')
 
 // 効果の中から、召喚するキャラ・有効化するスペルを集める(「関連」として詳細に出す)
 export function collectRelated(def) {

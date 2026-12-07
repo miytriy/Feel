@@ -68,6 +68,9 @@ export const KEYWORDS = {
 }
 // 能力名を【】でかこむ。『ファンファーレ【コンボ_3】』のように中に【】があるときは、【ファンファーレ】【コンボ_3】と分けて並べる
 // エンハンスは『【エンハンス_N】MPNを消費すると、』が説明の頭に入っている。表示ではタイトル【エンハンス_N】+中身だけにする
+// 能力の見出し(【常時】【ファンファーレ】など)。カードに【常時】と書いてあるものは、中身の発動条件(trigger)が何であっても【常時】と出す(勝手に別の名前にしない)
+const STOCK_LABELS = ['常時', 'アクティブ', 'ファンファーレ', '進化時', 'ラストワード', '攻撃時', '交戦時']
+export const passiveLabel = (p) => p.tag ?? (STOCK_LABELS.includes(p.name) ? p.name : undefined) ?? TRIGGER_LABELS[p.trigger] ?? p.trigger
 export const isEnhance = (t) => /^enhance(_\d+)?$/.test(t?.id || '') // id は 'enhance'、または 'enhance_7' のように、複数のエンハンスを区別したもの
 export const enhanceBody = (t) => (t.desc || '').replace(/^【エンハンス_?\d*】/, '').replace(/^MP\d+を消費すると、?/, '')
 export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); return m ? `【${m[1]}】【${m[2]}】` : `【${name}】` }
@@ -1830,7 +1833,7 @@ function fire(state, trigger, unit, ctx = {}, from = 0) {
     if (earthShort(state, unit.team, p.effects)) continue // 土の印が足りない【土の秘術】の能力は、発動しない(ログなし)
     if (p.oncePerTurn) { if (p.usedSeq === (state.turnSeq || 0)) continue; p.usedSeq = state.turnSeq || 0 } // oncePerTurn: true の能力は、1ターンに1回まで(「それぞれのキャラクターのターンごとに1回」)
     state.log.push(`${unit.name}の${bracket(p.name || TRIGGER_LABELS[trigger])}`)
-    noteAbility(state, p.tag ?? TRIGGER_LABELS[trigger] ?? trigger, unit.name, p.name && p.name !== (p.tag ?? TRIGGER_LABELS[trigger]) ? p.name : '', p.desc, unit.team, logOf(state, unit, p), unit.uid, isFlagPassive(p))
+    noteAbility(state, passiveLabel(p), unit.name, p.name && p.name !== passiveLabel(p) ? p.name : '', p.desc, unit.team, logOf(state, unit, p), unit.uid, isFlagPassive(p))
     runEffects(state, unit, p.effects, { ...ctx, trigger, nextPassive: i + 1 })
     if (state.pending) return // 選ぶのを待つ。続きは、選ばれたあとに行う
   }

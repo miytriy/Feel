@@ -25,7 +25,7 @@ export default {
           passives: [{
             name: 'ターン開始時', trigger: 'allyTurnStart', everyTurns: 3,
             desc: '味方のターン開始時、『オニオン軍団』1枚を自分の場に出す。3回に1回有効。',
-            log: '『オニオン軍団』1枚を自分の場に出す。',
+            log: '味方のターン開始時、『オニオン軍団』1枚を自分の場に出す。3回に1回有効。',
             effects: [{ type: 'summon', count: 1, unit: onion }],
           }],
         },

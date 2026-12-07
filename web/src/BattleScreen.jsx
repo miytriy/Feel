@@ -4,7 +4,7 @@ import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
-import { actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, bracket, isEnhance, enhanceBody, fusionFor, spellCostOf } from './battle/engine.js'
+import { actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, fusionFor, spellCostOf } from './battle/engine.js'
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
 import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, loadCpuCharSetting, saveCpuCharSetting, isTestChar } from './battle/teams.js'
 import { enhanceDef } from './enhance.js'
@@ -1158,7 +1158,7 @@ const tierPrefix = (cond) => (cond?.liberation ? '【解放奥義】' : cond?.ul
 
 function passiveLine(p) {
   if (p.plain) return p.desc ?? '' // 題名の【】をつけず、説明だけ出す(「これが進化したとき、…」のように、説明の頭に条件が入っているもの)
-  const label = (p.tag ?? TRIGGER_LABELS[p.trigger] ?? p.trigger) + (p.min != null && p.trigger !== 'combo' ? `_${p.min}` : '')
+  const label = passiveLabel(p) + (p.min != null && p.trigger !== 'combo' ? `_${p.min}` : '')
   if (p.name && /^.+?【.+】$/.test(p.name)) return `${tierPrefix(p.condition)}${bracket(p.name)}${p.desc ?? ''}` // 『ファンファーレ【コンボ_3】』は、【ファンファーレ】【コンボ_3】と分けて出す
   const name = p.name && p.name !== label ? `${p.name}: ` : ''
   return `${tierPrefix(p.condition)}【${label}】${name}${p.desc ?? ''}`
@@ -1204,7 +1204,7 @@ function abilityTable(unit, { full }) {
     if (hasFaith(p)) { faithLines.push(text); continue }
     if (amulet) { crystal.lines.push(text); continue }
     const tier = p.condition?.liberation ? '解放奥義' : p.condition?.ultimate ? '奥義' : null
-    const label = p.tag ?? TRIGGER_LABELS[p.trigger] ?? p.trigger
+    const label = passiveLabel(p)
     add(tier ? rowOf(tier) : rowOf(`${p.name ?? ''}${label}`), text)
   }
   for (const t of unit.traits) {

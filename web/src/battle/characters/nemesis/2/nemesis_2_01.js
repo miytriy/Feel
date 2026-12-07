@@ -17,7 +17,7 @@ export default {
     {
       name: '常時', trigger: 'allyEnter', enterType: '人形', enterFollower: true,
       desc: '自分の人形・フォロワーが場に出たとき、それは【守護】を持つ。',
-      log: 'それは【守護】を持つ。',
+      log: '自分の人形・フォロワーが場に出たとき、それは【守護】を持つ。',
       effects: [{ type: 'gainKeyword', keyword: 'guard', target: 'entered' }],
     },
     {
