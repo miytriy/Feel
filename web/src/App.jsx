@@ -863,3 +863,17 @@ function App() {
 export default function AppRoot() {
   return <Suspense fallback={<LoadingScreen duration={1400} />}><App /></Suspense>
 }
+
+// 初回の読み込みのあと、ほかの画面を裏で先に読み込んでおく(開いたときに待たない)。重い処理の邪魔にならないよう、ひとつずつ空き時間に読む
+const PRELOAD = [
+  () => import('./FormationScreen.jsx'), () => import('./BattleScreen.jsx'), () => import('./CpuBattleScreen.jsx'),
+  () => import('./JinjiScreen.jsx'), () => import('./GachaScreen.jsx'), () => import('./StoreScreen.jsx'),
+  () => import('./SettingsScreen.jsx'), () => import('./MailboxScreen.jsx'), () => import('./CareerScreen.jsx'),
+  () => import('./RulesScreen.jsx'), () => import('./WikiScreen.jsx'), () => import('./NewsScreen.jsx'),
+  () => import('./ReplayScreen.jsx'), () => import('./DptScreen.jsx'), () => import('./PvpScreen.jsx'), () => import('./RandomMatchScreen.jsx'),
+]
+if (typeof window !== 'undefined') {
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300))
+  const next = (i) => { if (i < PRELOAD.length) idle(() => { PRELOAD[i]().catch(() => {}).finally(() => next(i + 1)) }) }
+  window.addEventListener('load', () => setTimeout(() => next(0), 800), { once: true })
+}
