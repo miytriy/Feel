@@ -750,9 +750,11 @@ function fireCrestsOnHeal(state, team) {
     for (const p of crest.passives) {
       if (p.trigger !== 'allyHeal') continue
       if (p.oncePerTurn && crest.healUsed) continue
+      if (p.cooldownTurns && (crest.healCd?.[p.name] || 0) > 0) continue // cooldownTurns: 働いたら、味方のターンN回ぶんは働かない(「味方のターンN回ごとに1回」)
       const source = crestSource(state, crest)
       if (!source) continue
       crest.healUsed = true
+      if (p.cooldownTurns) (crest.healCd ||= {})[p.name] = p.cooldownTurns
       runCrestPassive(state, crest, p, source)
     }
   }
@@ -1864,7 +1866,7 @@ function fire(state, trigger, unit, ctx = {}, from = 0) {
 const CREST_OWNER_TRIGGERS = ['turnStart', 'turnEnd']
 const CREST_SUBJECT_TRIGGERS = ['turnStart', 'turnEnd', 'allyTurnStart', 'allyTurnEnd']
 function fireCrests(state, team, trigger, subject, opts) {
-  if (trigger === 'allyTurnStart') for (const c of state.crests[team]) { c.healUsed = false; c.enterUsed = false; c.surviveUsed = false } // 【味方が回復したとき】【味方が召喚したとき】(oncePerTurn)の回数をリセット
+  if (trigger === 'allyTurnStart') for (const c of state.crests[team]) { c.healUsed = false; c.enterUsed = false; c.surviveUsed = false; for (const k in c.healCd || {}) c.healCd[k] = Math.max(0, c.healCd[k] - 1) } // 【味方が回復したとき】【味方が召喚したとき】(oncePerTurn)の回数をリセット
   for (const crest of [...state.crests[team]]) {
     if (CREST_OWNER_TRIGGERS.includes(trigger) && crest.sourceUid !== subject.uid) continue
     for (const p of crest.passives) {
