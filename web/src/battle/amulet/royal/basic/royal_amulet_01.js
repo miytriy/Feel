@@ -5,7 +5,7 @@ export default {
   skill: { name: '-', stat: 'atk', type: 'physical', mult: 0 },
   passives: [
     {
-      name: '王統なる王冠', trigger: 'allyEnter', enterFollower: true,
+      name: '常時', trigger: 'allyEnter', enterFollower: true,
       desc: '自分のフォロワーが場に出たとき、それは+100/+100する。',
       log: 'それは+100/+100する。',
       effects: [

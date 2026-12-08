@@ -708,7 +708,7 @@ function heal(state, unit, amount) {
 // クレストの能力を1つ働かせる(ログ → 左のログ → 効果)。クレストの能力は、すべてここを通る
 function runCrestPassive(state, crest, p, source, ctx = {}, kind = 'クレスト', head = `クレスト【${crest.name}】が働いた`) {
   state.log.push(head)
-  noteAbility(state, kind, crest.name, p.name, p.desc ?? crest.desc, crest.team, p.log)
+  noteAbility(state, kind, crest.name, p.name, p.desc ?? crest.desc, crest.team, p.log, `crest:${crest.team}:${crest.name}`, true) // クレストの能力は、クレストの丸が光る
   runEffects(state, source, p.effects, ctx)
 }
 
@@ -1140,13 +1140,13 @@ function afterEnter(state, u) {
     if (oe && (oe.atk || oe.hp) && !(oe.type && !hasType(u, oe.type))) { // atk / hp: 場に出たユニットの攻撃力・体力が増減する(マイナスは「-100/-100」)
       if (oe.atk) u.buffs.push({ stat: 'atk', pct: 0, flat: oe.atk, turns: null })
       state.log.push(`【${crest.name}】の効果で、${u.name}は${oe.atk >= 0 ? '+' : ''}${oe.atk || 0}/${(oe.hp || 0) >= 0 ? '+' : ''}${oe.hp || 0}する`)
-      if (oe.log) noteAbility(state, 'クレスト', `クレスト：${crest.name}`, '', crest.desc, crest.team, oe.log)
+      if (oe.log) noteAbility(state, 'クレスト', `クレスト：${crest.name}`, '', crest.desc, crest.team, oe.log, `crest:${crest.team}:${crest.name}`, true)
       if (oe.hp) { if (oe.hp < 0) loseHpOf(state, u, -oe.hp, null); else changeMaxHp(state, u, oe.hp, null); if (!u.alive) resolveDeaths(state) } // hp: マイナスは現在HPの減少、プラスは最大HPの増加
     }
     if (!oe || (oe.type && !hasType(u, oe.type)) || !oe.gainKeyword || u.keywords.includes(oe.gainKeyword)) continue
     u.keywords.push(oe.gainKeyword)
     state.log.push(`【${crest.name}】の効果で、${u.name}は【${KEYWORDS[oe.gainKeyword]?.label || oe.gainKeyword}】を持つ`)
-    if (oe.log) noteAbility(state, 'クレスト', `クレスト：${crest.name}`, '', crest.desc, crest.team, oe.log) // 左のログ(oe.log があるときだけ)
+    if (oe.log) noteAbility(state, 'クレスト', `クレスト：${crest.name}`, '', crest.desc, crest.team, oe.log, `crest:${crest.team}:${crest.name}`, true) // 左のログ(oe.log があるときだけ)
   }
   // 自分の場の「味方が場に出たとき」(enterType があれば、そのタイプのキャラが出たときだけ)
   for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team === u.team && x.uid !== u.uid))) fire(state, 'allyEnter', a, { other: u })

@@ -888,7 +888,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
 const tierOf = (g) => (g >= 15 ? '【解放奥義】' : g >= 10 ? '【奥義】' : '')
 
 // チームの資源(MP・EP・信仰値・連携・奥義ゲージ)と、置かれているクレスト
-function TeamStatus({ state, team, big = false, inline = false }) {
+function TeamStatus({ state, team, big = false, inline = false, flagFx = {}, onPick = null }) {
   const crests = state.crests[team]
   const chips = [
     ['MP', `${state.mp[team]}/${state.mpMax[team]}`, true],
@@ -911,8 +911,9 @@ function TeamStatus({ state, team, big = false, inline = false }) {
         </span>
       ))}
       {crests.map((c) => (
-        <span key={c.name} title={c.desc} style={{ padding: big ? '2px 8px' : '1px 6px', borderRadius: 999, background: C.softWarn, color: C.active, whiteSpace: 'nowrap' }}>
+        <span key={c.name} title={c.desc} data-testid="crest-chip" data-crest={`crest:${team}:${c.name}`} role="button" onClick={onPick ? (e) => { e.stopPropagation(); onPick(`crest:${team}:${c.name}`) } : undefined} style={{ position: 'relative', cursor: 'pointer', padding: big ? '2px 8px' : '1px 6px', borderRadius: 999, background: C.softWarn, color: C.active, whiteSpace: 'nowrap' }}>
           クレスト {c.name}{c.countdown != null ? `(${c.countdown})` : ''}
+          <CrestGlow tick={flagFx[`crest:${team}:${c.name}`] || 0} />
         </span>
       ))}
     </div>
@@ -934,7 +935,7 @@ const sideBox = () => ({ padding: '3px 12px', borderRadius: 999, border: `1px so
 
 // クレストのエリア: 丸5つ(クレストは最大5つ)。自分は上2・下3、相手は上3・下2。置かれたクレストは丸に頭文字(カウントダウンは右上の数字)。ポイントすると名前と説明
 const SIDE_W = 200 // 丸のかたまりと、クラス能力の長い枠の幅
-function CrestSlots({ state, team, inline = false }) {
+function CrestSlots({ state, team, inline = false, flagFx = {}, inspectId = null, onPick = null }) {
   const crests = state.crests[team] || []
   const rows = team === ME ? [2, 3] : [3, 2]
   let n = 0
@@ -946,9 +947,10 @@ function CrestSlots({ state, team, inline = false }) {
             const i = n++
             const c = crests[i]
             return (
-              <span key={i} data-testid="crest-slot" title={c ? `${c.name}${c.countdown != null ? `(カウントダウン ${c.countdown})` : ''}\n${c.desc ?? ''}` : '空きのクレスト枠'}
+              <span key={i} data-testid="crest-slot" data-crest={c ? `crest:${team}:${c.name}` : undefined} role={c ? 'button' : undefined} onClick={c && onPick ? (e) => { e.stopPropagation(); onPick(`crest:${team}:${c.name}`) } : undefined} title={c ? `${c.name}${c.countdown != null ? `(カウントダウン ${c.countdown})` : ''}\n${c.desc ?? ''}` : '空きのクレスト枠'}
                 style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 600, color: C.ink, background: c ? C.card : 'transparent', border: `2px solid ${c ? C.ink : C.mute}` }}> {/* クレストがなくても、丸ははっきり見える */}
                 {c ? c.name.slice(0, 1) : ''}
+                {c && <CrestGlow tick={flagFx[`crest:${team}:${c.name}`] || 0} />}
                 {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: C.mute, color: C.paper, fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
               </span>
             )
@@ -959,12 +961,44 @@ function CrestSlots({ state, team, inline = false }) {
   )
 }
 
+// クレストの能力が働いたとき、その丸が光る(緑旗と同じ光: 旗の丸ではなく、クレストの丸の上に出す)
+function CrestGlow({ tick }) {
+  const [bursts, setBursts] = useState([])
+  const seen = useRef(tick)
+  useEffect(() => {
+    if (tick <= seen.current) return
+    const add = Math.min(4, tick - seen.current)
+    seen.current = tick
+    for (let k = 0; k < add; k++) {
+      const id = `${tick}-${k}-${Math.random()}`
+      setBursts((b) => [...b, id])
+      setTimeout(() => setBursts((b) => b.filter((x) => x !== id)), k * 250 + FLAG_BURST_MS)
+    }
+  }, [tick])
+  return <span aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{bursts.map((id) => <FlagBurst key={id} size={38} />)}</span>
+}
+
+// クレストの情報(キャラの情報パネルと同じ見た目): 名前と、能力の文
+function CrestInfo({ crest, big = false }) {
+  const edge = TEAM_COLOR[crest.team]
+  const NAVY = '#14213b'
+  return (
+    <div data-testid="crest-info" style={{ marginTop: 8, borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column', background: 'rgba(16, 26, 46, 0.95)', border: `2px solid color-mix(in srgb, ${edge} 16%, #c4cfe6)`, boxShadow: `0 0 0 1px ${alpha('#06101f', 80)}, 0 6px 18px rgba(0,0,0,0.45)`, color: '#e8edf7' }}>
+      <div style={{ padding: big ? '8px 12px 6px' : '6px 10px 5px', background: `linear-gradient(90deg, color-mix(in srgb, ${edge} 34%, ${NAVY}), ${NAVY} 90%)`, borderBottom: '1px solid rgba(205, 214, 234, 0.35)' }}>
+        <div style={{ fontWeight: 800, fontSize: big ? 16 : 14, color: '#fff6dc', overflowWrap: 'anywhere' }}>{crest.name}</div>
+        <div style={{ color: '#aeb9d0', fontSize: big ? 12 : 11, fontWeight: 600 }}>クレスト{crest.countdown != null ? ` / カウントダウン ${crest.countdown}` : ''}</div>
+      </div>
+      <div style={{ padding: big ? 10 : 8, fontSize: big ? 13 : 12, lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{crest.desc ?? ''}</div>
+    </div>
+  )
+}
+
 // クラス能力の長い枠の記号(墓場=ドクロ。コンボは文字)
 const SkullGlyph = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5c-4.6 0-8 3.2-8 7.5 0 2.4 1.1 4.2 2.8 5.3V19a1 1 0 0 0 1 1h1.7v-2h1.5v2h2v-2h1.5v2h1.7a1 1 0 0 0 1-1v-3.7c1.7-1.1 2.8-2.9 2.8-5.3 0-4.3-3.4-7.5-8-7.5zM8.6 12.4a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8zm6.8 0a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8zM12 13l1.3 2.2h-2.6z" /></svg>
 const CLASS_GLYPH = { '墓場': SkullGlyph } // コンボは記号がないので、文字(「コンボ 4」)で出す
 
 // 盤面の横(PC): クレストの丸・クラス能力の長い枠(記号 + 数字)。自分は左下、相手は右上(180°回した並び)
-function SideInfo({ state, team }) {
+function SideInfo({ state, team, flagFx = {}, onPick = null }) {
   const mine = team === ME
   const [showBoost, setShowBoost] = useRemembered('bt-boost-show', false) // ウィッチのブースト数表示(初期は非表示。押すたびに切り替わる)
   const cls = classResOf(state, team)
@@ -996,7 +1030,7 @@ function SideInfo({ state, team }) {
   return (
     <div data-testid={`side-${mine ? 'me' : 'opp'}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center', minWidth: 0, width: '100%' }}>
       {/* 自分: 上から クレスト → ブースト数ボタン → ドクロなどの枠(いちばん下)。相手: クレストの丸(上3・下2)の右に、クラス能力の枠 */}
-      {mine ? <><CrestSlots state={state} team={team} />{witchBoxes}{resBoxes}{skullBox}</> : <>{skullBox}<div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', maxWidth: '100%' }}><CrestSlots state={state} team={team} inline /><div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: '100%' }}>{resBoxes}</div></div></>}
+      {mine ? <><CrestSlots state={state} team={team} flagFx={flagFx} onPick={onPick} />{witchBoxes}{resBoxes}{skullBox}</> : <>{skullBox}<div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap', maxWidth: '100%' }}><CrestSlots state={state} team={team} inline flagFx={flagFx} onPick={onPick} /><div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: '100%' }}>{resBoxes}</div></div></>}
     </div>
   )
 }
@@ -1064,7 +1098,7 @@ function SelInfoPanel({ uid, big = false, children }) {
   const [bottom, setBottom] = useState(null) // PCは、相手のMPの枠(ターン終了ボタンの上)にかからない所まで
   useLayoutEffect(() => {
     const measure = () => {
-      const el = document.querySelector(`[data-uid="${uid}"]`)
+      const el = document.querySelector(`[data-uid="${uid}"], [data-crest="${uid}"]`)
       if (!el) return
       const r = el.getBoundingClientRect()
       const sd = r.left + r.width / 2 < window.innerWidth / 2 ? 'right' : 'left'
@@ -1614,6 +1648,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const [selected, setSelected] = useState(null)
   const [mode, setMode] = useState(null) // 選択中の特性のid(nullならスキル攻撃)
   const [inspect, setInspect] = useState(null)
+  const pickCrest = (id) => { setSelected(null); setInspect((v) => (v === id ? null : id)) } // クレストをタップ: 情報を出す(もう一度で閉じる)
   const [cpuError, setCpuError] = useState('') // CPUの思考でエラーが起きたときの表示
   const [ticketId, setTicketId] = useState(null) // 対戦の報酬用の「対戦券」(サーバーが発行)
   const [rewardMsg, setRewardMsg] = useState('') // 報酬の結果の表示
@@ -2583,6 +2618,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // 自分のユニット(いま動くユニット)の情報パネルには、特性・進化・攻撃ボタンを出す。選んだ相手の情報パネルには、攻撃ボタンだけ出す
   const showPrompt = !!(choosing || isAccel || modePicking || confirming) && !state.winner && !playing && !cpuTurn
   const infoUnit = (dragHover && getUnit(state, dragHover)) || (inspect && getUnit(state, inspect)) || selectedUnit || (desktop && playerTurn && !showPrompt && !actorHidden && actor ? actor : null) // スマホは、盤面を隠さないよう、自分のユニットをタップしたときだけ
+  const crestSel = inspect && String(inspect).startsWith('crest:') ? (state.crests[inspect.split(':')[1]] || []).find((c) => c.name === inspect.split(':').slice(2).join(':')) : null
   const rate = infoUnit && !infoUnit.isAmulet && infoUnit.alive ? actionRate(state, infoUnit) : null // 行動レート(情報パネルに出す)
   preCtx.current = { blocked: !!(intro || startFx || leaveAsk || logOpen || menuOpen || showPrompt || auto), act }
   const preBar = pre.length > 0 && !state.winner && (
@@ -2600,7 +2636,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       {mode && <button aria-label="戻る" onClick={() => { setMode(null); setSelected(null) }} style={{ ...goldBtn(false), background: 'linear-gradient(#5b6578, #3d4558)', border: '2px solid #aab3c6', fontSize: 13 }}>やめる</button>}
     </>
   ) : null)
-  const selInfo = infoUnit && (
+  const selInfo = crestSel ? (
+    <SelInfoPanel uid={inspect} big={desktop}>
+      <CrestInfo crest={crestSel} big={desktop} />
+    </SelInfoPanel>
+  ) : infoUnit && (
     <SelInfoPanel uid={infoUnit.uid} big={desktop}>
       {infoUnit.uid === focusId
         ? <TargetInfo unit={infoUnit} expected={expectedDmg} loss={lossShown} big={desktop} footer={actionsHere || null} rate={rate} />
@@ -2619,7 +2659,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   )
   // 空いている所(カード・ボタン・性能メモ・操作バー以外)をタップすると、選択と性能メモを消す
   const dismissInfo = (e) => {
-    if (e.target.closest('[data-uid], button, a, input, select, label, [data-testid="sel-info"], [data-keep], [role="dialog"]')) return
+    if (e.target.closest('[data-uid], button, a, input, select, label, [data-testid="sel-info"], [data-crest], [data-keep], [role="dialog"]')) return
     if (selected) setSelected(null)
     if (inspect) setInspect(null)
     if (!selected && !inspect) setActorHidden(true) // 何も選んでいないときの空きタップ: いま動くユニットの情報パネルも閉じる
@@ -2740,14 +2780,14 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
             <div data-testid="desk-board" style={{ display: 'grid', gridTemplateColumns: 'minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
               {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
               <div style={{ gridColumn: 1, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'end' }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
-              <div style={{ gridColumn: 1, gridRow: 4, position: 'relative' }}><div style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}><SideInfo state={view} team={ME} /></div></div>{/* 自分の側: 下の端を、自分のキャラの段の下に合わせる(丸とドクロ枠の高さで、段を押し広げない=画面の下に切れない) */}
+              <div style={{ gridColumn: 1, gridRow: 4, position: 'relative' }}><div style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}><SideInfo state={view} team={ME} flagFx={flagFx} onPick={pickCrest} /></div></div>{/* 自分の側: 下の端を、自分のキャラの段の下に合わせる(丸とドクロ枠の高さで、段を押し広げない=画面の下に切れない) */}
               {/* 中: 相手 → 相手の召喚物 → 自分の召喚物 → 自分 */}
               <div style={{ gridColumn: 2, gridRow: 1 }}><Row big color={C.enemy}>{enemies.map(card)}</Row></div>
               <div style={{ gridColumn: 2, gridRow: 2 }}><Row big color={C.enemy}>{summonCards(enemySummons)}</Row></div>
               <div style={{ gridColumn: 2, gridRow: 3, marginTop: 4 }}><Row big color={C.player}>{summonCards(playerSummons)}</Row></div>
               <div style={{ gridColumn: 2, gridRow: 4 }}><Row big color={C.player}>{players.map(card)}</Row></div>
               {/* 右: 相手のクレスト・クラス能力・情報(右上) / MP */}
-              <div style={{ gridColumn: 3, gridRow: 1, alignSelf: 'start' }}><SideInfo state={view} team={OPP()} /></div>
+              <div style={{ gridColumn: 3, gridRow: 1, alignSelf: 'start' }}><SideInfo state={view} team={OPP()} flagFx={flagFx} onPick={pickCrest} /></div>
               <div style={{ gridColumn: 3, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'start', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
                 <MpOval state={view} team={OPP()} />
                 {endBtn || <div aria-hidden="true" style={{ height: 40 }} />}
@@ -2784,11 +2824,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
 
       <div style={{ flex: 'none' }}>
         <div ref={boardRef} className="fit-board">
-      <Row extra={<TeamStatus state={view} team={OPP()} inline />} title="相手" color={C.enemy}>{enemies.map(card)}</Row>
+      <Row extra={<TeamStatus state={view} team={OPP()} inline flagFx={flagFx} onPick={pickCrest} />} title="相手" color={C.enemy}>{enemies.map(card)}</Row>
       <Row tight title="相手の召喚物" color={C.enemy}>{summonCards(enemySummons)}</Row>
 
       <Row tight title="自分の召喚物" color={C.player}>{summonCards(playerSummons)}</Row>
-      <Row extra={<TeamStatus state={view} team={ME} inline />} title="自分" color={C.player}>{players.map(card)}</Row>
+      <Row extra={<TeamStatus state={view} team={ME} inline flagFx={flagFx} onPick={pickCrest} />} title="自分" color={C.player}>{players.map(card)}</Row>
       {spellsBlock && <div style={{ marginTop: 8 }}>{spellsBlock}</div>}
       {artifactBlock && <div style={{ marginTop: 8 }}>{artifactBlock}</div>}
         </div>

@@ -7,7 +7,7 @@ export default {
     // 【リアニメイト_N】= reanimate(speed: N): 自分の倒れたキャラ・召喚物のうち、速度がNのものからランダム1体を、元いた場所に蘇生する
     { name: 'ファンファーレ', trigger: 'fanfare', desc: '【リアニメイト_90】と【リアニメイト_100】を行う。',
       effects: [{ type: 'reanimate', speed: 90 }, { type: 'reanimate', speed: 100 }] },
-    { name: '死者の守護', trigger: 'allyEnter', enterType: '死者', desc: '自分の「タイプ:死者」が出たとき、それは【守護】を持つ。', effects: [{ type: 'gainKeyword', keyword: 'guard', target: 'entered' }] },
+    { name: '常時', trigger: 'allyEnter', enterType: '死者', desc: '自分の「タイプ:死者」が出たとき、それは【守護】を持つ。', effects: [{ type: 'gainKeyword', keyword: 'guard', target: 'entered' }] },
     {
       name: '進化時', trigger: 'onEvolve',
       desc: '自分は『クレスト:流れ堕つ冥河・カローン』を持つ。',
