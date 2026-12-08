@@ -78,7 +78,7 @@ export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); ret
 export const TRIGGER_LABELS = {
   fanfare: 'ファンファーレ', constant: '常時', active: 'アクティブ', lastWord: 'ラストワード',
   onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
-  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
+  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
 }
 
 // ---------- 遺物(頭・胴・脚・靴のセットを装備したキャラに、セット効果がつく) ----------
@@ -430,6 +430,7 @@ function checkCond(state, unit, c) {
   if (!c) return true
   if (c.link != null && state.link[unit.team] < c.link) return false
   if (c.selfTurn && state.active !== unit.uid) return false // 自身のターン(そのキャラ自身の行動中)
+  if (c.allyTurn) { const au = state.units.find((x) => x.uid === state.active); if (!au || au.team !== unit.team) return false } // 味方のターン(自分のチームの、どのキャラの行動中でも)
   if (c.gauge != null && gaugeOf(state, unit.team) < c.gauge) return false
   if (c.ultimate && gaugeOf(state, unit.team) < ULTIMATE_GAUGE) return false
   if (c.liberation && gaugeOf(state, unit.team) < LIBERATION_GAUGE) return false
@@ -1023,6 +1024,11 @@ function perAmount(state, src, e, skip = []) {
 }
 const graveBonus = (state, source, e) => (e.perGraveyard || 0) * COUNTERS.graveyard(state, source) // バフの割合(pct)に足す墓場の分
 
+// 自分のユニットが場で消滅したとき(trigger: 'allyVanish')。消滅したもの自身は働かない
+function fireAllyVanish(state, u) {
+  for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team === u.team && x.uid !== u.uid))) fire(state, 'allyVanish', a, { other: u })
+}
+
 // 消滅させる: 破壊でも「場を離れる」でもない。墓場にも倒された記録にも入らず、ラストワードや味方の戦闘不能の能力も働かない
 function vanishUnit(state, u, log = true, blast = false) {
   if (!u.alive) return
@@ -1030,6 +1036,7 @@ function vanishUnit(state, u, log = true, blast = false) {
   u.buffs = []; u.armor = 0; u.barrier = 0; u.stealth = false
   if (log) state.log.push(`${u.name}は消滅した`)
   emit(state, 'vanish', blast ? { target: u.uid, blast: true } : { target: u.uid }) // blast: アルビオンバハムートの爆発の動画が、上に重なる
+  fireAllyVanish(state, u)
 }
 
 // 土の印: 数は【土の印】アミュレット自身が持つ(earthCount)。チームの合計(state.earth)は、場の土の印アミュレットの合計
@@ -1852,6 +1859,7 @@ function fire(state, trigger, unit, ctx = {}, from = 0) {
     const pf = filterOf(p, PASSIVE_FILTER_KEYS) // 出た / 倒れたユニット(ctx.other)の絞り込み
     if (hasFilter(pf) && !matchUnit(ctx.other, pf)) continue
     if (earthShort(state, unit.team, p.effects)) continue // 土の印が足りない【土の秘術】の能力は、発動しない(ログなし)
+    if (p.everyTurns > 1) { p.everyCnt = (p.everyCnt || 0) + 1; if ((p.everyCnt - 1) % p.everyTurns !== 0) continue } // everyTurns: 条件に合った回数を数えて、N回に1回だけ働く(1回目から)
     if (p.oncePerTurn) { if (p.usedSeq === (state.turnSeq || 0)) continue; p.usedSeq = state.turnSeq || 0 } // oncePerTurn: true の能力は、1ターンに1回まで(「それぞれのキャラクターのターンごとに1回」)
     state.log.push(`${unit.name}の${bracket(p.name || TRIGGER_LABELS[trigger])}`)
     noteAbility(state, passiveLabel(p), unit.name, p.name && p.name !== passiveLabel(p) ? p.name : '', p.desc, unit.team, (logOf(state, unit, p) || (unit.fanfareEnhance && trigger === 'fanfare' ? '' : logOf(state, unit, p))) + (trigger === 'fanfare' && unit.fanfareEnhance && logOf(state, unit, p) ? [...unit.traits.filter((t) => isEnhance(t) && t.cost < unit.fanfareEnhance.cost), unit.fanfareEnhance].sort((a, b) => a.cost - b.cost).map((t) => t.log ?? '').join('') : ''), unit.uid, isFlagPassive(p))
@@ -1916,6 +1924,7 @@ function resolveDeaths(state, opts) {
         u.buffs = []; u.armor = 0; u.barrier = 0; u.stealth = false
         state.log.push(`${u.name}は消滅した`)
         emit(state, 'vanish', { target: u.uid })
+        fireAllyVanish(state, u)
         noteAbility(state, TRIGGER_LABELS.onLeave, u.name, leave.name && leave.name !== TRIGGER_LABELS.onLeave ? leave.name : '', leave.desc, u.team, logOf(state, u, leave), u.uid)
         continue
       }
