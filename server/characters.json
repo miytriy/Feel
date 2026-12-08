@@ -145,6 +145,7 @@
   { "id": "nightmare_08", "name": "怪奇の探索者・ユナ", "class": "ナイトメア", "rarity": "silver", "rotation": "1" },
   { "id": "nightmare_09", "name": "青薔薇の令嬢・セレス", "class": "ナイトメア", "rarity": "gold", "rotation": "1" },
   { "id": "nightmare_10", "name": "瞑地の天宮・ムカン", "class": "ナイトメア", "rarity": "gold", "rotation": "1" },
+  { "id": "nightmare_10_01", "name": "残思探偵・ノクターン", "class": "ナイトメア", "rarity": "legend", "rotation": "10" },
   { "id": "nightmare_11", "name": "禁約の悪魔", "class": "ナイトメア", "rarity": "bronze", "rotation": "1" },
   { "id": "nightmare_12", "name": "エンドレスハンター・アラガビィ", "class": "ナイトメア", "rarity": "legend", "rotation": "1" },
   { "id": "nightmare_13", "name": "ジャグリングゴースト", "class": "ナイトメア", "rarity": "bronze", "rotation": "1" },
