@@ -37,8 +37,8 @@ const pad = (n) => String(n).padStart(2, '0')
 //   rw,rh: 円の大きさ / uw,uh: 立っているキャラの板 / pw: 名前の札の幅 / pt: 円から札までの距離
 const LAYOUT = {
   d: {
-    W: 1920, H: 1080, rw: 300, rh: 104, uw: 220, uh: 480, pw: 270, pt: 66,
-    pos: [{ x: 520, y: 560 }, { x: 800, y: 640 }, { x: 1090, y: 680 }, { x: 1380, y: 640 }, { x: 1650, y: 560 }],
+    W: 1920, H: 1080, rw: 280, rh: 96, uw: 200, uh: 370, pw: 250, pt: 40,
+    pos: [{ x: 640, y: 480 }, { x: 900, y: 550 }, { x: 1160, y: 580 }, { x: 1420, y: 550 }, { x: 1680, y: 480 }], // 下の状態表示・ボタンに、名前とボタンの段が隠れない高さ
   },
   p: {
     W: 1080, H: 1920, rw: 220, rh: 76, uw: 180, uh: 400, pw: 204, pt: 50,
@@ -104,7 +104,7 @@ const CSS = `
 .fm-fig svg.em { position: absolute; left: 50%; top: 8%; width: 70%; transform: translateX(-50%); opacity: 0.92; mix-blend-mode: multiply; }
 .fm-fig svg.sil { position: absolute; left: 50%; bottom: 0; width: 86%; height: 44%; transform: translateX(-50%); fill: #000; opacity: 0.85; }
 .fm-plate { position: absolute; text-align: center; pointer-events: auto; }
-.fm-plate .nm { font-size: 30px; font-weight: 700; line-height: 1.3; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+.fm-plate .nm { font-size: 26px; font-weight: 700; line-height: 1.25; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
 .fm-plate .cl { display: inline-block; margin-top: 2px; padding: 0 12px; border-left: 5px solid var(--rc); background: rgba(0,0,0,0.6); font-size: 21px; font-weight: 700; }
 .fm-plate .st { margin-top: 4px; font-size: 20px; color: #d6d6dc; text-shadow: 0 2px 6px rgba(0,0,0,0.8); }
 .fm-ctl button.wk { width: 46px; font-size: 24px; font-weight: 700; }
@@ -135,9 +135,9 @@ const CSS = `
 .fm-tabs button.on { background: ${C.player}; color: ${C.onAccent}; }
 
 /* 右下: ボタンと、状態の表示 */
-.fm-status { position: absolute; right: 56px; bottom: 186px; z-index: 12; width: 960px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.fm-status { position: absolute; right: 56px; bottom: 176px; z-index: 12; width: 1100px; display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 6px 10px; pointer-events: none; }
 .fm-status > .fm-trait { border-right-color: ${C.ok}; color: ${C.ok}; }
-.fm-status > div { padding: 6px 18px; background: rgba(0,0,0,0.7); border-right: 5px solid ${C.warn}; font-size: 24px; font-weight: 700; color: ${C.warn}; }
+.fm-status > div { padding: 4px 14px; background: rgba(0,0,0,0.7); border-right: 5px solid ${C.warn}; font-size: 20px; font-weight: 700; color: ${C.warn}; }
 .fm-btns { position: absolute; right: 56px; bottom: 74px; z-index: 12; display: flex; gap: 16px; }
 .fm-btn { display: inline-flex; align-items: center; gap: 14px; min-width: 300px; height: 88px; padding: 0 0 0 30px; border: 0; background: #f2f2f3; color: #111; font-size: 30px; font-weight: 700; cursor: pointer; clip-path: polygon(24px 0, 100% 0, 100% 100%, 0 100%, 0 24px); transition: transform 0.15s, background 0.15s; }
 .fm-btn .ic { margin-left: auto; align-self: stretch; width: 88px; display: grid; place-items: center; background: rgba(0,0,0,0.14); font-size: 36px; }
@@ -190,10 +190,13 @@ const CSS = `
 .fm-card.sp .st { font-size: 20px; line-height: 1.5; }
 .fm-quick { margin-bottom: 12px; padding: 12px 18px; background: rgba(255,255,255,0.1); font-size: 22px; line-height: 1.6; }
 .fm-quick b { color: ${C.player}; }
+.fm-quick .chip { display: inline-block; margin: 2px 8px 2px 0; padding: 4px 12px; border: 2px solid ${C.player}; background: rgba(0,0,0,0.35); color: #fff; font: inherit; font-size: 0.9em; font-weight: 800; cursor: pointer; }
+.fm-quick .chip:hover, .fm-quick .chip:focus-visible { background: ${C.player}; color: ${C.onAccent}; outline: none; }
 .fm-quick button { flex: none; padding: 8px 16px; border: 2px solid ${C.player}; background: rgba(0,0,0,0.35); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
 .fm.p .fm-quick button { padding: 10px 18px; }
 
-.fm-amulets { position: absolute; left: 440px; top: 140px; z-index: 6; width: 300px; }
+.fm-amulets { position: relative; width: 100%; }
+.fm-amulets { order: 2; } .fm-spells { order: 1; }
 .fm-amulets .hd { margin-bottom: 10px; font-size: 24px; font-weight: 700; color: #e6e6ea; }
 .fm-amulets .hd b { font-family: ${DISPLAY}; font-size: 30px; color: ${C.player}; }
 .fm-am { display: flex; align-items: stretch; margin-bottom: 8px; background: rgba(0,0,0,0.55); border-left: 5px solid ${C.player}; }
@@ -205,8 +208,8 @@ const CSS = `
 .fm-am .cl { font-size: 17px; font-weight: 700; color: color-mix(in srgb, var(--rc) 62%, #fff); }
 .fm-am .rm { flex: none; width: 46px; min-height: 0; padding: 0; border: 0; background: rgba(255,255,255,0.16); color: ${C.bad}; font-size: 22px; display: grid; place-items: center; cursor: pointer; }
 .fm-am .rm:hover, .fm-am .rm:focus-visible { background: ${C.bad}; color: #fff; outline: none; }
-.fm-low { display: contents; }
-.fm-spells { position: absolute; left: 56px; top: 140px; z-index: 6; width: 360px; }
+.fm-low { position: absolute; left: 56px; top: 140px; z-index: 6; width: 380px; display: flex; flex-direction: column; gap: 26px; }
+.fm-spells { position: relative; width: 100%; }
 .fm-spells .hd { margin-bottom: 12px; font-size: 26px; font-weight: 700; color: #e6e6ea; }
 .fm-spells .hd b { font-family: ${DISPLAY}; font-size: 34px; color: ${C.player}; }
 .fm-spell { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; padding: 10px 14px; background: rgba(0,0,0,0.55); border-left: 5px solid ${C.player}; }
@@ -258,7 +261,7 @@ const CSS = `
 .fm.p .fm-plate .st { font-size: 21px; line-height: 1.4; }
 .fm.p .fm-ctl { gap: 6px; margin-top: 8px; }
 .fm.p .fm-ctl button { width: 58px; height: 46px; font-size: 28px; }
-.fm.p .fm-status { right: 48px; bottom: auto; top: calc(1010px + var(--e2, 0px)); width: 984px; }
+.fm.p .fm-status { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; right: 48px; bottom: auto; top: calc(1010px + var(--e2, 0px)); width: 984px; }
 .fm.p.open .fm-status { top: calc(790px + var(--e0, 0px)); }
 .fm.p .fm-status > div { font-size: 28px; }
 .fm.p .fm-low { display: flex; flex-direction: column; gap: 26px; position: absolute; left: 48px; width: 984px; top: calc(1130px + var(--e2, 0px)); z-index: 6; }
@@ -372,6 +375,15 @@ export const tone = (c) => (!c || !c.class ? '#858585' : CLASS_COLOR[c.class] ||
 const RAINBOW = 'linear-gradient(135deg, #c9a6ff 0%, #8fb4ff 20%, #7fe3ff 40%, #86f0d6 56%, #ff9fe0 78%, #c9a6ff 100%)'
 export const rarityBg = (c) => (c && c.rarity === 'legend' ? RAINBOW : `linear-gradient(${(c && RARITY[c.rarity]?.color) || '#cbd5e1'}, ${(c && RARITY[c.rarity]?.color) || '#cbd5e1'})`)
 export const isLeg = (c) => !!(c && c.rarity === 'legend')
+// 簡易編成の表示(キャラ・アミュレット・スペルで共通): 入れたい順にタップ / 選んだ順に並ぶ(押すと外せる)
+function QuickBanner({ max, unit, picks, onRemove, extra = '' }) {
+  return (
+    <div className="fm-quick" data-testid="fm-quick-banner">
+      入れたい順にタップ(最大{max}{unit})。いまの編成は選択済み。{extra}<br />
+      選択中: {picks.length ? picks.map((p, i) => <button key={i} type="button" className="chip" aria-label={`${p.name}を外す`} onClick={() => onRemove(i)}>{i + 1}.{p.name} ✕</button>) : <b>まだありません</b>}
+    </div>
+  )
+}
 const SI = ({ k }) => <StatIcon stat={k} style={{ fontSize: '1em', verticalAlign: '-0.14em', marginRight: 2 }} />
 const hasMag = (c) => c.skill?.stat === 'mag' || (c.stats.mag || 0) > 0
 const gs = (c) => grownStats(c) || c.stats // レベル・昇進を反映した数字
@@ -502,6 +514,25 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
   const toggleQuick = () => {
     if (quick) { setQuick(false); setPicks([]); return }
     setQuick(true); setPicks(slots.slice(0, MAX_SLOTS).filter(Boolean)); setActiveSlot(null); setSpellPick(false); setMessage('') // いま編成されているキャラを、選んだ状態から始める(消したいキャラをタップで外し、足したいキャラをタップで後ろに足す)
+  }
+  // 簡易編成は、キャラ・アミュレット・スペルのどれでも、同じ操作: 下の「簡易編成」→ 入れたい順にタップ → 「この順で編成する」
+  const anyQuick = quick || aQuick || spellQuick
+  const quickCount = quick ? picks.length : aQuick ? aPicks.length : spellQuick ? spellPicks.length : 0
+  const toggleQuickAny = () => {
+    if (spellPick) { // スペルの一覧
+      if (spellQuick) { setSpellQuick(false); setSpellPicks([]) } else { setSpellQuick(true); setSpellPicks(spellSet.slice()); setSpellInfo(null); setMessage('') }
+      return
+    }
+    if (activeSlot !== null && activeSlot >= MAX_SLOTS && !quick) { // アミュレットの一覧
+      if (aQuick) { setAQuick(false); setAPicks([]) } else { setAQuick(true); setAPicks(slots.slice(MAX_SLOTS).filter(Boolean)); setMessage('') }
+      return
+    }
+    toggleQuick()
+  }
+  const finishQuickAny = () => {
+    if (spellQuick) { setSpellSet(spellPicks.slice(0, MAX_SPELL_SLOTS)); setSpellQuick(false); setSpellPicks([]); setSpellPick(false); setMessage(''); return }
+    if (aQuick) { finishAQuick(); return }
+    finishQuick()
   }
   const handleSave = () => {
     if (partyIdx != null && onSaveParty) { // パーティーに保存する
@@ -677,21 +708,9 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
               <span>{quick ? '簡易編成: 入れたい順にタップ' : amuletPick ? `アミュレット枠${activeSlot - MAX_SLOTS + 1}に入れるアミュレットを選んでください` : `スロット${activeSlot + 1}に入れるキャラを選んでください`}</span>
               <button type="button" aria-label="閉じる" onClick={() => { setAQuick(false); setAPicks([]); quick ? toggleQuick() : setActiveSlot(null) }}>閉じる</button>
             </div>
-            {amuletPick && !quick && (
-              <div className="fm-quick" style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
-                <span>{aQuick ? <>簡易編成: 入れたい順にタップ(最大{MAX_AMULET_SLOTS}つ)。選択中: <b>{aPicks.length ? aPicks.map((p, i) => `${i + 1}.${p.name}`).join(' → ') : 'まだありません'}</b></> : '使用クラスのアミュレットだけ出ます(ニュートラルはいつも出ます)'}</span>
-                <span style={{ display: 'flex', gap: 8, flex: 'none' }}>
-                  {aQuick && <button type="button" data-testid="fm-amulet-quick-ok" onClick={finishAQuick}>この順で入れる</button>}
-                  <button type="button" data-testid="fm-amulet-quick" onClick={() => { if (aQuick) { setAQuick(false); setAPicks([]) } else { setAQuick(true); setAPicks(slots.slice(MAX_SLOTS).filter(Boolean)); setMessage('') } }}>{aQuick ? 'やめる' : '簡易編成'}</button>
-                </span>
-              </div>
-            )}
-            {quick && (
-              <div className="fm-quick">
-                入れたい順にタップ(最大{MAX_SLOTS}体)。いまの編成は選択済み。タップで外せます。<br />
-                選択中: <b>{picks.length ? picks.map((p, i) => `${i + 1}.${p.name}`).join(' → ') : 'まだありません'}</b>
-              </div>
-            )}
+            {amuletPick && !quick && !aQuick && <div className="fm-quick">使用クラスのアミュレットだけ出ます(ニュートラルはいつも出ます)。下の「簡易編成」で、入れたい順にまとめて選べます。</div>}
+            {amuletPick && !quick && aQuick && <QuickBanner max={MAX_AMULET_SLOTS} unit="つ" picks={aPicks} onRemove={(i) => setAPicks(aPicks.filter((_, k) => k !== i))} />}
+            {quick && <QuickBanner max={MAX_SLOTS} unit="体" picks={picks} onRemove={(i) => setPicks(picks.filter((_, k) => k !== i))} />}
             <div className="fm-grid">
               {(() => {
                 const clsNow = usedClass || (CLASS_ORDER.includes(clsSel) && clsSel !== 'ニュートラル' ? clsSel : null) // この編成の使用クラス(なければ全部)。ニュートラルは、いつも出す
@@ -735,10 +754,9 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
               <span>追加するスペルを選んでください</span>
               <button type="button" onClick={() => { setSpellPick(false); setSpellQuick(false); setSpellPicks([]) }}>閉じる</button>
             </div>
-            <div className="fm-quick" style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
-              <span>{spellQuick ? `簡易編成: 入れたい順にタップ(最大${MAX_SPELL_SLOTS}回・同じスペルも何回でも)` : '使用クラスのスペルだけ出ます(ニュートラルはいつも出ます)'}</span>
-              <button type="button" data-testid="fm-spell-quick" onClick={() => { if (spellQuick) { setSpellQuick(false); setSpellPicks([]) } else { setSpellQuick(true); setSpellPicks(spellSet.slice()); setSpellInfo(null); setMessage('') } }}>{spellQuick ? '簡易編成をやめる' : '簡易編成'}</button>
-            </div>
+            {spellQuick
+              ? <QuickBanner max={MAX_SPELL_SLOTS} unit="回" picks={spellPicks} onRemove={(i) => setSpellPicks(spellPicks.filter((_, k) => k !== i))} extra="同じスペルも何回でも入れられます。" />
+              : <div className="fm-quick">使用クラスのスペルだけ出ます(ニュートラルはいつも出ます)。タップで説明を見て「追加」。下の「簡易編成」で、入れたい順にまとめて選べます。</div>}
             <div className="fm-grid one">
               {(() => {
                 const clsS = classNow // 使用クラス(編成にいるキャラのクラス、または選んだクラス)。ニュートラルは、いつも出す
@@ -773,19 +791,7 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
               })}
             </div>
             {/* 説明: タップしたスペルの説明を、ここに出す */}
-            {spellQuick ? (
-              <div className="fm-sinfo" data-testid="fm-spell-quick-box">
-                <div className="tx">
-                  <div className="nm">選択中 {spellPicks.length}/{MAX_SPELL_SLOTS}回(タップで外す)</div>
-                  <div className="ds">
-                    {spellPicks.length ? spellPicks.map((sp, i) => (
-                      <button key={i} type="button" aria-label={`${sp.name}を外す`} onClick={() => setSpellPicks(spellPicks.filter((_, k) => k !== i))} style={{ marginRight: 8, background: 'none', border: 'none', color: 'inherit', font: 'inherit', textDecoration: 'underline', padding: 0 }}>{i + 1}.{sp.name}</button>
-                    )) : 'まだありません'}
-                  </div>
-                </div>
-                <button type="button" className="add" data-testid="fm-spell-quick-ok" onClick={() => { setSpellSet(spellPicks.slice(0, MAX_SPELL_SLOTS)); setSpellQuick(false); setSpellPicks([]); setSpellPick(false); setMessage('') }}>この順で編成する</button>
-              </div>
-            ) : spellInfo ? (() => {
+            {spellQuick ? null : spellInfo ? (() => {
               const ok = canUseSpell(filled, spellInfo)
               return (
                 <div className="fm-sinfo" data-testid="fm-spell-info">
@@ -836,14 +842,14 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
         </div>
 
         <div className="fm-btns">
-          {quick ? (
+          {anyQuick ? (
             <>
-              <button type="button" className="fm-btn" onClick={toggleQuick}>簡易編成をやめる<span className="ic"><IconX /></span></button>
-              <button type="button" className="fm-btn hot" data-testid="fm-quick-ok" onClick={finishQuick} disabled={!picks.length}>この順で編成する<span className="ic"><IconCheck /></span></button>
+              <button type="button" className="fm-btn" onClick={toggleQuickAny}>簡易編成をやめる<span className="ic"><IconX /></span></button>
+              <button type="button" className="fm-btn hot" data-testid="fm-quick-ok" onClick={finishQuickAny} disabled={!quickCount}>この順で編成する<span className="ic"><IconCheck /></span></button>
             </>
           ) : (
             <>
-              <button type="button" className="fm-btn" data-testid="fm-quick" onClick={toggleQuick}>簡易編成<span className="ic"><IconQuick /></span></button>
+              <button type="button" className="fm-btn" data-testid="fm-quick" onClick={toggleQuickAny}>簡易編成<span className="ic"><IconQuick /></span></button>
               <button type="button" className="fm-btn" data-testid="fm-guide-open" onClick={() => setGuideOpen(true)}>編成ガイド<span className="ic"><IconGuide /></span></button>
               <button type="button" className={`fm-btn${onStart ? '' : ' hot'}`} data-testid="fm-save" onClick={handleSave} disabled={saveDisabled}>保存<span className="ic"><IconSave /></span></button>
               {onStart && <button type="button" className="fm-btn hot" data-testid="fm-start" onClick={() => setConfirm(true)} disabled={!check.ok}>対戦へ<span className="ic"><IconSword /></span></button>}
