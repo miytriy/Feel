@@ -627,7 +627,12 @@ function dealDamage(target, dmg, isTrue = false, dmgType = 'physical') {
 function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'physical') {
   if (!target.alive) return 0
   if (target.isAmulet) return 0 // アミュレットには体力がなく、ダメージを受けない(なくなるのは、破壊・消滅・カウントダウンだけ)
-  if (hasKw(target, 'noDamage')) { state.log.push(`${target.name}はダメージを受けない`); return 0 } // 受けるダメージ0
+  if (hasKw(target, 'noDamage')) { // 受けるダメージを0にする = 「0」という数値のダメージを受ける(ダメージを受けた扱い。HPは減らず、破壊もされない)
+    state.log.push(`${target.name}は0ダメージを受けた`)
+    emit(state, 'damage', { src: source.uid, target: target.uid, amount: 0, means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType })
+    if (!state.noSurvive) surviveHit(state, target, source) // 【ダメージを受けて破壊されなかったとき】は、0ダメージでも働く
+    return 0
+  }
   if (target.barrier > 0) {
     target.barrier = 0
     state.log.push(`${target.name}のバリアが攻撃を防いだ!`)

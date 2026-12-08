@@ -22,7 +22,7 @@ assert.ok(fan > 0)
     const me = t.units.find((u) => u.team === 'A' && u.name === g.name && u.alive && u.uid === t.active)
     if (me) { t.ep.A = 3; t.round = Math.max(t.round, 10) }
     const ev = me && !t.pending && E.legalActions(t).find((a) => a.type === 'evolve')
-    if (ev) { me.hp = 100; t = E.applyAction(t, ev); const m2 = t.units.find((u) => u.uid === me.uid); assert.equal(m2.hp, m2.maxHp, '上限までヒール'); assert.ok(m2.keywords.includes('noDamage')); done = true; break }
+    if (ev) { me.hp = 100; const n0 = t.log.filter((l) => l.includes('アジュラフリートの【常時】')).length; t = E.applyAction(t, ev); const n1 = t.log.filter((l) => l.includes('アジュラフリートの【常時】')).length; assert.equal(t.log.filter((l) => l.includes('0ダメージを受けた')).length >= 3, true, '進化の全体ダメージ3回は、0ダメージとして受ける'); assert.ok(n1 - n0 >= 3, '0ダメージでも【常時】が働く(' + (n1 - n0) + '回)'); const m2 = t.units.find((u) => u.uid === me.uid); assert.equal(m2.hp, m2.maxHp, '上限までヒール'); assert.ok(m2.keywords.includes('noDamage')); done = true; break }
     t = E.applyAction(t, t.pending ? E.legalActions(t)[0] : AI.chooseAction(t, 2))
   }
   console.log('evolve test', done ? 'ok' : '進化の機会なし(未確認)')
