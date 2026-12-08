@@ -1,35 +1,35 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import RulesScreen from './RulesScreen.jsx'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+const RulesScreen = lazy(() => import('./RulesScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
 import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { auth } from './firebase.js'
 import { openLogin } from './LoginDialog.jsx'
 import {
   gateStatus, gateEnter, gateCheck, gateMe, getGateToken, setGateToken, fetchMe, enhanceChar, levelUpChar, promoteChar, skillUpChar, craftMaterial, saveKeys, saveParties, exchangeTicket, exchangeCrystal, buyPass, fetchCareer, recordMatch, saveReplay, fetchReplays, fetchReplay, deleteReplay, clearCareer, drawGacha, claimLoginBonus, startBattleTicket, finishBattle, fetchGifts, claimGift, redeemCode, markMailRead, setMailStar, deleteMail, purgeReadMail,
 } from './api.js'
-import BattleScreen from './BattleScreen.jsx'
-import CareerScreen from './CareerScreen.jsx'
-import ReplayScreen from './ReplayScreen.jsx'
+const BattleScreen = lazy(() => import('./BattleScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const CareerScreen = lazy(() => import('./CareerScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const ReplayScreen = lazy(() => import('./ReplayScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
 import { unpackReplay, replayClient } from './replayPack.js'
-import JinjiScreen from './JinjiScreen.jsx'
-import WikiScreen from './WikiScreen.jsx'
-import SettingsScreen from './SettingsScreen.jsx'
-import MailboxScreen from './MailboxScreen.jsx'
-import GachaScreen from './GachaScreen.jsx'
-import StoreScreen from './StoreScreen.jsx'
+const JinjiScreen = lazy(() => import('./JinjiScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const WikiScreen = lazy(() => import('./WikiScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const SettingsScreen = lazy(() => import('./SettingsScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const MailboxScreen = lazy(() => import('./MailboxScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const GachaScreen = lazy(() => import('./GachaScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const StoreScreen = lazy(() => import('./StoreScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
 import { showRewards } from './RewardScreen.jsx'
-import FormationScreen from './FormationScreen.jsx'
-import NewsScreen from './NewsScreen.jsx'
+const FormationScreen = lazy(() => import('./FormationScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const NewsScreen = lazy(() => import('./NewsScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
 import HomeScreen, { ACCOUNT_SCREENS, canOpen } from './HomeScreen.jsx'
 import { unlockLevel, tryUnlock, relock } from './unlock.js'
 import { createSandbox } from './sandbox.js'
 import { installKeys, applyRemoteKeys, setKeysSaver, customKeys } from './keys.js'
 import { loadRelics, clearRelics } from './relicInv.js'
 import GuideScreen from './GuideScreen.jsx'
-import CpuBattleScreen from './CpuBattleScreen.jsx'
-import DptScreen from './DptScreen.jsx'
+const CpuBattleScreen = lazy(() => import('./CpuBattleScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const DptScreen = lazy(() => import('./DptScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
 import { rotationAllowed } from './battle/rotations.js'
-import PvpScreen from './PvpScreen.jsx'
-import RandomMatchScreen from './RandomMatchScreen.jsx'
+const PvpScreen = lazy(() => import('./PvpScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
+const RandomMatchScreen = lazy(() => import('./RandomMatchScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
 import { loadFormation, defaultFormation, loadSpellSet } from './battle/formation.js'
 import { CPU_LEVELS } from './battle/ai.js'
 import { FARM_STAGES, FARM_LEVELS, FARM_COST, farmStageOf, itemName, dropsText } from './farm.js'
@@ -87,7 +87,7 @@ const CPU_LEVEL_LIST = CPU_LEVELS.map((l) => ({
   rewards: [{ label: '交易石', amount: BATTLE_REWARD[l.level], type: 'gem' }],
 }))
 
-export default function App() {
+function App() {
   const [screen, setScreen] = useState('home')
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
@@ -858,4 +858,8 @@ export default function App() {
       onLogout={handleLogout}
     />
   )
+}
+
+export default function AppRoot() {
+  return <Suspense fallback={<LoadingScreen duration={1400} />}><App /></Suspense>
 }

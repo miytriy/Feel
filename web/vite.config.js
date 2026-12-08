@@ -12,6 +12,7 @@ function buildId() {
 
 export default defineConfig({
   define: { __BUILD_ID__: JSON.stringify(buildId()) },
+  build: { rollupOptions: { output: { manualChunks: (id) => (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase') ? 'firebase' : undefined) } } },
   plugins: [
     react(),
     VitePWA({
