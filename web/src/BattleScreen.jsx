@@ -1381,7 +1381,7 @@ const buttonStyle = (primary, disabled) => ({
 // ---- 再生(起きたことを、1つずつ順番に見せる。速さは、設定の「CPUの行動の待ち時間」に合わせる) ----
 // 連続する同じ種類の出来事(複数の召喚・複数への攻撃・複数のヒール)は、1つにまとめて一気に見せる。
 // 返す値は、まとめの最後の番号(まとまらなければ i のまま)。攻撃は、同じ攻撃元・同じ手段のものだけ。同じ相手が2回出たら、そこで区切る
-const GROUP_TYPES = ['damage', 'heal', 'summon', 'swap', 'buff', 'keyword', 'destroy', 'vanish', 'av', 'finisher', 'countdown']
+const GROUP_TYPES = ['damage', 'block', 'heal', 'summon', 'swap', 'buff', 'keyword', 'destroy', 'vanish', 'av', 'finisher', 'countdown']
 let MIX_LIGHT = true // 軽い演出(回復・強化・能力付与・カウントダウン)は、種類がちがっても、続いていれば1つのまとまりにして、いっせいに流す(設定で切り替え)
 function groupEnd(events, i) {
   const e = events[i]
@@ -1393,11 +1393,12 @@ function groupEnd(events, i) {
     const dying = (t) => t === 'destroy' || t === 'vanish'
     if (dying(n.type) && (e.type === 'damage' || dying(e.type) || seen.has(n.target))) { seen.add(n.target); j += 1; continue } // HPが0になった瞬間に、破壊・消滅の演出を、ダメージと一緒に出す
     const swapBuff = (e.type === 'swap' && n.type === 'buff') || (e.type === 'buff' && n.type === 'swap') // 入れ替え + 強化は、1つのまとまりにして、同時に流す(強化が下・入れ替えが上)
-    if (n.type !== e.type && !swapBuff && !(MIX_LIGHT && LIGHT_FX.has(e.type) && LIGHT_FX.has(n.type))) break
+    const hitPair = (e.type === 'damage' || e.type === 'block') && (n.type === 'damage' || n.type === 'block') // 全体攻撃で、バリアが防いだ相手がいても、ダメージと同じまとまりで流す(テンポを切らない)
+    if (n.type !== e.type && !swapBuff && !hitPair && !(MIX_LIGHT && LIGHT_FX.has(e.type) && LIGHT_FX.has(n.type))) break
     const finisher = e.type === 'damage' && (n.means === '必殺' || e.means === '必殺') && n.src === e.src // 必殺は、スキルのダメージより先に入る。 【必殺】の追加ダメージは、スキルのダメージと合わせて1回で見せる(同じ相手でもよい)
     const boostT = n.type === 'buff' || n.type === 'keyword' || n.type === 'av' || swapBuff // 強化・能力付与は、同じ相手に重なってもひとまとめ
     if (!finisher && !boostT && seen.has(n.target)) break
-    if (e.type === 'damage' && !finisher && (n.src !== e.src || n.means !== e.means)) break
+    if ((e.type === 'damage' || e.type === 'block') && !finisher && (n.src !== e.src || n.means !== e.means)) break
     seen.add(n.target)
     j += 1
   }
