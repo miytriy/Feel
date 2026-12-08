@@ -649,6 +649,7 @@ function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'p
 
 // ダメージを受けて破壊されなかったとき: 本人の【onSurvive】と、クレストの【allySurvive】(oncePerTurn: そのチームのターン開始ごとに1回 / everyTurns: N回に1回有効)
 function surviveHit(state, target, source) {
+  if (state.deferSurvive) { state.deferSurvive.push([target, source]); return } // 全体攻撃の途中では働かせず、全員へのダメージが終わってから、順に働かせる(演出のテンポを切らない)
   fire(state, 'onSurvive', target, { other: source })
   if (target.isAmulet) return
   for (const crest of [...(state.crests?.[target.team] || [])]) {
@@ -1575,6 +1576,8 @@ function runEffects(state, source, effects, ctx = {}) {
     const splitN = Math.max(1, targets.filter((x) => x && x.alive && !x.isAmulet).length)
     let spreadEach = null // 必殺ダメージ割り振りの1人あたりの数字
     let nDestroyed = 0 // この効果で破壊した数。あとの効果の perDestroyed(damage)で使う(「Xはアミュレットを破壊した総数」)
+    const ownDefer = e.type === 'damage' && !state.deferSurvive
+    if (ownDefer) state.deferSurvive = []
     for (const t of targets) {
       if (!t) continue
       switch (e.type) {
@@ -1794,6 +1797,7 @@ function runEffects(state, source, effects, ctx = {}) {
           break
       }
     }
+    if (ownDefer) { const q = state.deferSurvive; state.deferSurvive = null; for (const [tg, src] of q) if (tg.alive) surviveHit(state, tg, src) } // 【ダメージを受けて破壊されなかったとき】は、全員へのダメージのあとに
     ctx = { ...ctx, prevTargets: targets.filter(Boolean).map((t) => t.uid), ...(nDestroyed ? { destroyed: (ctx.destroyed || 0) + nDestroyed } : {}) }
   }
   recalc(state)
