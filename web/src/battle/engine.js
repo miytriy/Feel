@@ -1182,7 +1182,17 @@ function expandPool(e, ctx, state, source) {
   return { ...e, randomUnits: pool, count: e.count === 'destroyed' ? (ctx.destroyed || 0) : e.count, ...(pool.length ? {} : { count: 0 }) }
 }
 // 候補が0体 → 何もしない / 1体 → 自動で選ぶ / 2体以上 → state.pending に残して、選ばれるまで待つ(ファンファーレのときだけ)
+// 効果をひとまとまり(能力の効果すべて)で行う間は、【ダメージを受けて破壊されなかったとき】を働かせず、最後にまとめて働かせる
+// (「全体に200を3回」のような途中に、能力の表示と反撃が割り込んで、演出のテンポが切れないように)
 function runEffects(state, source, effects, ctx = {}) {
+  if (state.deferSurvive) return runEffectsInner(state, source, effects, ctx) // すでに、外側のひとまとまりの中
+  state.deferSurvive = []
+  try { return runEffectsInner(state, source, effects, ctx) } finally {
+    const q = state.deferSurvive; state.deferSurvive = null
+    for (const [tg, src] of q) if (tg.alive) surviveHit(state, tg, src)
+  }
+}
+function runEffectsInner(state, source, effects, ctx = {}) {
   // repeat: n … 同じ効果を n 回行う(COSTS のコスト(土の印・墓場)は、最初の1回だけ払う。対象は毎回選び直す)
   if (effects.some((x) => x.repeat > 1)) effects = effects.flatMap((x, gi) => (x.repeat > 1 ? Array.from({ length: x.repeat }, (_, i) => ({ ...x, repeat: undefined, repGroup: `${gi}`, ...(i > 0 ? Object.fromEntries(COST_KEYS.map((k) => [k, undefined])) : null) })) : [x]))
   if (ctx.multi === undefined) ctx = { ...ctx, multi: effects.filter((x) => x.choose).length > 1 } // 「味方1体と相手1体を選ぶ」のように、選ぶ効果が2つ以上あるとき
