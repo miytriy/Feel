@@ -155,6 +155,7 @@
   { "id": "nightmare_2_06", "name": "流れ堕つ冥河・カローン", "class": "ナイトメア", "rarity": "legend", "rotation": "2" },
   { "id": "nightmare_2_08", "name": "双輪夜行・ギンセツ&ユヅキ", "class": "ナイトメア", "rarity": "legend", "rotation": "2" },
   { "id": "nightmare_7_01", "name": "傍死のアナテマ・徒姫", "class": "ナイトメア", "rarity": "legend", "rotation": "7" },
+  { "id": "nightmare_7_02", "name": "デッドプレゼンター・マクミラン", "class": "ナイトメア", "rarity": "legend", "rotation": "7" },
   { "id": "nightmare_9_01", "name": "ガロダートVSゼット", "class": "ナイトメア", "rarity": "legend", "rotation": "9" },
   { "id": "nightmare_amulet_01", "name": "暝地の霊園", "class": "ナイトメア", "rarity": "silver", "rotation": "1" },
   { "id": "witch_01", "name": "見習い占星術師", "class": "ウィッチ", "rarity": "bronze", "rotation": "1" },
