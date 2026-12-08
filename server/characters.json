@@ -120,6 +120,7 @@
   { "id": "dragon_3_02", "name": "侮蔑の継承者・アジュラフリート", "class": "ドラゴン", "rarity": "legend", "rotation": "3" },
   { "id": "dragon_5_01", "name": "律する《正義》・イランツァ", "class": "ドラゴン", "rarity": "legend", "rotation": "5" },
   { "id": "dragon_7_01", "name": "焦灰のアナテマ・バーンドナイト", "class": "ドラゴン", "rarity": "legend", "rotation": "7" },
+  { "id": "dragon_8_01", "name": "金銀絢爛・リュミオール&アルジェンテ", "class": "ドラゴン", "rarity": "legend", "rotation": "8" },
   { "id": "dragon_amulet_01", "name": "乙姫の扇", "class": "ドラゴン", "rarity": "gold", "rotation": "1" },
   { "id": "kronos_01", "name": "天秤の旧金・レインドット", "class": "クロノス", "rarity": "legend", "rotation": "10" },
   { "id": "kronos_02", "name": "蒼豹の銀氷・アレイ", "class": "クロノス", "rarity": "legend", "rotation": "10" },
