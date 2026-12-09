@@ -974,28 +974,25 @@ function spellVanishFx(card) {
   document.body.appendChild(box)
   const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2), S = 1.35
   const fly = box.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: `translate(${dx}px, ${dy}px) scale(${S})` }], { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' })
-  fly.onfinish = () => { // 中央で止まったら、破片にして消散
-    box.innerHTML = ''
-    const base = `translate(${dx}px, ${dy}px)`
-    const ROWS = 6, COLS = 2, shards = []
-    for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) {
-      const sh = document.createElement('div')
-      sh.style.cssText = `position:absolute;inset:0;clip-path:inset(${(i / ROWS) * 100}% ${(1 - (j + 1) / COLS) * 100}% ${(1 - (i + 1) / ROWS) * 100}% ${(j / COLS) * 100}%);will-change:transform,opacity;`
-      sh.appendChild(mk()); box.appendChild(sh); shards.push([sh, i, j])
-    }
-    const ring = document.createElement('div') // 金色の光
-    ring.style.cssText = `position:absolute;left:50%;top:50%;width:${r.width * 2.4}px;height:${r.width * 2.4}px;margin:${-r.width * 1.2}px 0 0 ${-r.width * 1.2}px;border-radius:50%;background:radial-gradient(circle, rgba(255,236,170,0.95), rgba(255,200,90,0.35) 45%, rgba(255,200,90,0) 70%);opacity:0;will-change:transform,opacity;`
-    box.appendChild(ring)
-    ring.animate([{ transform: `${base} scale(0.4)`, opacity: 0 }, { transform: `${base} scale(1)`, opacity: 0.95, offset: 0.3 }, { transform: `${base} scale(1.7)`, opacity: 0 }], { duration: 620, easing: 'ease-out', fill: 'forwards' })
-    let last = null
-    for (const [sh, i, j] of shards) {
-      const ang = (Math.random() - 0.5) * 50, ox = (j ? 1 : -1) * (14 + Math.random() * 40) + (Math.random() - 0.5) * 20, oy = -(40 + Math.random() * 110) - (ROWS - i) * 6
-      last = sh.animate([
-        { transform: `${base} scale(${S}) rotate(0deg)`, opacity: 1 },
-        { transform: `translate(${dx + ox}px, ${dy + oy}px) scale(${S * 0.8}) rotate(${ang}deg)`, opacity: 0 },
-      ], { duration: 650 + Math.random() * 250, delay: i * 35, easing: 'cubic-bezier(0.3, 0.1, 0.6, 1)', fill: 'forwards' })
-    }
-    setTimeout(() => box.remove(), 1400)
+  fly.onfinish = () => { // 中央で止まったら、破壊の演出の青い版: 札が溶けて伸び → 青白い閃光 → 青い円 → 青い破片と光の粒が、四方に散り散りになる
+    box.style.transform = `translate(${dx}px, ${dy}px)`; box.getAnimations().forEach((x) => x.cancel())
+    const card0 = box.firstChild; card0.style.transformOrigin = '50% 0'
+    card0.style.transform = `scale(${S})`; card0.style.transformOrigin = '50% 0'
+    card0.style.animation = 'feel-d-melt 0.18s ease-in forwards, feel-d-fade 0.27s ease-in 0.24s forwards' // 破壊と同じ: 下へ伸びて溶け、透けて消える
+    const fxBox = document.createElement('span') // 演出の枠: 札の高さの1.2倍の正方形(破壊の演出と同じ)
+    const sz = r.height * S * 1.2
+    fxBox.style.cssText = `position:absolute;left:50%;top:50%;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;pointer-events:none;`
+    box.appendChild(fxBox)
+    const K = 2.4 // 散る距離(札の中で起きる破壊の演出より、ずっと遠くまで散る)
+    const px = (v) => `${Math.round(parseFloat(v) * K)}px`
+    const add = (css, vars = {}) => { const e = document.createElement('span'); e.style.cssText = `position:absolute;${css}`; for (const k in vars) e.style.setProperty(k, vars[k]); fxBox.appendChild(e); return e }
+    add('inset:8%;border-radius:24%;background:radial-gradient(circle,#fff 0%,#d8ecff 45%,rgba(90,160,255,0.8) 75%,rgba(60,120,255,0) 100%);box-shadow:0 0 20px 6px rgba(110,170,255,0.8);opacity:0;animation:feel-d-flash 0.12s ease-out 0.12s forwards;will-change:transform,opacity;')
+    add('inset:0;border-radius:50%;background:radial-gradient(circle at 50% 46%,#9ad0ff 0%,#5aa2ff 55%,#2f6fe0 85%,#a8d4ff 100%);box-shadow:inset 0 0 0 2px rgba(205,230,255,0.85),0 0 12px 3px rgba(70,130,255,0.85),0 0 30px 12px rgba(10,40,120,0.55);animation:feel-d-orb 0.6s ease-out 0.12s both;will-change:transform,opacity;')
+    add('inset:-6%;border-radius:50%;background:radial-gradient(circle,rgba(220,240,255,0.95) 0%,rgba(130,190,255,0.6) 40%,rgba(90,160,255,0) 72%);opacity:0;animation:feel-d-haze 0.9s ease-out 0.1s both;will-change:transform,opacity;')
+    for (const c of CONFETTI) add(`left:50%;top:50%;width:${c.size * 1.5}px;height:${c.size * 1.5}px;margin:${-c.size * 0.75}px 0 0 ${-c.size * 0.75}px;clip-path:${c.tri ? 'polygon(0 100%, 50% 0, 100% 100%)' : 'polygon(10% 0, 100% 20%, 90% 100%, 0 80%)'};background:linear-gradient(135deg,#ffffff 0%,#bfe0ff 50%,#7fb6ff 100%);animation:feel-d-conf 0.7s ease-out ${(c.delay + 0.2) * 0.6}s both;will-change:transform,opacity;`, { '--x': px(c.x), '--y': px(c.y), '--dx': px(c.dx), '--dy': px(c.dy), '--rot': c.rot })
+    for (const m of EMBERS) add(`left:50%;top:50%;width:${m.dark ? 4 : 5}px;height:${m.dark ? 4 : 5}px;margin:-2px 0 0 -2px;border-radius:${m.dark ? '1px' : '50%'};background:${m.dark ? '#10264f' : '#bfe6ff'};box-shadow:${m.dark ? 'none' : '0 0 6px 2px rgba(110,180,255,0.9)'};animation:feel-d-ember 0.7s ease-out 0.12s both;will-change:transform,opacity;`, { '--dx': px(m.dx), '--dy': px(m.dy) })
+    for (const g of GOLD) add(`left:50%;top:50%;width:${g.size}px;height:${g.size}px;margin:${-g.size / 2}px 0 0 ${-g.size / 2}px;border-radius:50%;background:#e6f3ff;box-shadow:0 0 6px 2px rgba(110,180,255,0.9);opacity:0;animation:feel-d-gold ${g.dur * 1.3}s ease-out ${g.delay}s both;will-change:transform,opacity;`, { '--dx': px(g.dx), '--dy': px(g.dy) })
+    setTimeout(() => box.remove(), 1600)
   }
 }
 
