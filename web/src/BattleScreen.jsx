@@ -961,11 +961,50 @@ function CrestSlots({ state, team, inline = false, flagFx = {}, inspectId = null
   )
 }
 
+// スペルを使った札を、画面の中央まで飛ばして止め、細かい破片にして消散させる(transform と opacity だけ・Web Animations で動かす)
+function spellVanishFx(card) {
+  if (!card || typeof document === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  const r = card.getBoundingClientRect()
+  const cx = window.innerWidth / 2, cy = window.innerHeight * 0.45
+  const box = document.createElement('div')
+  box.setAttribute('aria-hidden', 'true')
+  box.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;z-index:9999;pointer-events:none;will-change:transform,opacity;`
+  const mk = () => { const c = card.cloneNode(true); c.removeAttribute('data-testid'); c.removeAttribute('data-spell-card'); c.removeAttribute('tabindex'); c.style.cssText += ';position:absolute;inset:0;width:100%;height:100%;transform:none;transition:none;opacity:1;pointer-events:none;border-bottom:2px solid #ffe9a8;border-radius:10px;'; return c }
+  box.appendChild(mk())
+  document.body.appendChild(box)
+  const dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2), S = 1.35
+  const fly = box.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: `translate(${dx}px, ${dy}px) scale(${S})` }], { duration: 300, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' })
+  fly.onfinish = () => { // 中央で止まったら、破片にして消散
+    box.innerHTML = ''
+    const base = `translate(${dx}px, ${dy}px)`
+    const ROWS = 6, COLS = 2, shards = []
+    for (let i = 0; i < ROWS; i++) for (let j = 0; j < COLS; j++) {
+      const sh = document.createElement('div')
+      sh.style.cssText = `position:absolute;inset:0;clip-path:inset(${(i / ROWS) * 100}% ${(1 - (j + 1) / COLS) * 100}% ${(1 - (i + 1) / ROWS) * 100}% ${(j / COLS) * 100}%);will-change:transform,opacity;`
+      sh.appendChild(mk()); box.appendChild(sh); shards.push([sh, i, j])
+    }
+    const ring = document.createElement('div') // 金色の光
+    ring.style.cssText = `position:absolute;left:50%;top:50%;width:${r.width * 2.4}px;height:${r.width * 2.4}px;margin:${-r.width * 1.2}px 0 0 ${-r.width * 1.2}px;border-radius:50%;background:radial-gradient(circle, rgba(255,236,170,0.95), rgba(255,200,90,0.35) 45%, rgba(255,200,90,0) 70%);opacity:0;will-change:transform,opacity;`
+    box.appendChild(ring)
+    ring.animate([{ transform: `${base} scale(0.4)`, opacity: 0 }, { transform: `${base} scale(1)`, opacity: 0.95, offset: 0.3 }, { transform: `${base} scale(1.7)`, opacity: 0 }], { duration: 620, easing: 'ease-out', fill: 'forwards' })
+    let last = null
+    for (const [sh, i, j] of shards) {
+      const ang = (Math.random() - 0.5) * 50, ox = (j ? 1 : -1) * (14 + Math.random() * 40) + (Math.random() - 0.5) * 20, oy = -(40 + Math.random() * 110) - (ROWS - i) * 6
+      last = sh.animate([
+        { transform: `${base} scale(${S}) rotate(0deg)`, opacity: 1 },
+        { transform: `translate(${dx + ox}px, ${dy + oy}px) scale(${S * 0.8}) rotate(${ang}deg)`, opacity: 0 },
+      ], { duration: 650 + Math.random() * 250, delay: i * 35, easing: 'cubic-bezier(0.3, 0.1, 0.6, 1)', fill: 'forwards' })
+    }
+    setTimeout(() => box.remove(), 1400)
+  }
+}
+
 // スペルの札: 画面の下から縦長のカードが生えている。カーソルを合わせる(スマホは押す)と上に出てきて、そのカードを上へスライドして離すと使える
 const SPELL_CARD_W = 84, SPELL_CARD_H = 124, SPELL_PEEK = 46, SPELL_OPEN = 124, SPELL_PULL = 70 // 閉じているときに見える高さ / 開いたときに見える高さ / 使うのに引き上げる距離
 function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance, onWiki }) {
   const [open, setOpen] = useState(null) // 開いている札の slot(カーソルを合わせた / 押した)
   const [drag, setDrag] = useState(null) // { slot, dy }
+  const [gone, setGone] = useState([]) // 使った札(消散して、なくなる)
   const pin = useRef(null) // 押して開いたもの(カーソルが外れても閉じない)
   const start = useRef(null)
   useEffect(() => {
@@ -973,9 +1012,15 @@ function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance
     document.addEventListener('pointerdown', away)
     return () => document.removeEventListener('pointerdown', away)
   }, [])
+  const useIt = (sp, el, enhance) => { // 使う: 札を中央まで飛ばして消散させ、元の札はなくす
+    // 札を、いまの見た目のまま(引き上げた位置のまま)で複製してから、なくす
+    spellVanishFx(el)
+    setGone((g) => [...g, sp.slot]); pin.current = null; setOpen(null); setDrag(null)
+    if (enhance) onEnhance(sp); else onUse(sp)
+  }
   return (
     <div data-keep="1" data-testid="spell-dock" style={{ position: 'relative', height: SPELL_PEEK, display: 'flex', justifyContent: 'center', gap: 8, padding: '0 8px', clipPath: 'inset(-400px 0 0 0)', pointerEvents: 'none' }}>
-      {spells.map((sp) => {
+      {spells.filter((sp) => !sp.used && !gone.includes(sp.slot)).map((sp) => {
         const usable = usableOf(sp), enh = sp.enhance && enhanceUsableOf(sp)
         const isOpen = open === sp.slot || drag?.slot === sp.slot
         const dy = drag?.slot === sp.slot ? drag.dy : 0
@@ -985,7 +1030,7 @@ function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance
           <div
             key={sp.slot} data-spell-card={sp.slot} data-testid="spell-card" role="button" tabIndex={0}
             aria-label={`スペル ${sp.name}(MP${costOf(sp)})を使う。上にスライドしても使えます`} aria-disabled={!usable}
-            onKeyDown={(e) => { if (e.key === 'Enter' && usable) { e.preventDefault(); onUse(sp) } }}
+            onKeyDown={(e) => { if (e.key === 'Enter' && usable) { e.preventDefault(); useIt(sp, e.currentTarget, false) } }}
             onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !drag) setOpen(sp.slot) }}
             onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !drag && pin.current !== sp.slot) setOpen((v) => (v === sp.slot ? null : v)) }}
             onPointerDown={(e) => { if (e.target.closest('button')) return; start.current = { slot: sp.slot, y: e.clientY, id: e.pointerId, moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* 無視 */ } }}
@@ -993,7 +1038,7 @@ function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance
             onPointerUp={(e) => {
               const st = start.current; start.current = null; if (!st || st.slot !== sp.slot) return
               const d = Math.min(0, e.clientY - st.y); setDrag(null)
-              if (st.moved && d <= -SPELL_PULL && usable) { pin.current = null; setOpen(null); onUse(sp) } // 上にスライドして離した: 使う
+              if (st.moved && d <= -SPELL_PULL && usable) { pin.current = null; setOpen(null); useIt(sp, e.currentTarget, false) } // 上にスライドして離した: 使う
               else if (!st.moved) { pin.current = pin.current === sp.slot ? null : sp.slot; setOpen(pin.current) } // 押しただけ: 開く / 閉じる(スマホ)
             }}
             onPointerCancel={() => { start.current = null; setDrag(null) }}
@@ -1013,7 +1058,7 @@ function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance
             <div style={{ padding: '6px 6px 2px', fontSize: 12, fontWeight: 800, lineHeight: 1.3, color: '#fff6dc', overflowWrap: 'anywhere' }}>{sp.name}</div>
             <div style={{ marginTop: 'auto', padding: '0 5px 6px', display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch' }}>
               <div style={{ fontSize: 10, textAlign: 'center', color: ready ? '#ffe9a8' : '#aeb9d0', fontWeight: 700 }}>{sp.used ? '使用済み' : !usable ? 'MP不足' : ready ? '離すと使う' : '↑ 上にスライド'}</div>
-              {sp.enhance && <button type="button" disabled={!enh} onClick={() => onEnhance(sp)} style={{ padding: '3px 0', fontSize: 10, fontWeight: 700, borderRadius: 6, border: '1px solid #c9a24a', background: enh ? '#2b4170' : 'transparent', color: enh ? '#ffe9a8' : '#7d879f', cursor: enh ? 'pointer' : 'default' }}>エンハンス(MP{sp.enhance.cost})</button>}
+              {sp.enhance && <button type="button" disabled={!enh} onClick={(e) => useIt(sp, e.currentTarget.closest('[data-spell-card]'), true)} style={{ padding: '3px 0', fontSize: 10, fontWeight: 700, borderRadius: 6, border: '1px solid #c9a24a', background: enh ? '#2b4170' : 'transparent', color: enh ? '#ffe9a8' : '#7d879f', cursor: enh ? 'pointer' : 'default' }}>エンハンス(MP{sp.enhance.cost})</button>}
               <button type="button" aria-label="Wikiで見る" onClick={() => onWiki(sp)} style={{ padding: '2px 0', fontSize: 11, borderRadius: 6, border: '1px solid rgba(205, 214, 234, 0.4)', background: 'transparent', color: '#cdd6ea', cursor: 'pointer' }}>?</button>
             </div>
           </div>
