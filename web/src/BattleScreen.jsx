@@ -1391,9 +1391,9 @@ const CREST_OUTLINE = (() => { // 丸みのある外枠: 楕円(横23・縦25.5)
   const out = []
   for (let a = 0; a < 360; a += 2) {
     const t = (a * Math.PI) / 180, sx = Math.sin(t), cy = Math.cos(t)
-    let r = 1 / Math.sqrt((sx / 23) ** 2 + (cy / 25.5) ** 2)
+    let r = 1 / Math.sqrt((sx / 25.4) ** 2 + (cy / 24.4) ** 2)
     const d = Math.min(a % 180, 180 - (a % 180)) // 上下の頂点からの角度(0〜90)
-    r += 3.4 * Math.exp(-((d / 5.5) ** 2)) - 1.3 * Math.exp(-(((d - 13) / 5) ** 2)) + 0.9 * Math.exp(-(((d - 40) / 9) ** 2))
+    r += 3.6 * Math.exp(-((d / 5.5) ** 2)) - 1.3 * Math.exp(-(((d - 13) / 5) ** 2)) + 0.9 * Math.exp(-(((d - 40) / 9) ** 2))
     out.push(`${(26.2 + r * sx).toFixed(2)} ${(30.7 - r * cy).toFixed(2)}`)
   }
   return `M${out.join(' L')} Z`
@@ -1402,19 +1402,20 @@ const CREST_OUTLINE = (() => { // 丸みのある外枠: 楕円(横23・縦25.5)
 const CrestMark = ({ size = '1.5em' }) => {
   const id = useId().replace(/:/g, '')
   return (
-    <svg viewBox="0 0 52 61" height={size} width={`calc(${size} * 0.852)`} style={{ verticalAlign: '-0.4em', marginRight: 6, overflow: 'visible' }} aria-hidden="true" data-testid="crest-mark">
+    <svg viewBox="-1.2 1 54.8 57" height={size} width={`calc(${size} * 0.961)`} style={{ verticalAlign: '-0.4em', marginRight: 6, overflow: 'visible' }} aria-hidden="true" data-testid="crest-mark">
       <defs>
         <linearGradient id={`${id}r`} x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stopColor="#fbfaf2" /><stop offset="0.55" stopColor="#d6d3c6" /><stop offset="1" stopColor="#9c998c" /></linearGradient>
         <radialGradient id={`${id}g`} cx="0.5" cy="0.5" r="0.55"><stop offset="0" stopColor="#6a6c63" /><stop offset="0.8" stopColor="#585a52" /><stop offset="1" stopColor="#40423b" /></radialGradient>
         <radialGradient id={`${id}d`} cx="0.5" cy="0.45" r="0.6"><stop offset="0" stopColor="#b3b190" /><stop offset="1" stopColor="#8c8a6c" /></radialGradient>
-        <mask id={`${id}m`}><rect width="52" height="61" fill="#000" /><circle cx="26.3" cy="31" r="13.6" fill="#fff" /><circle cx="26.2" cy="28.4" r="10.7" fill="#000" /></mask>
+        <mask id={`${id}m`}><rect x="-2" width="56" height="61" fill="#000" /><circle cx="26.3" cy="31" r="13.6" fill="#fff" /><circle cx="26.2" cy="28.4" r="10.7" fill="#000" /></mask>
       </defs>
       <path d={CREST_OUTLINE} fill={`url(#${id}r)`} stroke="#6b685d" strokeWidth="0.5" strokeLinejoin="round" />
       <path d={CREST_OUTLINE} transform="translate(26.2 30.7) scale(0.9 0.91) translate(-26.2 -30.7)" fill={`url(#${id}g)`} stroke="#3c3d37" strokeWidth="0.5" strokeLinejoin="round" />
+      <g transform="translate(26.2 30) scale(1.17) translate(-26.2 -30)">
       <circle cx="26.2" cy="28.8" r="10.4" fill={`url(#${id}d)`} />
       <circle cx="26.2" cy="28.7" r="8.6" fill="none" stroke="#7c7a5f" strokeWidth="0.5" opacity="0.8" />
       <circle cx="26.3" cy="31" r="13.6" fill="#fffff7" mask={`url(#${id}m)`} />
-      <path d="M26.2 21.2 C26.6 25.4 27.1 27.9 34.2 28.8 C27.1 29.7 26.6 32.4 26.2 38 C25.8 32.4 25.3 29.7 18.2 28.8 C25.3 27.9 25.8 25.4 26.2 21.2 Z" fill="#f4f1de" opacity="0.92" /><circle cx="26.2" cy="28.8" r="1.7" fill="#fff" />
+      <path d="M26.2 21.2 C26.6 25.4 27.1 27.9 34.2 28.8 C27.1 29.7 26.6 32.4 26.2 38 C25.8 32.4 25.3 29.7 18.2 28.8 C25.3 27.9 25.8 25.4 26.2 21.2 Z" fill="#f4f1de" opacity="0.92" /><circle cx="26.2" cy="28.8" r="1.7" fill="#fff" /></g>
     </svg>
   )
 }
