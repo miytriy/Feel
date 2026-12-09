@@ -1375,58 +1375,71 @@ function abilityTable(unit, { full }) {
 }
 
 const Rule = () => <div aria-hidden="true" style={{ height: 0, borderTop: `1px solid ${alpha(C.mute, 55)}`, margin: '2px 0' }} />
-// 信仰の星: 長い角4本(上下左右・半径34)と短い角4本(斜め・半径17)、その間は内側にくぼむ(半径8)
-const FAITH_STAR = (() => {
-  const pt = (r, deg) => [50 + r * Math.sin((deg * Math.PI) / 180), 50 - r * Math.cos((deg * Math.PI) / 180)]
+// 画像の実物から読み取った寸法で描く(単位: 元画像の画素。クレストは 52×61、信仰は 56×60 の中)
+// 信仰の星: 長い角4本(半径16.5)と短い角4本(斜め・半径12.4)、その間は内側へくぼむ(半径6.6)。中心(27.7, 30.4)
+const faithStar = (cx, cy, rl, rs, rv, k) => {
+  const pt = (r, deg) => [cx + r * Math.sin((deg * Math.PI) / 180), cy - r * Math.cos((deg * Math.PI) / 180)]
   const v = []
-  for (let k = 0; k < 8; k++) { v.push(pt(k % 2 ? 23 : 37, k * 45)); v.push(pt(15, k * 45 + 22.5)) }
-  let d = `M${v[0][0].toFixed(1)} ${v[0][1].toFixed(1)}`
-  for (let i = 1; i <= v.length; i++) { const q = v[i % v.length], c = v[i - 1]; const mid = [(q[0] + c[0]) / 2, (q[1] + c[1]) / 2]; const k = 0.42; d += ` Q${(mid[0] + (50 - mid[0]) * k).toFixed(1)} ${(mid[1] + (50 - mid[1]) * k).toFixed(1)} ${q[0].toFixed(1)} ${q[1].toFixed(1)}` }
+  for (let i = 0; i < 8; i++) { v.push(pt(i % 2 ? rs : rl, i * 45)); v.push(pt(rv, i * 45 + 22.5)) }
+  let d = `M${v[0][0].toFixed(2)} ${v[0][1].toFixed(2)}`
+  for (let i = 1; i <= v.length; i++) { const q = v[i % v.length], c = v[i - 1]; const mx = (q[0] + c[0]) / 2, my = (q[1] + c[1]) / 2; d += ` Q${(mx + (cx - mx) * k).toFixed(2)} ${(my + (cy - my) * k).toFixed(2)} ${q[0].toFixed(2)} ${q[1].toFixed(2)}` }
   return d + ' Z'
+}
+const FAITH_STAR = faithStar(27.7, 30.4, 17.5, 12.6, 5.4, 0.1)
+// 左右・上下が対のとがった外枠(上下の頂点、ゆるい波の肩)
+const CREST_OUTLINE = (() => { // 丸みのある外枠: 楕円(横23・縦25.5)に、上下のとがった先(+3.2)と、その両脇のくびれ、斜めの肩のふくらみを足す
+  const out = []
+  for (let a = 0; a < 360; a += 2) {
+    const t = (a * Math.PI) / 180, sx = Math.sin(t), cy = Math.cos(t)
+    let r = 1 / Math.sqrt((sx / 23) ** 2 + (cy / 25.5) ** 2)
+    const d = Math.min(a % 180, 180 - (a % 180)) // 上下の頂点からの角度(0〜90)
+    r += 3.4 * Math.exp(-((d / 5.5) ** 2)) - 1.3 * Math.exp(-(((d - 13) / 5) ** 2)) + 0.9 * Math.exp(-(((d - 40) / 9) ** 2))
+    out.push(`${(26.2 + r * sx).toFixed(2)} ${(30.7 - r * cy).toFixed(2)}`)
+  }
+  return `M${out.join(' L')} Z`
 })()
-// クレストの印: 上下がとがった銀の飾り枠 → 灰色の輪 → 明るい円盤に、白い三日月と四つの光(ゲームの情報欄のアイコンを再現)
-const CrestMark = ({ size = '1.45em' }) => {
+// クレストの印: 上下がとがった銀の枠(幅3の縁)→ 暗い灰色の輪 → オリーブ色の円盤(中心に四つの光)→ 円盤の下側を囲む白い三日月
+const CrestMark = ({ size = '1.5em' }) => {
   const id = useId().replace(/:/g, '')
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} style={{ verticalAlign: '-0.35em', marginRight: 6, overflow: 'visible' }} aria-hidden="true" data-testid="crest-mark">
+    <svg viewBox="0 0 52 61" height={size} width={`calc(${size} * 0.852)`} style={{ verticalAlign: '-0.4em', marginRight: 6, overflow: 'visible' }} aria-hidden="true" data-testid="crest-mark">
       <defs>
-        <linearGradient id={`${id}r`} x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stopColor="#fbfaf4" /><stop offset="0.5" stopColor="#c9c6bb" /><stop offset="1" stopColor="#8f8c82" /></linearGradient>
-        <radialGradient id={`${id}g`} cx="0.5" cy="0.45" r="0.6"><stop offset="0" stopColor="#7c7d78" /><stop offset="1" stopColor="#53544f" /></radialGradient>
-        <radialGradient id={`${id}d`} cx="0.5" cy="0.4" r="0.65"><stop offset="0" stopColor="#c9c8b3" /><stop offset="1" stopColor="#8f8e7b" /></radialGradient>
+        <linearGradient id={`${id}r`} x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stopColor="#fbfaf2" /><stop offset="0.55" stopColor="#d6d3c6" /><stop offset="1" stopColor="#9c998c" /></linearGradient>
+        <radialGradient id={`${id}g`} cx="0.5" cy="0.5" r="0.55"><stop offset="0" stopColor="#6a6c63" /><stop offset="0.8" stopColor="#585a52" /><stop offset="1" stopColor="#40423b" /></radialGradient>
+        <radialGradient id={`${id}d`} cx="0.5" cy="0.45" r="0.6"><stop offset="0" stopColor="#b3b190" /><stop offset="1" stopColor="#8c8a6c" /></radialGradient>
+        <mask id={`${id}m`}><rect width="52" height="61" fill="#000" /><circle cx="26.3" cy="31" r="13.6" fill="#fff" /><circle cx="26.2" cy="28.4" r="10.7" fill="#000" /></mask>
       </defs>
-      {/* 外の飾り枠: 上と下がとがり、横はゆるい波 */}
-      <path d="M50 3 C54 11 60 14 68 14 C77 15 84 20 88 27 C93 35 96 42 96 50 C96 58 93 65 88 73 C84 80 77 85 68 86 C60 86 54 89 50 97 C46 89 40 86 32 86 C23 85 16 80 12 73 C7 65 4 58 4 50 C4 42 7 35 12 27 C16 20 23 15 32 14 C40 14 46 11 50 3 Z" fill={`url(#${id}r)`} stroke="#6f6c63" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M50 11 C54 17 60 20 66 20 C75 21 80 25 84 31 C88 38 90 44 90 50 C90 56 88 62 84 69 C80 75 75 79 66 80 C60 80 54 83 50 89 C46 83 40 80 34 80 C25 79 20 75 16 69 C12 62 10 56 10 50 C10 44 12 38 16 31 C20 25 25 21 34 20 C40 20 46 17 50 11 Z" fill={`url(#${id}g)`} stroke="#3f403c" strokeWidth="1.2" />
-      <circle cx="50" cy="50" r="26" fill={`url(#${id}d)`} stroke="#d9d8c8" strokeWidth="1.2" />
-      {/* 三日月(下が太く、両端は上を向く)と、その中の四つの光 */}
-      <mask id={`${id}m`}><rect width="100" height="100" fill="#000" /><circle cx="50" cy="55" r="23" fill="#fff" /><circle cx="52" cy="47" r="20" fill="#000" /></mask>
-      <circle cx="50" cy="55" r="23" fill="#fbfbf6" mask={`url(#${id}m)`} />
-      <path d="M50 31 C51.2 41 53.4 44 63 45.5 C53.4 47 51.2 50 50 60 C48.8 50 46.6 47 37 45.5 C46.6 44 48.8 41 50 31 Z" fill="#ffffff" />
-      <circle cx="50" cy="45.5" r="9" fill="#fffdf0" opacity="0.28" />
+      <path d={CREST_OUTLINE} fill={`url(#${id}r)`} stroke="#6b685d" strokeWidth="0.5" strokeLinejoin="round" />
+      <path d={CREST_OUTLINE} transform="translate(26.2 30.7) scale(0.9 0.91) translate(-26.2 -30.7)" fill={`url(#${id}g)`} stroke="#3c3d37" strokeWidth="0.5" strokeLinejoin="round" />
+      <circle cx="26.2" cy="28.8" r="10.4" fill={`url(#${id}d)`} />
+      <circle cx="26.2" cy="28.7" r="8.6" fill="none" stroke="#7c7a5f" strokeWidth="0.5" opacity="0.8" />
+      <circle cx="26.3" cy="31" r="13.6" fill="#fffff7" mask={`url(#${id}m)`} />
+      <path d="M26.2 21.2 C26.6 25.4 27.1 27.9 34.2 28.8 C27.1 29.7 26.6 32.4 26.2 38 C25.8 32.4 25.3 29.7 18.2 28.8 C25.3 27.9 25.8 25.4 26.2 21.2 Z" fill="#f4f1de" opacity="0.92" /><circle cx="26.2" cy="28.8" r="1.7" fill="#fff" />
     </svg>
   )
 }
-// 信仰の印: 銅色の輪(上と下に切れ込みと巻いた先)→ 茶色から橙の円盤に、クリーム色の縁の四つのとがった星(ゲームの情報欄のアイコンを再現)
-const FaithMark = ({ size = '1.45em' }) => {
+// 信仰の印: 細い銅色の輪(上と下で割れて、先が外へ反る・左右に小さなこぶ)→ 茶色から橙になる円盤 → クリーム色の縁の八つ角の星(橙の菱形が中心)
+const FaithMark = ({ size = '1.5em' }) => {
   const id = useId().replace(/:/g, '')
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} style={{ verticalAlign: '-0.35em', marginRight: 6, overflow: 'visible' }} aria-hidden="true" data-testid="faith-mark">
+    <svg viewBox="0 0 56 60" height={size} width={`calc(${size} * 0.933)`} style={{ verticalAlign: '-0.4em', marginRight: 6, overflow: 'visible' }} aria-hidden="true" data-testid="faith-mark">
       <defs>
-        <linearGradient id={`${id}r`} x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stopColor="#f6c79a" /><stop offset="0.55" stopColor="#c97f45" /><stop offset="1" stopColor="#8a4a22" /></linearGradient>
-        <radialGradient id={`${id}d`} cx="0.5" cy="0.5" r="0.62"><stop offset="0" stopColor="#c9741f" /><stop offset="0.6" stopColor="#8a4415" /><stop offset="1" stopColor="#4d2410" /></radialGradient>
-        <radialGradient id={`${id}s`} cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor="#f2a24a" /><stop offset="1" stopColor="#d9822f" /></radialGradient>
+        <linearGradient id={`${id}r`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#ffe6c8" /><stop offset="0.5" stopColor="#d9a070" /><stop offset="1" stopColor="#a8683a" /></linearGradient>
+        <radialGradient id={`${id}d`} cx="0.5" cy="0.5" r="0.55"><stop offset="0" stopColor="#bb6b22" /><stop offset="0.55" stopColor="#8a4a1a" /><stop offset="1" stopColor="#47220f" /></radialGradient>
+        <radialGradient id={`${id}s`} cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor="#f0a44e" /><stop offset="1" stopColor="#d98634" /></radialGradient>
       </defs>
-      {/* 銅色の輪: 上と下で切れて、先が外へ巻く */}
-      <g fill="none" strokeLinecap="round">
-        <path d="M46 8 A43 43 0 0 0 46 92" stroke="#6e3818" strokeWidth="9" />
-        <path d="M54 8 A43 43 0 0 1 54 92" stroke="#6e3818" strokeWidth="9" />
-        <path d="M46 8 A43 43 0 0 0 46 92" stroke={`url(#${id}r)`} strokeWidth="6" />
-        <path d="M54 8 A43 43 0 0 1 54 92" stroke={`url(#${id}r)`} strokeWidth="6" />
+      <ellipse cx="27.7" cy="30.4" rx="25" ry="24.2" fill={`url(#${id}d)`} />
+      <g fill="none" strokeLinecap="round" stroke={`url(#${id}r)`}>
+        <path d="M23.7 5.9 A26.6 25.4 0 0 0 24.2 55" strokeWidth="1.5" />
+        <path d="M32.9 6.3 A26.6 25.4 0 0 1 32.1 55" strokeWidth="1.5" />
       </g>
-      <circle cx="50" cy="50" r="39" fill={`url(#${id}d)`} />
-      {/* 四つの長い角と、四つの短い角の星 */}
-      <path d={FAITH_STAR} fill={`url(#${id}s)`} stroke="#ffe6c2" strokeWidth="3" strokeLinejoin="round" />
-      <path d={FAITH_STAR} fill="none" stroke="#fff4e0" strokeWidth="1" opacity="0.75" strokeLinejoin="round" />
+      <g fill={`url(#${id}r)`}>
+        <path d="M23.7 5.9 C25 4.6 26.6 4.6 27.1 5.6 C25.8 6 24.9 6.9 24.6 8 Z" /><path d="M32.9 6.3 C31.6 4.9 30 5 29.5 6 C30.8 6.3 31.7 7.1 32 8.2 Z" />
+        <path d="M24.2 55 C25.4 56.3 27 56.3 27.4 55.3 C26.2 54.9 25.3 54.2 25 53 Z" /><path d="M32.1 55 C30.9 56.3 29.4 56.3 29 55.3 C30.2 54.9 31 54.2 31.4 53 Z" />
+        <ellipse cx="1.9" cy="31" rx="1.1" ry="2.2" /><ellipse cx="53.5" cy="31" rx="1.1" ry="2.2" />
+      </g>
+      <path d={FAITH_STAR} fill={`url(#${id}s)`} stroke="#ffe8c8" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d={FAITH_STAR} fill="none" stroke="#fffaf0" strokeWidth="0.6" opacity="0.8" strokeLinejoin="round" />
     </svg>
   )
 }
