@@ -961,6 +961,68 @@ function CrestSlots({ state, team, inline = false, flagFx = {}, inspectId = null
   )
 }
 
+// スペルの札: 画面の下から縦長のカードが生えている。カーソルを合わせる(スマホは押す)と上に出てきて、そのカードを上へスライドして離すと使える
+const SPELL_CARD_W = 84, SPELL_CARD_H = 124, SPELL_PEEK = 46, SPELL_OPEN = 124, SPELL_PULL = 70 // 閉じているときに見える高さ / 開いたときに見える高さ / 使うのに引き上げる距離
+function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance, onWiki }) {
+  const [open, setOpen] = useState(null) // 開いている札の slot(カーソルを合わせた / 押した)
+  const [drag, setDrag] = useState(null) // { slot, dy }
+  const pin = useRef(null) // 押して開いたもの(カーソルが外れても閉じない)
+  const start = useRef(null)
+  useEffect(() => {
+    const away = (e) => { if (!e.target.closest?.('[data-spell-card]')) { pin.current = null; setOpen(null) } }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [])
+  return (
+    <div data-keep="1" data-testid="spell-dock" style={{ position: 'relative', height: SPELL_PEEK, display: 'flex', gap: 8, padding: '0 8px', clipPath: 'inset(-400px 0 0 0)', pointerEvents: 'none' }}>
+      {spells.map((sp) => {
+        const usable = usableOf(sp), enh = sp.enhance && enhanceUsableOf(sp)
+        const isOpen = open === sp.slot || drag?.slot === sp.slot
+        const dy = drag?.slot === sp.slot ? drag.dy : 0
+        const ready = dy <= -SPELL_PULL && usable
+        const y = (isOpen ? SPELL_CARD_H - SPELL_OPEN : SPELL_CARD_H - SPELL_PEEK) + dy
+        return (
+          <div
+            key={sp.slot} data-spell-card={sp.slot} data-testid="spell-card" role="button" tabIndex={0}
+            aria-label={`スペル ${sp.name}(MP${costOf(sp)})を使う。上にスライドしても使えます`} aria-disabled={!usable}
+            onKeyDown={(e) => { if (e.key === 'Enter' && usable) { e.preventDefault(); onUse(sp) } }}
+            onPointerEnter={(e) => { if (e.pointerType === 'mouse' && !drag) setOpen(sp.slot) }}
+            onPointerLeave={(e) => { if (e.pointerType === 'mouse' && !drag && pin.current !== sp.slot) setOpen((v) => (v === sp.slot ? null : v)) }}
+            onPointerDown={(e) => { if (e.target.closest('button')) return; start.current = { slot: sp.slot, y: e.clientY, id: e.pointerId, moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* 無視 */ } }}
+            onPointerMove={(e) => { const st = start.current; if (!st || st.slot !== sp.slot) return; const d = Math.min(0, e.clientY - st.y); if (d < -4) st.moved = true; if (st.moved) setDrag({ slot: sp.slot, dy: Math.max(-SPELL_PULL * 2, d) }) }}
+            onPointerUp={(e) => {
+              const st = start.current; start.current = null; if (!st || st.slot !== sp.slot) return
+              const d = Math.min(0, e.clientY - st.y); setDrag(null)
+              if (st.moved && d <= -SPELL_PULL && usable) { pin.current = null; setOpen(null); onUse(sp) } // 上にスライドして離した: 使う
+              else if (!st.moved) { pin.current = pin.current === sp.slot ? null : sp.slot; setOpen(pin.current) } // 押しただけ: 開く / 閉じる(スマホ)
+            }}
+            onPointerCancel={() => { start.current = null; setDrag(null) }}
+            style={{
+              position: 'relative', flex: `0 1 ${SPELL_CARD_W}px`, minWidth: 60, height: SPELL_CARD_H, alignSelf: 'flex-end', pointerEvents: 'auto', touchAction: 'none', userSelect: 'none', cursor: usable ? 'grab' : 'default',
+              transform: `translateY(${y}px)`, transition: drag ? 'none' : 'transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)', willChange: 'transform', zIndex: isOpen ? 30 : 1,
+              borderRadius: '10px 10px 0 0', overflow: 'hidden', display: 'flex', flexDirection: 'column',
+              background: 'linear-gradient(180deg, #1f3358, #14213b)', color: '#e8edf7',
+              border: `2px solid ${ready ? '#ffe9a8' : usable ? '#c9a24a' : 'rgba(150, 160, 185, 0.55)'}`, borderBottom: 'none',
+              boxShadow: ready ? '0 0 16px 2px rgba(255, 220, 130, 0.75)' : '0 -2px 10px rgba(0, 0, 0, 0.35)', opacity: usable || isOpen ? 1 : 0.62,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 5px 3px', borderBottom: '1px solid rgba(205, 214, 234, 0.3)' }}>
+              <span style={{ flex: 'none', minWidth: 20, height: 20, borderRadius: 999, background: '#0d1830', border: '1px solid #c9a24a', color: '#ffe9a8', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{costOf(sp)}</span>
+              <span style={{ fontSize: 10, color: '#aeb9d0', fontWeight: 700 }}>スペル</span>
+            </div>
+            <div style={{ padding: '6px 6px 2px', fontSize: 12, fontWeight: 800, lineHeight: 1.3, color: '#fff6dc', overflowWrap: 'anywhere' }}>{sp.name}</div>
+            <div style={{ marginTop: 'auto', padding: '0 5px 6px', display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch' }}>
+              <div style={{ fontSize: 10, textAlign: 'center', color: ready ? '#ffe9a8' : '#aeb9d0', fontWeight: 700 }}>{sp.used ? '使用済み' : !usable ? 'MP不足' : ready ? '離すと使う' : '↑ 上にスライド'}</div>
+              {sp.enhance && <button type="button" disabled={!enh} onClick={() => onEnhance(sp)} style={{ padding: '3px 0', fontSize: 10, fontWeight: 700, borderRadius: 6, border: '1px solid #c9a24a', background: enh ? '#2b4170' : 'transparent', color: enh ? '#ffe9a8' : '#7d879f', cursor: enh ? 'pointer' : 'default' }}>エンハンス(MP{sp.enhance.cost})</button>}
+              <button type="button" aria-label="Wikiで見る" onClick={() => onWiki(sp)} style={{ padding: '2px 0', fontSize: 11, borderRadius: 6, border: '1px solid rgba(205, 214, 234, 0.4)', background: 'transparent', color: '#cdd6ea', cursor: 'pointer' }}>?</button>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 // クレストの能力が働いたとき、その丸が光る(緑旗と同じ光: 旗の丸ではなく、クレストの丸の上に出す)
 function CrestGlow({ tick }) {
   const [bursts, setBursts] = useState([])
@@ -2411,36 +2473,17 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // 「レベルを選ぶ / 強さを選び直す」。下の panelInner より前に置く(あとに置くと、勝敗がついた画面で「初期化する前に使っている」エラーになる)
   const backLevel = () => { if (flow) (onBackLevel || onExit)(); else setState(null) }
   // スペル: 場の下の空いているところに出す(自分の番のとき)
-  const deskReserve = desktop ? Math.min(280, (state.spells[ME].length ? 22 + 36 * state.spells[ME].length : 0) + ((state.artifacts?.[ME]?.length || 0) ? 22 + 40 * (state.artifacts?.[ME]?.length || 0) : 0)) : 0 // 下のスペル・アーティファクト欄の分(出入りで盤面が動かないよう、いつも空けておく)
+  const deskReserve = desktop ? Math.min(280, (state.spells[ME].length ? SPELL_PEEK + 8 : 0) + ((state.artifacts?.[ME]?.length || 0) ? 22 + 40 * (state.artifacts?.[ME]?.length || 0) : 0)) : 0 // 下のスペル・アーティファクト欄の分(出入りで盤面が動かないよう、いつも空けておく)
   const spellsBlock = state.spells[ME].length > 0 && !state.winner && (!playing || preMode) && !cpuTurn && !choosing && !isAccel && (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ fontSize: 11, color: C.mute, marginBottom: 4 }}>スペル(MPを使う・1枠につき1回・行動は消えません)</div>
-      {state.spells[ME].map((sp) => {
-        const usable = spellActs.some((a) => a.spell === sp.slot)
-        const why = sp.used ? '使用済み' : state.mp[ME] < spellCostOf(state, ME, sp) ? 'MP不足' : '使えません'
-        return (
-          <div key={sp.slot} style={{ marginBottom: 4 }}>
-            <button
-              onClick={() => act({ type: 'spell', spell: sp.slot })}
-              disabled={!usable}
-              style={{ ...buttonStyle(false, !usable), padding: '6px 10px', fontSize: 13 }}
-            >
-              ✦{sp.name}(MP{spellCostOf(state, ME, sp)}){!usable ? ` ${why}` : ''}
-            </button>
-            {sp.enhance && ( // 【エンハンス_N】: MPがNあるとき、エンハンスして使う
-              <button
-                onClick={() => act({ type: 'spell', spell: sp.slot, enhance: true })}
-                disabled={!spellActs.some((a) => a.spell === sp.slot && a.enhance)}
-                style={{ ...buttonStyle(false, !spellActs.some((a) => a.spell === sp.slot && a.enhance)), marginLeft: 6, padding: '6px 10px', fontSize: 13 }}
-              >
-                【エンハンス_{sp.enhance.cost}】(MP{sp.enhance.cost})
-              </button>
-            )}
-            <button type="button" aria-label="Wikiで見る" title="Wikiで見る" onClick={() => setWikiSpell(sp.id)} style={{ ...buttonStyle(false, false), marginLeft: 6, padding: '2px 9px', fontSize: 13, borderRadius: 999 }}>?</button>{/* 説明は長いので出さず、Wikiへ */}
-          </div>
-        )
-      })}
-    </div>
+    <SpellDock
+      spells={state.spells[ME]}
+      costOf={(sp) => spellCostOf(state, ME, sp)}
+      usableOf={(sp) => spellActs.some((a) => a.spell === sp.slot && !a.enhance)}
+      enhanceUsableOf={(sp) => spellActs.some((a) => a.spell === sp.slot && a.enhance)}
+      onUse={(sp) => act({ type: 'spell', spell: sp.slot })}
+      onEnhance={(sp) => act({ type: 'spell', spell: sp.slot, enhance: true })}
+      onWiki={(sp) => setWikiSpell(sp.id)}
+    />
   )
   // アーティファクト・素材(手持ち): 「場に出す」(MP)と「融合」(アーティファクトを選び → 素材を選び → 融合する)。キャラの行動は消費しない
   const handArts = state.artifacts?.[ME] || []
@@ -2829,12 +2872,13 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
 
       <Row tight title="自分の召喚物" color={C.player}>{summonCards(playerSummons)}</Row>
       <Row extra={<TeamStatus state={view} team={ME} inline flagFx={flagFx} onPick={pickCrest} />} title="自分" color={C.player}>{players.map(card)}</Row>
-      {spellsBlock && <div style={{ marginTop: 8 }}>{spellsBlock}</div>}
+      {spellsBlock && <div aria-hidden="false" style={{ height: SPELL_PEEK + 8 }} />}{/* 画面の下に固定する札のぶんの余白 */}
       {artifactBlock && <div style={{ marginTop: 8 }}>{artifactBlock}</div>}
         </div>
       </div>
 
       <div style={{ flex: 1, minHeight: 10 }} />
+      {spellsBlock && <div style={{ position: 'fixed', left: 0, right: 128, bottom: 0, zIndex: 12, pointerEvents: 'none' }}>{spellsBlock}</div>}
       {wikiOverlay}
       {promptCard}
       {preBar}
