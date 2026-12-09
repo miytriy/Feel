@@ -974,7 +974,7 @@ function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance
     return () => document.removeEventListener('pointerdown', away)
   }, [])
   return (
-    <div data-keep="1" data-testid="spell-dock" style={{ position: 'relative', height: SPELL_PEEK, display: 'flex', gap: 8, padding: '0 8px', clipPath: 'inset(-400px 0 0 0)', pointerEvents: 'none' }}>
+    <div data-keep="1" data-testid="spell-dock" style={{ position: 'relative', height: SPELL_PEEK, display: 'flex', justifyContent: 'center', gap: 8, padding: '0 8px', clipPath: 'inset(-400px 0 0 0)', pointerEvents: 'none' }}>
       {spells.map((sp) => {
         const usable = usableOf(sp), enh = sp.enhance && enhanceUsableOf(sp)
         const isOpen = open === sp.slot || drag?.slot === sp.slot
