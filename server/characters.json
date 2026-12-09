@@ -42,6 +42,7 @@
   { "id": "elf_4_02", "name": "風の理・イーウィヤ", "class": "エルフ", "rarity": "legend", "rotation": "4" },
   { "id": "elf_4_06", "name": "調和の舞手・ユエル&ソシエ", "class": "エルフ", "rarity": "legend", "rotation": "4" },
   { "id": "elf_4_07", "name": "愛憎の舞手・コウ&ヨウ", "class": "エルフ", "rarity": "bronze", "rotation": "4" },
+  { "id": "elf_9_01", "name": "香風の変貌・ヒエン", "class": "エルフ", "rarity": "legend", "rotation": "9" },
   { "id": "elf_amulet_01", "name": "燐光の岩", "class": "エルフ", "rarity": "silver", "rotation": "1" },
   { "id": "elf_amulet_02", "name": "聖樹の杖", "class": "エルフ", "rarity": "gold", "rotation": "1" },
   { "id": "elf_amulet_03", "name": "繚乱の庭", "class": "エルフ", "rarity": "bronze", "rotation": "basic" },
