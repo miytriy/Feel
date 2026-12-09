@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useId } from 'react'
 import { seasonOpts } from './seasonOverride.js'
 import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
@@ -1375,8 +1375,61 @@ function abilityTable(unit, { full }) {
 }
 
 const Rule = () => <div aria-hidden="true" style={{ height: 0, borderTop: `1px solid ${alpha(C.mute, 55)}`, margin: '2px 0' }} />
-const CrestMark = () => <svg viewBox="0 0 24 24" width="1.1em" height="1.1em" style={{ verticalAlign: '-0.2em', marginRight: 4 }} fill="currentColor" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z" /></svg>
-const FaithMark = () => <svg viewBox="0 0 24 24" width="1.1em" height="1.1em" style={{ verticalAlign: '-0.2em', marginRight: 4 }} fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 7.6H22l-6.2 4.5 2.4 7.4-6.2-4.6-6.2 4.6 2.4-7.4L2 9.6h7.6z" /></svg>
+// 信仰の星: 長い角4本(上下左右・半径34)と短い角4本(斜め・半径17)、その間は内側にくぼむ(半径8)
+const FAITH_STAR = (() => {
+  const pt = (r, deg) => [50 + r * Math.sin((deg * Math.PI) / 180), 50 - r * Math.cos((deg * Math.PI) / 180)]
+  const v = []
+  for (let k = 0; k < 8; k++) { v.push(pt(k % 2 ? 23 : 37, k * 45)); v.push(pt(15, k * 45 + 22.5)) }
+  let d = `M${v[0][0].toFixed(1)} ${v[0][1].toFixed(1)}`
+  for (let i = 1; i <= v.length; i++) { const q = v[i % v.length], c = v[i - 1]; const mid = [(q[0] + c[0]) / 2, (q[1] + c[1]) / 2]; const k = 0.42; d += ` Q${(mid[0] + (50 - mid[0]) * k).toFixed(1)} ${(mid[1] + (50 - mid[1]) * k).toFixed(1)} ${q[0].toFixed(1)} ${q[1].toFixed(1)}` }
+  return d + ' Z'
+})()
+// クレストの印: 上下がとがった銀の飾り枠 → 灰色の輪 → 明るい円盤に、白い三日月と四つの光(ゲームの情報欄のアイコンを再現)
+const CrestMark = ({ size = '1.45em' }) => {
+  const id = useId().replace(/:/g, '')
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} style={{ verticalAlign: '-0.35em', marginRight: 6, overflow: 'visible' }} aria-hidden="true" data-testid="crest-mark">
+      <defs>
+        <linearGradient id={`${id}r`} x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stopColor="#fbfaf4" /><stop offset="0.5" stopColor="#c9c6bb" /><stop offset="1" stopColor="#8f8c82" /></linearGradient>
+        <radialGradient id={`${id}g`} cx="0.5" cy="0.45" r="0.6"><stop offset="0" stopColor="#7c7d78" /><stop offset="1" stopColor="#53544f" /></radialGradient>
+        <radialGradient id={`${id}d`} cx="0.5" cy="0.4" r="0.65"><stop offset="0" stopColor="#c9c8b3" /><stop offset="1" stopColor="#8f8e7b" /></radialGradient>
+      </defs>
+      {/* 外の飾り枠: 上と下がとがり、横はゆるい波 */}
+      <path d="M50 3 C54 11 60 14 68 14 C77 15 84 20 88 27 C93 35 96 42 96 50 C96 58 93 65 88 73 C84 80 77 85 68 86 C60 86 54 89 50 97 C46 89 40 86 32 86 C23 85 16 80 12 73 C7 65 4 58 4 50 C4 42 7 35 12 27 C16 20 23 15 32 14 C40 14 46 11 50 3 Z" fill={`url(#${id}r)`} stroke="#6f6c63" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M50 11 C54 17 60 20 66 20 C75 21 80 25 84 31 C88 38 90 44 90 50 C90 56 88 62 84 69 C80 75 75 79 66 80 C60 80 54 83 50 89 C46 83 40 80 34 80 C25 79 20 75 16 69 C12 62 10 56 10 50 C10 44 12 38 16 31 C20 25 25 21 34 20 C40 20 46 17 50 11 Z" fill={`url(#${id}g)`} stroke="#3f403c" strokeWidth="1.2" />
+      <circle cx="50" cy="50" r="26" fill={`url(#${id}d)`} stroke="#d9d8c8" strokeWidth="1.2" />
+      {/* 三日月(下が太く、両端は上を向く)と、その中の四つの光 */}
+      <mask id={`${id}m`}><rect width="100" height="100" fill="#000" /><circle cx="50" cy="55" r="23" fill="#fff" /><circle cx="52" cy="47" r="20" fill="#000" /></mask>
+      <circle cx="50" cy="55" r="23" fill="#fbfbf6" mask={`url(#${id}m)`} />
+      <path d="M50 31 C51.2 41 53.4 44 63 45.5 C53.4 47 51.2 50 50 60 C48.8 50 46.6 47 37 45.5 C46.6 44 48.8 41 50 31 Z" fill="#ffffff" />
+      <circle cx="50" cy="45.5" r="9" fill="#fffdf0" opacity="0.28" />
+    </svg>
+  )
+}
+// 信仰の印: 銅色の輪(上と下に切れ込みと巻いた先)→ 茶色から橙の円盤に、クリーム色の縁の四つのとがった星(ゲームの情報欄のアイコンを再現)
+const FaithMark = ({ size = '1.45em' }) => {
+  const id = useId().replace(/:/g, '')
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} style={{ verticalAlign: '-0.35em', marginRight: 6, overflow: 'visible' }} aria-hidden="true" data-testid="faith-mark">
+      <defs>
+        <linearGradient id={`${id}r`} x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stopColor="#f6c79a" /><stop offset="0.55" stopColor="#c97f45" /><stop offset="1" stopColor="#8a4a22" /></linearGradient>
+        <radialGradient id={`${id}d`} cx="0.5" cy="0.5" r="0.62"><stop offset="0" stopColor="#c9741f" /><stop offset="0.6" stopColor="#8a4415" /><stop offset="1" stopColor="#4d2410" /></radialGradient>
+        <radialGradient id={`${id}s`} cx="0.5" cy="0.5" r="0.5"><stop offset="0" stopColor="#f2a24a" /><stop offset="1" stopColor="#d9822f" /></radialGradient>
+      </defs>
+      {/* 銅色の輪: 上と下で切れて、先が外へ巻く */}
+      <g fill="none" strokeLinecap="round">
+        <path d="M46 8 A43 43 0 0 0 46 92" stroke="#6e3818" strokeWidth="9" />
+        <path d="M54 8 A43 43 0 0 1 54 92" stroke="#6e3818" strokeWidth="9" />
+        <path d="M46 8 A43 43 0 0 0 46 92" stroke={`url(#${id}r)`} strokeWidth="6" />
+        <path d="M54 8 A43 43 0 0 1 54 92" stroke={`url(#${id}r)`} strokeWidth="6" />
+      </g>
+      <circle cx="50" cy="50" r="39" fill={`url(#${id}d)`} />
+      {/* 四つの長い角と、四つの短い角の星 */}
+      <path d={FAITH_STAR} fill={`url(#${id}s)`} stroke="#ffe6c2" strokeWidth="3" strokeLinejoin="round" />
+      <path d={FAITH_STAR} fill="none" stroke="#fff4e0" strokeWidth="1" opacity="0.75" strokeLinejoin="round" />
+    </svg>
+  )
+}
 
 // 表の順に、グループごとに ── を引いて並べる。「」の区画は、前のグループから続けて(── なしで)書く
 // キーワードの説明は出さない。キーワードをタップすると「能力詳細」が開き、そこに説明が出る
