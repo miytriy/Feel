@@ -1084,17 +1084,10 @@ function CrestGlow({ tick }) {
 
 // クレストの情報(キャラの情報パネルと同じ見た目): 名前と、能力の文
 function CrestInfo({ crest, big = false }) {
-  const edge = TEAM_COLOR[crest.team]
-  const NAVY = '#14213b'
-  return (
-    <div data-testid="crest-info" style={{ marginTop: 8, borderRadius: 10, overflow: 'hidden', display: 'flex', flexDirection: 'column', background: 'rgba(16, 26, 46, 0.95)', border: `2px solid color-mix(in srgb, ${edge} 16%, #c4cfe6)`, boxShadow: `0 0 0 1px ${alpha('#06101f', 80)}, 0 6px 18px rgba(0,0,0,0.45)`, color: '#e8edf7' }}>
-      <div style={{ padding: big ? '8px 12px 6px' : '6px 10px 5px', background: `linear-gradient(90deg, color-mix(in srgb, ${edge} 34%, ${NAVY}), ${NAVY} 90%)`, borderBottom: '1px solid rgba(205, 214, 234, 0.35)' }}>
-        <div style={{ fontWeight: 800, fontSize: big ? 16 : 14, color: '#fff6dc', overflowWrap: 'anywhere' }}>{crest.name}</div>
-        <div style={{ color: '#aeb9d0', fontSize: big ? 12 : 11, fontWeight: 600 }}>クレスト{crest.countdown != null ? ` / カウントダウン ${crest.countdown}` : ''}</div>
-      </div>
-      <div style={{ padding: big ? 10 : 8, fontSize: big ? 13 : 12, lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{crest.desc ?? ''}</div>
-    </div>
-  )
+  const lines = []
+  if (crest.countdown != null && !(crest.desc ?? '').includes('カウントダウン')) lines.push(`【カウントダウン_${crest.countdown}】`)
+  lines.push(crest.desc ?? '')
+  return <div data-testid="crest-info" style={{ marginTop: 8 }}><RefBox box={{ icon: 'crest', title: 'クレスト', sub: `『${crest.name}』`, parts: [lines] }} big={big} /></div>
 }
 
 // クラス能力の長い枠の記号(墓場=ドクロ。コンボは文字)
@@ -1445,6 +1438,25 @@ const FaithMark = ({ size = '1.5em' }) => {
   )
 }
 
+// 「クレスト」「信仰」などの区画: 金茶から暗く流れる見出しの帯(アイコン + 点線の下線つきの名前)と、暗い灰色の本文
+function RefBox({ box: b, big = false }) {
+  const icon = b.icon === 'crest' ? <CrestMark size={big ? '1.7em' : '1.55em'} /> : b.icon === 'faith' ? <FaithMark size={big ? '1.7em' : '1.55em'} /> : <SI k="spd" />
+  return (
+    <div style={{ background: '#313338', color: '#f1f1f4', lineHeight: 1.65 }}>
+      <div style={{ display: 'flex', alignItems: 'center', padding: big ? '8px 12px' : '6px 10px', background: 'linear-gradient(90deg, #8b7d5f 0%, #5d584b 45%, #34353a 100%)', fontWeight: 800, fontSize: big ? 17 : 15, textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>
+        {icon}<span style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}>{b.title}</span>{b.sub && <span style={{ fontWeight: 500, fontSize: '0.85em', color: '#ddd5c0', marginLeft: 8 }}>{b.sub}</span>}
+      </div>
+      <div style={{ padding: big ? '10px 14px 12px' : '8px 12px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {b.parts.map((lines, pi) => (
+          <div key={pi} style={pi ? { borderTop: '1px solid #66676d', paddingTop: 8 } : undefined}>
+            {lines.map((l, li) => <div key={li}>{l}</div>)}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // 表の順に、グループごとに ── を引いて並べる。「」の区画は、前のグループから続けて(── なしで)書く
 // キーワードの説明は出さない。キーワードをタップすると「能力詳細」が開き、そこに説明が出る
 function Abilities({ unit, full }) {
@@ -1465,17 +1477,7 @@ function Abilities({ unit, full }) {
   })
   if (!out.length && !boxes.length) return <div style={{ color: C.mute }}>能力なし</div>
   for (const [bi, b] of boxes.entries()) {
-    out.push(
-      <div key={`b${bi}`} style={{ marginTop: bi || out.length ? 4 : 0, padding: '5px 9px', borderRadius: 6, background: tint(C.active, 12), borderLeft: `4px solid ${C.active}` }}>
-        <div style={{ fontWeight: 700 }}>{b.icon === 'crest' ? <CrestMark /> : b.icon === 'faith' ? <FaithMark /> : <SI k="spd" />}{b.title}{b.sub && <span style={{ color: C.mute, fontWeight: 400 }}> {b.sub}</span>}</div>
-        {b.parts.map((lines, pi) => (
-          <div key={pi}>
-            {pi > 0 && <Rule />}
-            {lines.map((l, li) => <div key={li}>{l}</div>)}
-          </div>
-        ))}
-      </div>,
-    )
+    out.push(<div key={`b${bi}`} style={{ marginTop: bi || out.length ? 4 : 0 }}><RefBox box={b} /></div>)
   }
   const ordered = open ? [...kws.filter((k) => k.kw === open), ...kws.filter((k) => k.kw !== open)] : []
   return (
