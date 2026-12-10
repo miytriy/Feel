@@ -7,6 +7,8 @@ import { ALL_SPELLS, spellById } from './battle/spells/index.js'
 import { KEYWORDS, TRIGGER_LABELS, passiveLabel as stockLabel, RELICS, bracket, isEnhance, enhanceBody } from './battle/engine.js'
 import { CLASSES } from './battle/characters/validate.js'
 import { rowOf, ROW_OTHER } from './battle/abilityOrder.js'
+import { TermText } from './terms.jsx'
+import { RefBox } from './refbox.jsx'
 
 // 資料集: キャラクター/スペルをタブで分け、さらにクラスで絞り込み、名前や効果の文字で検索できる。
 // データは characters/ と spells/ から自動で集まるので、キャラやスペルを足すと、ここにも自動で載る。
@@ -126,8 +128,8 @@ function Tag({ children, color = C.player }) {
 function AbilityRow({ head, tag, desc }) {
   return (
     <div style={{ margin: '0 0 8px', fontSize: 14, lineHeight: 1.6 }}>
-      <div>{tag && <Tag>{tag}</Tag>}<b>{head}</b></div>
-      {desc && <div style={{ color: C.ink, opacity: 0.85, whiteSpace: 'pre-line' }}>{desc}</div>}
+      <div>{tag && <Tag>{tag}</Tag>}<b><TermText text={head} tone="light" /></b></div>
+      {desc && <div style={{ color: C.ink, opacity: 0.85, whiteSpace: 'pre-line' }}><TermText text={desc} tone="light" /></div>}
     </div>
   )
 }
@@ -161,6 +163,24 @@ function abilityRows(def) {
   return items.sort((a, b) => a.row - b.row || a.order - b.order)
 }
 
+// 能力が持たせる「クレスト」と、「信仰」の能力を、戦闘中の情報パネルと同じ区画で出す
+function specialBoxes(def) {
+  const boxes = []
+  const crests = []
+  const walk = (effects) => { for (const e of effects || []) if (e && typeof e === 'object' && e.type === 'crest' && e.crest) crests.push(e.crest) }
+  for (const p of def.passives || []) if (typeof p === 'object') walk(p.effects)
+  for (const t of def.traits || []) walk(t.effects)
+  for (const c of crests) {
+    const lines = []
+    if (c.countdown != null && !(c.desc ?? '').includes('カウントダウン')) lines.push(`【カウントダウン_${c.countdown}】`)
+    lines.push(c.desc ?? '')
+    boxes.push({ icon: 'crest', title: 'クレスト', sub: `『${c.name}』`, parts: [lines] })
+  }
+  const faith = (def.passives || []).filter((p) => typeof p === 'object' && (p.condition?.faith != null || JSON.stringify(p.effects || []).includes('"type":"faith"')))
+  if (faith.length) boxes.push({ icon: 'faith', title: '信仰', parts: [['信仰値は0から始まる。'], faith.map((p) => p.desc || '')] })
+  return boxes
+}
+
 // ---------- 詳細 ----------
 export function CharDetail({ def, onOpen }) {
   const rel = collectRelated(def)
@@ -191,6 +211,8 @@ export function CharDetail({ def, onOpen }) {
           {abilityRows(def).map((r) => r.node)}
         </Section>
       )}
+
+      {specialBoxes(def).map((b, i) => <div key={'sb' + i} style={{ marginTop: 10 }}><RefBox box={b} /></div>)}
 
       <Section title="その他">
         <div style={{ fontSize: 14, lineHeight: 1.7 }}>
