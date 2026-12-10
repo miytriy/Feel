@@ -1369,7 +1369,7 @@ function abilityTable(unit, { full }) {
   return { groups, boxes }
 }
 
-const Rule = () => <div aria-hidden="true" style={{ height: 0, borderTop: `1px solid ${alpha(C.mute, 55)}`, margin: '2px 0' }} />
+const Rule = ({ roomy = false }) => <div aria-hidden="true" style={{ height: 0, borderTop: `1px solid ${alpha(C.mute, roomy ? 70 : 55)}`, margin: roomy ? '12px 0' : '2px 0' }} />
 // 表の順に、グループごとに ── を引いて並べる。「」の区画は、前のグループから続けて(── なしで)書く
 // キーワードの説明は出さない。キーワードをタップすると「能力詳細」が開き、そこに説明が出る
 export function Abilities({ unit, full, themed = false }) {
@@ -1379,9 +1379,9 @@ export function Abilities({ unit, full, themed = false }) {
   const kws = groups.flat().filter((it) => it.kw)
   const out = []
   filled.forEach((g, gi) => {
-    if (gi) out.push(<Rule key={`r${gi}`} />)
+    if (gi) out.push(<Rule key={`r${gi}`} roomy={themed} />)
     out.push(
-      <div key={`g${gi}`} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      <div key={`g${gi}`} style={{ display: 'flex', flexDirection: 'column', gap: themed ? 8 : 3, lineHeight: themed ? 1.7 : undefined }}>
         {g.map((it, i) => (it.kw
           ? <div key={i}><button type="button" data-testid="kw-open" onClick={(e) => { e.stopPropagation(); setOpen(it.kw) }} style={{ all: 'unset', cursor: 'pointer', textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>{it.head}</button></div>
           : <div key={i}><TermText text={it.head} tone={themed ? 'auto' : 'dark'} /></div>))}
@@ -1390,7 +1390,7 @@ export function Abilities({ unit, full, themed = false }) {
   })
   if (!out.length && !boxes.length) return <div style={{ color: C.mute }}>能力なし</div>
   for (const [bi, b] of boxes.entries()) {
-    out.push(<div key={`b${bi}`} style={{ marginTop: bi || out.length ? 4 : 0 }}><RefBox box={b} themed={themed} /></div>)
+    out.push(<div key={`b${bi}`} style={{ marginTop: bi || out.length ? (themed ? 12 : 4) : 0 }}><RefBox box={b} themed={themed} /></div>)
   }
   const ordered = open ? [...kws.filter((k) => k.kw === open), ...kws.filter((k) => k.kw !== open)] : []
   return (
