@@ -85,7 +85,7 @@ export function RefBox({ box: b, big = false, themed = false }) {
   return (
     <div style={{ background: col.bg, color: col.ink, lineHeight: 1.65, border: themed ? `1px solid ${C.line}` : undefined }}>
       <div style={{ display: 'flex', alignItems: 'center', padding: big ? '8px 12px' : '6px 10px', background: col.band, fontWeight: 800, fontSize: big ? 17 : 15, textShadow: col.shadow }}>
-        {icon}<span style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}>{b.title}</span>{b.sub && <span style={{ fontWeight: 500, fontSize: '0.85em', color: col.sub, marginLeft: 8 }}>{b.sub}</span>}
+        {icon}{b.lead != null && <span style={{ marginRight: '0.3em' }}>{b.lead}</span>}<span style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}>{b.title}</span>{b.sub && <span style={{ fontWeight: 500, fontSize: '0.85em', color: col.sub, marginLeft: 8 }}>{b.sub}</span>}
       </div>
       <div style={{ padding: big ? '10px 14px 12px' : '8px 12px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {b.parts.map((lines, pi) => (
