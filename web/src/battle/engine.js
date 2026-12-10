@@ -142,6 +142,13 @@ export function actionRate(state, u) {
   return r
 }
 
+// 能力の説明に書いてあるダメージの数字(「450物理ダメージ」「攻撃力100%分の物理ダメージ」)を、スキルレベルの倍率に合わせて書き換える(倍率1のときは、そのまま)
+const DMG_NUM_RE = /(\d+(?:\.\d+)?)(%分の|の)?((?:物理|魔法|確定)ダメージ)/g
+function scaleAbilityDescs(list, rate) {
+  if (!rate || rate >= 1) return list
+  for (const x of list) if (x && typeof x.desc === 'string') x.desc = x.desc.replace(DMG_NUM_RE, (m, n, mid, tail) => `${Math.round(Number(n) * rate * 100) / 100}${mid || ''}${tail}`)
+  return list
+}
 function makeUnit(def, team, index, field = 'main', uid = null) {
   markFollowers(def)
   const s = { ...def.stats }
@@ -183,9 +190,10 @@ function makeUnit(def, team, index, field = 'main', uid = null) {
     base, ...base,
     baseAV: AV_BASE / base.spd, curAV: AV_BASE / base.spd,
     skill: gr && def.skill?.mult != null ? { ...def.skill, mult: def.skill.mult * skillRate(gr.skillLv) } : { ...def.skill },
+    abilityRate: gr ? skillRate(gr.skillLv) : 1, // 能力のダメージ数値の倍率(スキルと同じ上がり方。スキルLv1で70%、Lv10で100%)
     keywords,
-    passiveObjs: clone(passives.filter((p) => typeof p === 'object')),
-    traits: clone(def.traits || []),
+    passiveObjs: scaleAbilityDescs(clone(passives.filter((p) => typeof p === 'object')), gr && skillRate(gr.skillLv)),
+    traits: scaleAbilityDescs(clone(def.traits || []), gr && skillRate(gr.skillLv)),
     stealth: keywords.includes('stealth'), stealthEvery, stealthTimer: null,
     barrier: keywords.includes('barrier') ? 1 : 0,
     evolvable: !(field === 'summon' && def.amulet) && def.evolvable !== false, evolved: false, charDef: def, // 召喚物も進化できる(アミュレットだけ進化しない)。def: 「自分と同じキャラを召喚」のために元の定義を持つ
@@ -1610,7 +1618,8 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           if (e.perDestroyed != null && !(ctx.destroyed > 0)) break // perDestroyed: 破壊した数 X につき、ダメージが perDestroyed ずつ増える(1つも破壊しなかったら何もしない)
           if (e.perMpSpent != null && !(ctx.mpSpent > 0)) break // perMpSpent: 消費したMP1つにつき、倍率が perMpSpent ずつ増える(MPを使わなかったら何もしない)
           if (e.destroyIfSummon && t.alive && t.field === 'summon' && !hasKw(t, 'earthSign')) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`); break } // ターゲットが召喚物なら、ダメージは与えず破壊だけ(破壊のエフェクトを2回出さない)
-          const skill = { stat: e.stat || 'atk', mult: (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1), add: (e.split && e.add != null ? e.add / splitN : (e.add || 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
+          const ar = ctx.spell ? 1 : (source.abilityRate ?? 1) // 能力のダメージ数値は、スキルレベルで強さが変わる(スペルは変わらない)
+          const skill = { stat: e.stat || 'atk', mult: ar * (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1), add: ar * ((e.split && e.add != null ? e.add / splitN : (e.add || 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e)), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
           const { damage } = calcDamage(source, t, skill, ctx.opts)
           const dealt = applyDamage(state, source, t, damage, skill.type === 'true', skill.type)
           loseStealth(source) // 能力でダメージを与えたら潜伏を失う
