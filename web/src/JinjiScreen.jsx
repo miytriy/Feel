@@ -991,7 +991,7 @@ export default function JinjiScreen({ onFarm = null, ownedMap = {}, sigMap = {},
       {(c.passives || []).length === 0 && (c.traits || []).length === 0 && !c.accelerate && <div className="tl-row"><p>能力・特性はありません。</p></div>}
       {(c.passives || []).map((p, i) => <TalentRow key={'p' + i} head={passiveLabel(p)} tag={triggerLabel(p)} desc={passiveDesc(p)} />)}
       {(c.traits || []).map((t) => <TalentRow key={t.id} head={t.name} tag={`MP${t.cost}`} desc={`${t.desc || ''}${t.repeatable ? ' ※1ターンに複数回使える' : ''}`} />)}
-      {c.accelerate && <TalentRow head={<AccelHead speed={c.accelerate.speed} name={c.accelerate.name} />} tag={`MP${c.accelerate.cost}`} desc={`${c.accelerate.desc || ''}(速度 ${c.accelerate.speed})`} />}
+      {c.accelerate && <TalentRow head={<AccelHead speed={c.accelerate.speed} name={c.accelerate.name} />} desc={c.accelerate.desc || ''} />}
     </div>
   )
 
@@ -1015,7 +1015,7 @@ export default function JinjiScreen({ onFarm = null, ownedMap = {}, sigMap = {},
         {c.accelerate && (
           <>
             <div className="jp-sec">アクセラレート</div>
-            <AbilityRow head={<AccelHead speed={c.accelerate.speed} name={c.accelerate.name} />} tag={`MP${c.accelerate.cost}`} desc={`${c.accelerate.desc || ''}(速度 ${c.accelerate.speed})`} />
+            <AbilityRow head={<AccelHead speed={c.accelerate.speed} name={c.accelerate.name} />} desc={c.accelerate.desc || ''} />
           </>
         )}
         <div className="jp-sec">その他</div>

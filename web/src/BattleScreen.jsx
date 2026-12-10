@@ -1365,7 +1365,7 @@ function abilityTable(unit, { full }) {
   } else if (full && unit.countdown != null) {
     groups[2].push({ head: `【カウントダウン】あと${unit.countdown}回自分のターンが始まると破壊される` })
   }
-  if (unit.accel) boxes.push({ icon: 'spd', title: 'アクセラレート', parts: [[<><AccelHead speed={unit.accel.speed} name={unit.accel.name} />(MP{unit.accel.cost ?? 0}): {unit.accel.desc ?? ''}</>]] })
+  if (unit.accel) boxes.push({ icon: 'spd', title: 'アクセラレート', parts: [[<AccelHead speed={unit.accel.speed} name={unit.accel.name} />, unit.accel.desc ?? '']] })
   return { groups, boxes }
 }
 

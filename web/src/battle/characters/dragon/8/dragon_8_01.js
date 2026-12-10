@@ -23,7 +23,7 @@ export default {
   // 80アクセラレート: 本体とは別の速度80で番が回る。使うと、次回の行動ターンが消費される
   accelerate: {
     id: 'accel_80', name: 'アクセラレート_80', speed: 80, cost: 0, target: 'self',
-    desc: '自分のMP最大値を+1する。(この技を使用した場合、次回の行動ターンが消費される)',
+    desc: '自分のMP最大値を+1する。',
     effects: [{ type: 'mpMax', amount: 1 }],
   },
 }

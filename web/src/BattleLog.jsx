@@ -165,7 +165,7 @@ function UnitSkills({ u, color }) {
       {u.passiveObjs.length + u.traits.length === 0 && !u.accel ? <div style={{ fontSize: 12, color: C.mute, padding: '2px 8px' }}>能力なし</div> : null}
       {u.passiveObjs.map((p, i) => row(passiveText(p), `p${i}`))}
       {u.traits.map((t, i) => row(isEnhance(t) ? `【${t.name}】${enhanceBody(t)}${!t.repeatable && used.has(t.name) ? ' (使用済み)' : ''}` : isActiveTrait(t) ? `${tierPrefix(t.condition)}${activeText(t)}${!t.repeatable && used.has(t.name) ? ' (使用済み)' : ''}` : `${tierPrefix(t.condition)}【特性 MP${t.cost}${t.repeatable ? ' 連続使用可' : ''}】${t.name}: ${t.desc ?? ''}${!t.repeatable && used.has(t.name) ? ' (使用済み)' : ''}`, `t${i}`))}
-      {u.accel && row(<><AccelHead speed={u.accel.speed} name={u.accel.name} />(MP{u.accel.cost ?? 0}): {u.accel.desc ?? ''}</>, 'ac')}
+      {u.accel && row(<><div><AccelHead speed={u.accel.speed} name={u.accel.name} /></div><div>{u.accel.desc ?? ''}</div></>, 'ac')}
     </div>
   )
 }

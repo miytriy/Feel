@@ -158,7 +158,7 @@ function abilityRows(def) {
     <AbilityRow key={'t' + t.id} head={`【${t.name}】`} tag={isEnhance(t) || t.cost == null || t.name === 'アクティブ' ? null : `コスト${t.cost}`} desc={isEnhance(t) ? enhanceBody(t) : `${String(t.desc || '').replace(`【${t.name}】`, '')}${t.target ? `(対象: ${TARGET_LABELS[t.target] || t.target})` : ''}${t.repeatable ? ' ※1ターンに複数回使える' : ''}`} />
   )))
   if (def.accelerate) add('アクセラレート', (
-    <AbilityRow key="acc" head={<AccelHead speed={def.accelerate.speed} name={def.accelerate.name} />} desc={`MP${def.accelerate.cost} ${def.accelerate.desc || ''}(速度 ${def.accelerate.speed}・対象: ${TARGET_LABELS[def.accelerate.target] || def.accelerate.target})`} />
+    <AbilityRow key="acc" head={<AccelHead speed={def.accelerate.speed} name={def.accelerate.name} />} desc={def.accelerate.desc || ''} />
   ))
   return items.sort((a, b) => a.row - b.row || a.order - b.order)
 }
