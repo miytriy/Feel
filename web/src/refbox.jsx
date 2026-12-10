@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { StatIcon } from './icons.jsx'
 import { TermText } from './terms.jsx'
+import { C } from './ui.js'
 
 const SI = ({ k }) => <StatIcon stat={k} style={{ fontSize: '1em', verticalAlign: '-0.14em', margin: '0 2px 0 0' }} />
 
@@ -75,17 +76,21 @@ export const FaithMark = ({ size = '1.5em' }) => {
 }
 
 // 「クレスト」「信仰」などの区画: 金茶から暗く流れる見出しの帯(アイコン + 点線の下線つきの名前)と、暗い灰色の本文
-export function RefBox({ box: b, big = false }) {
+// themed: テーマ(明るい/暗い)の色に合わせる(Wiki など)。ふつうは、戦闘中と同じ暗い見た目
+export function RefBox({ box: b, big = false, themed = false }) {
+  const col = themed
+    ? { bg: C.card, ink: C.ink, band: `linear-gradient(90deg, color-mix(in srgb, #c9a95a 60%, ${C.card}) 0%, color-mix(in srgb, #c9a95a 25%, ${C.card}) 55%, ${C.card} 100%)`, shadow: 'none', sub: C.mute, line: C.line }
+    : { bg: '#313338', ink: '#f1f1f4', band: 'linear-gradient(90deg, #8b7d5f 0%, #5d584b 45%, #34353a 100%)', shadow: '0 1px 2px rgba(0,0,0,0.5)', sub: '#ddd5c0', line: '#66676d' }
   const icon = b.icon === 'crest' ? <CrestMark size={big ? '1.7em' : '1.55em'} /> : b.icon === 'faith' ? <FaithMark size={big ? '1.7em' : '1.55em'} /> : <SI k="spd" />
   return (
-    <div style={{ background: '#313338', color: '#f1f1f4', lineHeight: 1.65 }}>
-      <div style={{ display: 'flex', alignItems: 'center', padding: big ? '8px 12px' : '6px 10px', background: 'linear-gradient(90deg, #8b7d5f 0%, #5d584b 45%, #34353a 100%)', fontWeight: 800, fontSize: big ? 17 : 15, textShadow: '0 1px 2px rgba(0,0,0,0.5)' }}>
-        {icon}<span style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}>{b.title}</span>{b.sub && <span style={{ fontWeight: 500, fontSize: '0.85em', color: '#ddd5c0', marginLeft: 8 }}>{b.sub}</span>}
+    <div style={{ background: col.bg, color: col.ink, lineHeight: 1.65, border: themed ? `1px solid ${C.line}` : undefined }}>
+      <div style={{ display: 'flex', alignItems: 'center', padding: big ? '8px 12px' : '6px 10px', background: col.band, fontWeight: 800, fontSize: big ? 17 : 15, textShadow: col.shadow }}>
+        {icon}<span style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}>{b.title}</span>{b.sub && <span style={{ fontWeight: 500, fontSize: '0.85em', color: col.sub, marginLeft: 8 }}>{b.sub}</span>}
       </div>
       <div style={{ padding: big ? '10px 14px 12px' : '8px 12px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         {b.parts.map((lines, pi) => (
-          <div key={pi} style={pi ? { borderTop: '1px solid #66676d', paddingTop: 8 } : undefined}>
-            {lines.map((l, li) => <div key={li}><TermText text={l} /></div>)}
+          <div key={pi} style={pi ? { borderTop: `1px solid ${col.line}`, paddingTop: 8 } : undefined}>
+            {lines.map((l, li) => <div key={li}><TermText text={l} tone={themed ? 'auto' : 'dark'} /></div>)}
           </div>
         ))}
       </div>

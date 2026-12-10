@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CHAPTERS, KW1 } from './rulesData.js'
+import { C } from './ui.js'
 import { KEYWORDS } from './battle/engine.js'
 import { ALL_CHARACTERS } from './battle/characters/index.js'
 import { ALL_SPELLS } from './battle/spells/index.js'
@@ -44,14 +45,17 @@ function cardText(d) {
 }
 const explain = (key, card) => (card ? cardText(CARDS.get(key)) : GLOSS.get(key) || '')
 
-function TermModal({ title, body, onClose }) {
+function TermModal({ title, body, onClose, auto }) {
+  const col = auto
+    ? { bg: C.card, ink: C.ink, band: `linear-gradient(90deg, color-mix(in srgb, #c9a95a 60%, ${C.card}) 0%, color-mix(in srgb, #c9a95a 25%, ${C.card}) 55%, ${C.card} 100%)`, btn: C.soft, btnLine: C.line }
+    : { bg: '#313338', ink: '#f1f1f4', band: 'linear-gradient(90deg, #8b7d5f 0%, #5d584b 45%, #34353a 100%)', btn: '#4a4638', btnLine: '#8b7d5f' }
   return createPortal(
     <div role="dialog" aria-label="用語の説明" data-testid="term-modal" onClick={(e) => { e.stopPropagation(); onClose() }} style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ width: 'min(480px, 100%)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', background: '#313338', color: '#f1f1f4', borderRadius: 4, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.5)', lineHeight: 1.7, fontSize: 14 }}>
-        <div style={{ padding: '8px 14px', fontWeight: 800, fontSize: 16, background: 'linear-gradient(90deg, #8b7d5f 0%, #5d584b 45%, #34353a 100%)' }}><span style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}>{title}</span></div>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: 'min(480px, 100%)', maxHeight: '80vh', display: 'flex', flexDirection: 'column', background: col.bg, color: col.ink, borderRadius: 4, overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.5)', lineHeight: 1.7, fontSize: 14 }}>
+        <div style={{ padding: '8px 14px', fontWeight: 800, fontSize: 16, background: col.band }}><span style={{ textDecoration: 'underline dotted', textUnderlineOffset: 4 }}>{title}</span></div>
         <div style={{ padding: '12px 16px', overflowY: 'auto', whiteSpace: 'pre-wrap' }}>{body}</div>
         <div style={{ padding: '0 16px 12px', textAlign: 'center' }}>
-          <button type="button" aria-label="閉じる" onClick={onClose} style={{ padding: '7px 26px', border: '1px solid #8b7d5f', background: '#4a4638', color: '#f1f1f4', borderRadius: 4, fontWeight: 700, cursor: 'pointer' }}>閉じる</button>
+          <button type="button" aria-label="閉じる" onClick={onClose} style={{ padding: '7px 26px', border: `1px solid ${col.btnLine}`, background: col.btn, color: col.ink, borderRadius: 4, fontWeight: 700, cursor: 'pointer' }}>閉じる</button>
         </div>
       </div>
     </div>,
@@ -79,13 +83,13 @@ export function TermText({ text, tone = 'dark' }) {
     return out
   }, [text])
   if (!parts) return text
-  const color = tone === 'dark' ? '#d4bf8c' : '#8a6a1f'
+  const color = tone === 'dark' ? '#d4bf8c' : `color-mix(in srgb, #c49a3a 65%, ${C.ink})`
   return (
     <>
       {parts.map((p, i) => (typeof p === 'string' ? p : (
         <span key={i}>{p.pre}<button type="button" data-testid="term" onClick={(e) => { e.stopPropagation(); setOpen(p) }} style={{ all: 'unset', cursor: 'pointer', color, textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>{p.shown}</button>{p.post}</span>
       )))}
-      {open && <TermModal title={open.card ? `『${open.key}』` : open.key} body={explain(open.key, open.card) || '(説明は準備中です)'} onClose={() => setOpen(null)} />}
+      {open && <TermModal title={open.card ? `『${open.key}』` : open.key} body={explain(open.key, open.card) || '(説明は準備中です)'} onClose={() => setOpen(null)} auto={tone !== 'dark'} />}
     </>
   )
 }

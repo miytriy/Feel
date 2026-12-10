@@ -128,8 +128,8 @@ function Tag({ children, color = C.player }) {
 function AbilityRow({ head, tag, desc }) {
   return (
     <div style={{ margin: '0 0 8px', fontSize: 14, lineHeight: 1.6 }}>
-      <div>{tag && <Tag>{tag}</Tag>}<b><TermText text={head} tone="light" /></b></div>
-      {desc && <div style={{ color: C.ink, opacity: 0.85, whiteSpace: 'pre-line' }}><TermText text={desc} tone="light" /></div>}
+      <div>{tag && <Tag>{tag}</Tag>}<b><TermText text={head} tone="auto" /></b></div>
+      {desc && <div style={{ color: C.ink, opacity: 0.85, whiteSpace: 'pre-line' }}><TermText text={desc} tone="auto" /></div>}
     </div>
   )
 }
@@ -212,7 +212,7 @@ export function CharDetail({ def, onOpen }) {
         </Section>
       )}
 
-      {specialBoxes(def).map((b, i) => <div key={'sb' + i} style={{ marginTop: 10 }}><RefBox box={b} /></div>)}
+      {specialBoxes(def).map((b, i) => <div key={'sb' + i} style={{ marginTop: 10 }}><RefBox box={b} themed /></div>)}
 
       <Section title="その他">
         <div style={{ fontSize: 14, lineHeight: 1.7 }}>
