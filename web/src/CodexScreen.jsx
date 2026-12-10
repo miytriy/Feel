@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useIsDesktop, C, FONT, useRemembered } from './ui.js'
 import { ScreenHeader } from './chrome.jsx'
 import { StatIcon, AccelHead } from './icons.jsx'
@@ -95,6 +95,8 @@ export function searchText(def, isSpell) {
 }
 
 export const spellClassName = (sp) => String(sp.class || '').split('/')[0]
+
+const WikiAbilities = lazy(() => import('./BattleScreen.jsx').then((m) => ({ default: m.WikiAbilities }))) // 戦闘の性能表と同じ書き方(開いたときに読み込む)
 
 // ---------- 小さな部品 ----------
 const chip = (active) => ({
@@ -199,20 +201,10 @@ export function CharDetail({ def, onOpen }) {
         </div>
       </Section>
 
-      <Section title="スキル">
-        <AbilityRow
-          head={def.skill.name}
-          desc={`${DMG_TYPE[def.skill.type] || def.skill.type}ダメージ(参照: ${def.skill.stat === 'mag' ? '魔力' : '攻撃力'} ×${def.skill.mult}${def.skill.add ? ` +${def.skill.add}` : ''})`}
-        />
+      <Section title="能力">
+        <Suspense fallback={<div style={{ color: C.mute }}>読み込み中…</div>}><WikiAbilities def={def} /></Suspense>
       </Section>
 
-      {abilityRows(def).length > 0 && (
-        <Section title="能力">
-          {abilityRows(def).map((r) => r.node)}
-        </Section>
-      )}
-
-      {specialBoxes(def).map((b, i) => <div key={'sb' + i} style={{ marginTop: 10 }}><RefBox box={b} themed /></div>)}
 
       <Section title="その他">
         <div style={{ fontSize: 14, lineHeight: 1.7 }}>

@@ -1372,7 +1372,7 @@ function abilityTable(unit, { full }) {
 const Rule = () => <div aria-hidden="true" style={{ height: 0, borderTop: `1px solid ${alpha(C.mute, 55)}`, margin: '2px 0' }} />
 // 表の順に、グループごとに ── を引いて並べる。「」の区画は、前のグループから続けて(── なしで)書く
 // キーワードの説明は出さない。キーワードをタップすると「能力詳細」が開き、そこに説明が出る
-function Abilities({ unit, full }) {
+export function Abilities({ unit, full, themed = false }) {
   const [open, setOpen] = useState(null) // 開いたとき、タップしたキーワードの名前
   const { groups, boxes } = abilityTable(unit, { full })
   const filled = groups.filter((g) => g.length)
@@ -1384,13 +1384,13 @@ function Abilities({ unit, full }) {
       <div key={`g${gi}`} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
         {g.map((it, i) => (it.kw
           ? <div key={i}><button type="button" data-testid="kw-open" onClick={(e) => { e.stopPropagation(); setOpen(it.kw) }} style={{ all: 'unset', cursor: 'pointer', textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>{it.head}</button></div>
-          : <div key={i}><TermText text={it.head} /></div>))}
+          : <div key={i}><TermText text={it.head} tone={themed ? 'auto' : 'dark'} /></div>))}
       </div>,
     )
   })
   if (!out.length && !boxes.length) return <div style={{ color: C.mute }}>能力なし</div>
   for (const [bi, b] of boxes.entries()) {
-    out.push(<div key={`b${bi}`} style={{ marginTop: bi || out.length ? 4 : 0 }}><RefBox box={b} /></div>)
+    out.push(<div key={`b${bi}`} style={{ marginTop: bi || out.length ? 4 : 0 }}><RefBox box={b} themed={themed} /></div>)
   }
   const ordered = open ? [...kws.filter((k) => k.kw === open), ...kws.filter((k) => k.kw !== open)] : []
   return (
@@ -1446,6 +1446,16 @@ function InfoCard({ testid, unit, accent, children, big = false, style, footer =
       {footer && <div style={{ flex: 'none', padding: big ? '6px 10px 8px' : '6px 8px 8px', borderTop: '1px solid rgba(205, 214, 234, 0.3)', background: 'rgba(8, 14, 28, 0.55)', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>{footer}</div>}
     </div>
   )
+}
+
+// Wiki(図鑑)のキャラ詳細の「能力」: バトル中の性能表と同じ書き方・順番・── で出す
+export function WikiAbilities({ def }) {
+  const unit = {
+    name: def.name, skill: def.skill, isAmulet: !!def.amulet, countdown: def.countdown ?? null, accel: def.accelerate || null,
+    keywords: (def.passives || []).filter((p) => typeof p === 'string').map((k) => (/^stealth_\d+$/.test(k) ? 'stealth' : k)),
+    passiveObjs: (def.passives || []).filter((p) => typeof p === 'object'), traits: def.traits || [], stealth: true, barrier: 1,
+  }
+  return <Abilities unit={unit} full themed />
 }
 
 // キャラの詳細(能力の説明)
