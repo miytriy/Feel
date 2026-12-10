@@ -24,7 +24,7 @@ import EvolveReadyFx from './EvolveReadyFx.jsx'
 import { BattleHud, StageIntro, ExitConfirm, ResultBanner, ResultReopen, BattleMenu, BattleStart } from './BattleHud.jsx'
 import { CommentaryOverlay, collectHistory, addHistory, emptyHistory } from './BattleLog.jsx'
 import { useIsDesktop, C as BASE, alpha, DISPLAY, useRemembered } from './ui.js'
-import { StatIcon } from './icons.jsx'
+import { StatIcon, AccelHead } from './icons.jsx'
 import { CrestMark, FaithMark, RefBox } from './refbox.jsx'
 import { TermText } from './terms.jsx'
 import { withRelicPieces } from './relicInv.js'
@@ -1365,7 +1365,7 @@ function abilityTable(unit, { full }) {
   } else if (full && unit.countdown != null) {
     groups[2].push({ head: `【カウントダウン】あと${unit.countdown}回自分のターンが始まると破壊される` })
   }
-  if (unit.accel) boxes.push({ icon: 'spd', title: 'アクセラレート', parts: [[`【アクセラレート_${unit.accel.speed}】${unit.accel.name}(MP${unit.accel.cost ?? 0}): ${unit.accel.desc ?? ''}`]] })
+  if (unit.accel) boxes.push({ icon: 'spd', title: 'アクセラレート', parts: [[<><AccelHead speed={unit.accel.speed} name="アクセラレート" /> {unit.accel.name}(MP{unit.accel.cost ?? 0}): {unit.accel.desc ?? ''}</>]] })
   return { groups, boxes }
 }
 
@@ -2616,7 +2616,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         ) : isAccel ? (
           <div>
             <div style={{ fontSize: 13, marginBottom: 6 }}>
-              <b>{actor.name}</b> の【アクセラレート_{actor.accel.speed}】の番です
+              <b>{actor.name}</b> の<AccelHead speed={actor.accel.speed} name="アクセラレート" />の番です
             </div>
             <div style={{ fontSize: 12, color: C.mute, marginBottom: 6 }}>
               {actor.accel.name}(MP{actor.accel.cost ?? 0}): {actor.accel.desc} 実行すると本体の番を消費します。見送ると、本体の番はそのままです。

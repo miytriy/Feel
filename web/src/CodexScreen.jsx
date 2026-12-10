@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useIsDesktop, C, FONT, useRemembered } from './ui.js'
 import { ScreenHeader } from './chrome.jsx'
-import { StatIcon } from './icons.jsx'
+import { StatIcon, AccelHead } from './icons.jsx'
 import { ALL_CHARACTERS, charById } from './battle/characters/index.js'
 import { ALL_SPELLS, spellById } from './battle/spells/index.js'
 import { KEYWORDS, TRIGGER_LABELS, passiveLabel as stockLabel, RELICS, bracket, isEnhance, enhanceBody } from './battle/engine.js'
@@ -158,7 +158,7 @@ function abilityRows(def) {
     <AbilityRow key={'t' + t.id} head={`【${t.name}】`} tag={isEnhance(t) || t.cost == null || t.name === 'アクティブ' ? null : `コスト${t.cost}`} desc={isEnhance(t) ? enhanceBody(t) : `${String(t.desc || '').replace(`【${t.name}】`, '')}${t.target ? `(対象: ${TARGET_LABELS[t.target] || t.target})` : ''}${t.repeatable ? ' ※1ターンに複数回使える' : ''}`} />
   )))
   if (def.accelerate) add('アクセラレート', (
-    <AbilityRow key="acc" head={`【${def.accelerate.name || 'アクセラレート'}_${def.accelerate.speed}】`} desc={`MP${def.accelerate.cost} ${def.accelerate.desc || ''}(速度 ${def.accelerate.speed}・対象: ${TARGET_LABELS[def.accelerate.target] || def.accelerate.target})`} />
+    <AbilityRow key="acc" head={<AccelHead speed={def.accelerate.speed} name={def.accelerate.name} />} desc={`MP${def.accelerate.cost} ${def.accelerate.desc || ''}(速度 ${def.accelerate.speed}・対象: ${TARGET_LABELS[def.accelerate.target] || def.accelerate.target})`} />
   ))
   return items.sort((a, b) => a.row - b.row || a.order - b.order)
 }

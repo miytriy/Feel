@@ -71,3 +71,8 @@ export const StatIcon = ({ stat, ...p }) => {
   }
 }
 export const IconNews = (p) => <svg {...base} {...p}><path d="M4 4h13a1 1 0 0 1 1 1v3h2a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a1 1 0 0 1 1-1zm2 3v2h9V7zm0 4v2h9v-2zm0 4v2h6v-2zm12-5v7h1v-7z" fillRule="evenodd" /></svg>
+
+// アクセラレートの見出し: 速度アイコン・速度値・アクセラレート(名前)の順
+export const AccelHead = ({ speed, name }) => (
+  <span style={{ whiteSpace: 'nowrap' }}><StatIcon stat="spd" style={{ width: '1.1em', height: '1.1em', verticalAlign: '-0.18em', marginRight: 2 }} />{speed} {name || 'アクセラレート'}</span>
+)

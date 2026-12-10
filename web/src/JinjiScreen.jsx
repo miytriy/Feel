@@ -17,7 +17,7 @@ import { RARITY, fold, collectRelated } from './CodexScreen.jsx'
 import { Emblem, hash } from './emblem.jsx'
 import { artOf, useArtStatus } from './charArt.jsx'
 import { useHotkey } from './keys.js'
-import { IconClose, IconAgents, StatIcon } from './icons.jsx'
+import { IconClose, IconAgents, StatIcon, AccelHead } from './icons.jsx'
 import { classElf, classRoyal, classNeutral, classWitch, classNemesis, classBishop, classNightmare, classDragon } from './classIcons.js'
 
 // 人事(所持キャラクター)。参考: エンドフィールドの「オペレーター」画面
@@ -991,7 +991,7 @@ export default function JinjiScreen({ onFarm = null, ownedMap = {}, sigMap = {},
       {(c.passives || []).length === 0 && (c.traits || []).length === 0 && !c.accelerate && <div className="tl-row"><p>能力・特性はありません。</p></div>}
       {(c.passives || []).map((p, i) => <TalentRow key={'p' + i} head={passiveLabel(p)} tag={triggerLabel(p)} desc={passiveDesc(p)} />)}
       {(c.traits || []).map((t) => <TalentRow key={t.id} head={t.name} tag={`MP${t.cost}`} desc={`${t.desc || ''}${t.repeatable ? ' ※1ターンに複数回使える' : ''}`} />)}
-      {c.accelerate && <TalentRow head={`${c.accelerate.name || 'アクセラレート'}_${c.accelerate.speed}`} tag={`MP${c.accelerate.cost}`} desc={`${c.accelerate.desc || ''}(速度 ${c.accelerate.speed})`} />}
+      {c.accelerate && <TalentRow head={<AccelHead speed={c.accelerate.speed} name={c.accelerate.name} />} tag={`MP${c.accelerate.cost}`} desc={`${c.accelerate.desc || ''}(速度 ${c.accelerate.speed})`} />}
     </div>
   )
 
@@ -1015,7 +1015,7 @@ export default function JinjiScreen({ onFarm = null, ownedMap = {}, sigMap = {},
         {c.accelerate && (
           <>
             <div className="jp-sec">アクセラレート</div>
-            <AbilityRow head={`${c.accelerate.name || 'アクセラレート'}_${c.accelerate.speed}`} tag={`MP${c.accelerate.cost}`} desc={`${c.accelerate.desc || ''}(速度 ${c.accelerate.speed})`} />
+            <AbilityRow head={<AccelHead speed={c.accelerate.speed} name={c.accelerate.name} />} tag={`MP${c.accelerate.cost}`} desc={`${c.accelerate.desc || ''}(速度 ${c.accelerate.speed})`} />
           </>
         )}
         <div className="jp-sec">その他</div>

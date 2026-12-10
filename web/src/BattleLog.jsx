@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { C, FONT, alpha } from './ui.js'
 import { KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody } from './battle/engine.js'
-import { StatIcon } from './icons.jsx'
+import { StatIcon, AccelHead } from './icons.jsx'
 
 // 戦闘実況(⌸): 右上の「⌸」から開く、全画面のオーバーレイ。開いている間は、対戦(CPUの行動・再生)を止める。
 //   味方 / 相手 = キャラごとの詳細(ステータス・いまの値・強化)とスキル・能力 ・ ログ = 起きたことの文章の記録
@@ -165,7 +165,7 @@ function UnitSkills({ u, color }) {
       {u.passiveObjs.length + u.traits.length === 0 && !u.accel ? <div style={{ fontSize: 12, color: C.mute, padding: '2px 8px' }}>能力なし</div> : null}
       {u.passiveObjs.map((p, i) => row(passiveText(p), `p${i}`))}
       {u.traits.map((t, i) => row(isEnhance(t) ? `【${t.name}】${enhanceBody(t)}${!t.repeatable && used.has(t.name) ? ' (使用済み)' : ''}` : `${tierPrefix(t.condition)}【特性 MP${t.cost}${t.repeatable ? ' 連続使用可' : ''}】${t.name}: ${t.desc ?? ''}${!t.repeatable && used.has(t.name) ? ' (使用済み)' : ''}`, `t${i}`))}
-      {u.accel && row(`【アクセラレート_${u.accel.speed}】${u.accel.name}(MP${u.accel.cost ?? 0}): ${u.accel.desc ?? ''}`, 'ac')}
+      {u.accel && row(<><AccelHead speed={u.accel.speed} name="アクセラレート" /> {u.accel.name}(MP{u.accel.cost ?? 0}): {u.accel.desc ?? ''}</>, 'ac')}
     </div>
   )
 }
