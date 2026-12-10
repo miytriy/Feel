@@ -1365,7 +1365,7 @@ function abilityTable(unit, { full }) {
   } else if (full && unit.countdown != null) {
     groups[2].push({ head: `【カウントダウン】あと${unit.countdown}回自分のターンが始まると破壊される` })
   }
-  if (unit.accel) boxes.push({ icon: 'spd', title: 'アクセラレート', parts: [[<AccelHead speed={unit.accel.speed} name={unit.accel.name} />, unit.accel.desc ?? '']] })
+  if (unit.accel) boxes.push({ icon: 'spd', title: `${unit.accel.speed} ${String(unit.accel.name || 'アクセラレート').replace(/^アクセラレート_\d+/, 'アクセラレート')}`, parts: [[unit.accel.desc ?? '']] })
   return { groups, boxes }
 }
 
@@ -2619,7 +2619,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
               <b>{actor.name}</b> の<AccelHead speed={actor.accel.speed} name={actor.accel.name} />の番です
             </div>
             <div style={{ fontSize: 12, color: C.mute, marginBottom: 6 }}>
-              MP{actor.accel.cost ?? 0}: {actor.accel.desc} 実行すると本体の番を消費します。見送ると、本体の番はそのままです。
+              {actor.accel.desc} 実行すると本体の番を消費します。見送ると、本体の番はそのままです。
             </div>
             <div style={{ fontSize: 12, color: C.mute, marginBottom: 8 }}>
               {accelActs.length === 0
