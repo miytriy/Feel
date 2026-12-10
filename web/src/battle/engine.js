@@ -73,8 +73,8 @@ const STOCK_LABELS = ['常時', 'アクティブ', 'ファンファーレ', '進
 export const passiveLabel = (p) => p.tag ?? (STOCK_LABELS.includes(p.name) ? p.name : undefined) ?? TRIGGER_LABELS[p.trigger] ?? p.trigger
 export const isEnhance = (t) => /^enhance(_\d+)?$/.test(t?.id || '') // id は 'enhance'、または 'enhance_7' のように、複数のエンハンスを区別したもの
 // 【アクティブ】は、カードに書いた説明のまま「【アクティブ】説明」と出す(「特性 MP2」には書き換えない)
-export const isActiveTrait = (t) => t?.name === 'アクティブ'
-export const activeText = (t) => `【アクティブ】${String(t.desc ?? '').replace(/^【アクティブ】/, '')}`
+export const isActiveTrait = (t) => t?.name === 'アクティブ' || t?.name === '融合'
+export const activeText = (t) => `【${t.name}】${String(t.desc ?? '').replace(`【${t.name}】`, '')}`
 export const enhanceBody = (t) => (t.desc || '').replace(/^【エンハンス_?\d*】/, '').replace(/^MP\d+を消費すると、?/, '')
 export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); return m ? `【${m[1]}】【${m[2]}】` : `【${name}】` }
 
