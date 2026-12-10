@@ -15,7 +15,7 @@ export default {
   traits: [
     {
       id: 'active_aoe', name: 'アクティブ', cost: 2, target: 'self', // MPを2消費
-      desc: '相手の場のフォロワーすべてに400物理ダメージ。',
+      desc: 'MPを2消費する。相手の場のフォロワーすべてに400物理ダメージ。',
       log: '相手の場のフォロワーすべてに400物理ダメージ。',
       effects: [{ type: 'damage', stat: 'atk', mult: 0, add: 400, dmgType: 'physical', target: 'enemyFollowers' }],
     },

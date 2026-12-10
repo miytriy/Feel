@@ -4,7 +4,7 @@ import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
-import { actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, fusionFor, spellCostOf } from './battle/engine.js'
+import { actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, isActiveTrait, activeText, fusionFor, spellCostOf } from './battle/engine.js'
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
 import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, loadCpuCharSetting, saveCpuCharSetting, isTestChar } from './battle/teams.js'
 import { enhanceDef } from './enhance.js'
@@ -1341,7 +1341,7 @@ function abilityTable(unit, { full }) {
     add(tier ? rowOf(tier) : rowOf(`${p.name ?? ''}${label}`), text)
   }
   for (const t of unit.traits) {
-    const text = isEnhance(t) ? `【${t.name}】${enhanceBody(t)}` : `${tierPrefix(t.condition)}【特性 MP${t.cost}${t.repeatable ? ' 連続使用可' : ''}】${t.name}: ${t.desc ?? ''}`
+    const text = isEnhance(t) ? `【${t.name}】${enhanceBody(t)}` : isActiveTrait(t) ? `${tierPrefix(t.condition)}${activeText(t)}` : `${tierPrefix(t.condition)}【特性 MP${t.cost}${t.repeatable ? ' 連続使用可' : ''}】${t.name}: ${t.desc ?? ''}`
     if (amulet) { crystal.act.push(text); continue }
     const tier = t.condition?.liberation ? '解放奥義' : t.condition?.ultimate ? '奥義' : isEnhance(t) ? 'エンハンス' : 'アクティブ'
     add(rowOf(tier), text)
@@ -1365,7 +1365,7 @@ function abilityTable(unit, { full }) {
   } else if (full && unit.countdown != null) {
     groups[2].push({ head: `【カウントダウン】あと${unit.countdown}回自分のターンが始まると破壊される` })
   }
-  if (unit.accel) boxes.push({ icon: 'spd', title: 'アクセラレート', parts: [[<><AccelHead speed={unit.accel.speed} name="アクセラレート" /> {unit.accel.name}(MP{unit.accel.cost ?? 0}): {unit.accel.desc ?? ''}</>]] })
+  if (unit.accel) boxes.push({ icon: 'spd', title: 'アクセラレート', parts: [[<><AccelHead speed={unit.accel.speed} name={unit.accel.name} />(MP{unit.accel.cost ?? 0}): {unit.accel.desc ?? ''}</>]] })
   return { groups, boxes }
 }
 
@@ -2616,10 +2616,10 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         ) : isAccel ? (
           <div>
             <div style={{ fontSize: 13, marginBottom: 6 }}>
-              <b>{actor.name}</b> の<AccelHead speed={actor.accel.speed} name="アクセラレート" />の番です
+              <b>{actor.name}</b> の<AccelHead speed={actor.accel.speed} name={actor.accel.name} />の番です
             </div>
             <div style={{ fontSize: 12, color: C.mute, marginBottom: 6 }}>
-              {actor.accel.name}(MP{actor.accel.cost ?? 0}): {actor.accel.desc} 実行すると本体の番を消費します。見送ると、本体の番はそのままです。
+              MP{actor.accel.cost ?? 0}: {actor.accel.desc} 実行すると本体の番を消費します。見送ると、本体の番はそのままです。
             </div>
             <div style={{ fontSize: 12, color: C.mute, marginBottom: 8 }}>
               {accelActs.length === 0
@@ -2746,12 +2746,12 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       if (p) return { unit: src, text: passiveLine(p) }
       const e0 = JSON.stringify(pd.effects?.[0] ?? null)
       const t = (src.traits || []).find((x) => JSON.stringify(x.effects || []).includes(e0))
-      if (t) return { unit: src, text: isEnhance(t) ? `【${t.name}】${enhanceBody(t)}` : `【特性 MP${t.cost}】${t.name}: ${t.desc ?? ''}` }
+      if (t) return { unit: src, text: isEnhance(t) ? `【${t.name}】${enhanceBody(t)}` : isActiveTrait(t) ? activeText(t) : `【特性 MP${t.cost}】${t.name}: ${t.desc ?? ''}` }
       return { unit: src, text: pd.prompt || '対象を選んでください' }
     }
     if (mode && actor && !isAccel) {
       const t = (actor.traits || []).find((x) => x.id === mode)
-      if (t) return { unit: actor, text: isEnhance(t) ? `【${t.name}】${enhanceBody(t)}` : `【特性 MP${t.cost}${t.repeatable ? ' 連続使用可' : ''}】${t.name}: ${t.desc ?? ''}` }
+      if (t) return { unit: actor, text: isEnhance(t) ? `【${t.name}】${enhanceBody(t)}` : isActiveTrait(t) ? activeText(t) : `【特性 MP${t.cost}${t.repeatable ? ' 連続使用可' : ''}】${t.name}: ${t.desc ?? ''}` }
     }
     return null
   })()
