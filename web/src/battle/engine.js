@@ -143,10 +143,11 @@ export function actionRate(state, u) {
 }
 
 // 能力の説明に書いてあるダメージの数字(「450物理ダメージ」「攻撃力100%分の物理ダメージ」)を、スキルレベルの倍率に合わせて書き換える(倍率1のときは、そのまま)
-const DMG_NUM_RE = /(\d+(?:\.\d+)?)(%分の|の)?((?:物理|魔法|確定)ダメージ)/g
+export const DMG_NUM_RE = /(\d+(?:\.\d+)?)(%分の|の)?((?:物理|魔法|確定)ダメージ)/g
+export const scaleDamageDesc = (desc, rate) => (!rate || rate >= 1 || typeof desc !== 'string' ? desc : desc.replace(DMG_NUM_RE, (m, n, mid, tail) => `${Math.round(Number(n) * rate * 100) / 100}${mid || ''}${tail}`))
 function scaleAbilityDescs(list, rate) {
   if (!rate || rate >= 1) return list
-  for (const x of list) if (x && typeof x.desc === 'string') x.desc = x.desc.replace(DMG_NUM_RE, (m, n, mid, tail) => `${Math.round(Number(n) * rate * 100) / 100}${mid || ''}${tail}`)
+  for (const x of list) if (x && typeof x.desc === 'string') x.desc = scaleDamageDesc(x.desc, rate)
   return list
 }
 function makeUnit(def, team, index, field = 'main', uid = null) {

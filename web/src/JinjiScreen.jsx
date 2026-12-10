@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useIsDesktop, C, FONT, DISPLAY, useRemembered } from './ui.js'
 import { ALL_CHARACTERS } from './battle/characters/index.js'
 import { CLASS_ORDER } from './battle/characters/validate.js'
-import { KEYWORDS, TRIGGER_LABELS, passiveLabel as stockLabel, RELICS } from './battle/engine.js'
+import { KEYWORDS, TRIGGER_LABELS, passiveLabel as stockLabel, RELICS, DMG_NUM_RE, scaleDamageDesc } from './battle/engine.js'
 import Tip from './Tip.jsx'
 import { ROLE_TAGS } from './battle/characters/tags.js'
 import { useRelicInv, equippedOf, ownerMap, equipRelic, forgeRelic, deleteRelic, RELICS_USABLE } from './relicInv.js'
@@ -39,7 +39,7 @@ const CLASS_ICON = { 'エルフ': classElf, 'ロイヤル': classRoyal, 'ニュ�
 
 const TABS = [
   { k: 'ov', label: '一覧', glyph: '≡' },
-  { k: 'wp', label: '武器', glyph: '⚔' },
+  { k: 'tl', label: '天賦', glyph: '✧' },
   { k: 'eq', label: '装備', glyph: '◆' },
   { k: 'pt', label: '潜在', glyph: '✦' },
 ]
@@ -389,6 +389,22 @@ button.jp-sum-r:hover, button.jp-sum-r:focus-visible { transform: translateX(-6p
 @media (prefers-reduced-motion: reduce) { .jp-swapov, .jp-page, .jp-sum { animation: none !important; } }
 .jp.p .jp-sum { left: auto; right: 64px; top: 1440px; width: 420px; }
 .jp.p .jp-sum-h { font-size: 24px; padding: 10px 16px; } .jp.p .jp-sum-r { padding: 10px 14px; font-size: 24px; } .jp.p .jp-sum-r small { font-size: 19px; } .jp.p .jp-sum-r b { font-size: 30px; } .jp.p .jp-sum-d button { font-size: 19px; padding: 8px 4px; } .jp.p .jp-sum-d button b { font-size: 28px; } .jp.p .jp-sum-e { font-size: 18px; }
+.jp-page.tl { max-height: 1060px; overflow-y: auto; color: #fff; }
+.tl-box { margin-top: 10px; padding: 18px 22px; background: rgba(0,0,0,0.78); }
+.tl-box .hd, .tl-row .hd { display: flex; align-items: center; gap: 12px; font-size: 32px; font-weight: 700; }
+.tl-box .tg, .tl-row .tg { padding: 0 12px; background: ${C.player}; color: #111; font-size: 20px; font-weight: 700; }
+.tl-box .lv { margin-left: auto; font-family: ${DISPLAY}; font-size: 34px; } .tl-box .lv i { font-style: normal; color: ${C.player}; font-size: 26px; margin-left: 4px; }
+.tl-cmp { display: flex; gap: 22px; margin-top: 12px; } .tl-cmp > div { flex: 1; padding: 10px 14px; background: rgba(255,255,255,0.08); } .tl-cmp .nx { background: rgba(230,184,74,0.14); }
+.tl-cmp small { font-size: 20px; color: #c9c9ce; } .tl-cmp p, .tl-row p { margin: 4px 0 0; font-size: 24px; line-height: 1.55; white-space: pre-line; }
+.tl-n { color: #e6b84a; font-weight: 700; }
+.tl-up { margin-top: 14px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.tl-cost { flex: 1; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 22px; align-items: center; } .tl-cost span { color: #c9c9ce; } .tl-cost b { font-weight: 600; } .tl-cost b.lack { color: #ff8a7a; }
+.tl-max { font-size: 22px; color: #e6b84a; }
+.tl-up button { border: 0; padding: 12px 34px; background: ${C.player}; color: #1d1d20; font-size: 26px; font-weight: 700; cursor: pointer; } .tl-up button:disabled { opacity: 0.4; cursor: default; }
+.tl-up .m { width: 100%; font-size: 18px; color: #ff8a7a; }
+.tl-sec { margin: 22px 0 6px; padding: 4px 16px; background: rgba(0,0,0,0.5); font-size: 26px; font-weight: 700; letter-spacing: 0.06em; } .tl-sec small { margin-left: 14px; font-size: 18px; font-weight: 400; color: #c9c9ce; }
+.tl-row { padding: 12px 18px; margin-top: 6px; background: rgba(0,0,0,0.62); } .tl-row .hd { font-size: 28px; } .tl-row .nx { font-size: 20px; color: #c9c9ce; }
+.jp.p .jp-page.tl { max-height: 820px; }
 .jp.p .jp-page { left: 64px; right: 64px; top: 1440px; width: auto; max-width: none; }
 .jp.p .jp-page.eq { grid-template-columns: 1fr; }
 .jp.p .jp-pane-x { right: 64px; top: 1380px; }
@@ -652,14 +668,7 @@ function SwapOverlay({ c, inv, onClose }) {
   )
 }
 
-// 武器・潜在は、形だけ(中身は、これから)
-function WeaponPage({ gone }) {
-  return (
-    <div className={`jp-page wp${gone ? ' gone' : ''}`} data-testid="jp-page-wp">
-      <div className="jp-card"><div className="ic">⚔</div><b>武器なし</b><small>武器を装備できるようになります(準備中)</small></div>
-    </div>
-  )
-}
+// 潜在は、形だけ(中身は、これから)
 function PotentialPage({ gone }) {
   return (
     <div className={`jp-page pt${gone ? ' gone' : ''}`} data-testid="jp-page-pt">
@@ -668,6 +677,21 @@ function PotentialPage({ gone }) {
       <div className="jp-row"><p>潜在レベルを上げると、キャラクターが強くなります(準備中)。</p></div>
     </div>
   )
+}
+
+// 説明の中のダメージの数字(「450物理ダメージ」「100%分の物理ダメージ」)を、色つきにする
+function hiDamage(text) {
+  if (typeof text !== 'string') return text
+  const out = []
+  let last = 0, k = 0
+  for (const m of text.matchAll(new RegExp(DMG_NUM_RE.source, 'g'))) {
+    if (m.index > last) out.push(text.slice(last, m.index))
+    out.push(<b key={k++} className="tl-n">{m[1]}{m[2] || ''}</b>, m[3])
+    last = m.index + m[0].length
+  }
+  if (!out.length) return text
+  if (last < text.length) out.push(text.slice(last))
+  return out
 }
 
 export default function JinjiScreen({ onFarm = null, ownedMap = {}, sigMap = {}, enhMap = {}, lvMap = {}, promoMap = {}, skillMap = {}, expMap = {}, materials = {}, onLevelUp = null, onPromote = null, onSkillUp = null, onCraft = null, onEnhance = null, onExit }) {
@@ -893,7 +917,7 @@ export default function JinjiScreen({ onFarm = null, ownedMap = {}, sigMap = {},
       <LevelBar lv={lv} cap={lvCap} frac={levelFrac(expNow, lvCap)} onInfo={() => setPromoInfo(true)} />
       <button type="button" className="jg-open" data-testid="jp-growth-open" onClick={() => setGrowOpen(true)}>{atCap && lv < maxLevel() ? '昇進' : 'レベルアップ'}</button>
       <div className="jp-sum-rows">
-        <button type="button" className="jp-sum-r" data-first data-testid="sum-weapon" onClick={() => goTab('wp')}><small>武器</small><b>なし</b></button>
+        <button type="button" className="jp-sum-r" data-first data-testid="sum-talent" onClick={() => goTab('tl')}><small>天賦</small><b>スキルLv.{skillLv}</b></button>
         <button type="button" className="jp-sum-r" data-testid="sum-equip" onClick={() => goTab('eq')}><small>装備</small><b>{relicCount}/{PART_IDS.length}</b></button>
         <button type="button" className="jp-sum-r" data-testid="sum-potential" onClick={() => goTab('pt')}><small>潜在レベル</small><b>Lv.0</b></button>
       </div>
@@ -924,6 +948,52 @@ export default function JinjiScreen({ onFarm = null, ownedMap = {}, sigMap = {},
     <div className="jp-row"><div className="hd"><i>○</i>{head}{tag && <span className="tg">{tag}</span>}</div>{desc && <p style={{ whiteSpace: 'pre-line' }}>{desc}</p>}</div>
   )
   const modText = (m) => `${STAT_LABEL[m.stat] || m.stat}  ${m.pct != null ? `+${m.pct}%` : `+${m.flat}`}`
+
+  // 天賦: スキルと、能力・特性を見て、スキルレベルを上げる。スキルレベルは、スキルの倍率と、能力のダメージ数値に効く
+  const skillMax = skillLv >= MAX_SKILL_LV
+  const rateNow = skillRate(skillLv), rateNext = skillRate(Math.min(MAX_SKILL_LV, skillLv + 1))
+  const skCost = skillCost(skillLv)
+  const skHave = materials[skCost.item] || 0
+  const skLack = skHave < skCost.n || credit < skCost.credit
+  const skPct = (rate) => Math.round(c.skill.mult * rate * 1000) / 10
+  const skSentence = (rate) => `${DMG_TYPE[c.skill.type] || c.skill.type}ダメージ(${c.skill.stat === 'mag' ? '魔力' : '攻撃力'}の${skPct(rate)}%分${c.skill.add ? ` +${c.skill.add}` : ''})`
+  const TalentRow = ({ head, tag, desc }) => {
+    const now = scaleDamageDesc(desc, rateNow), next = skillMax ? now : scaleDamageDesc(desc, rateNext)
+    return (
+      <div className="tl-row"><div className="hd">{head}{tag && <span className="tg">{tag}</span>}</div>
+        {now && <p>{hiDamage(now)}</p>}
+        {!skillMax && next !== now && <p className="nx">Lv.{skillLv + 1}: {hiDamage(next)}</p>}
+      </div>
+    )
+  }
+  const talentPage = c && (
+    <div className={`jp-page tl${tabGone ? ' gone' : ''}`} data-testid="jp-page-tl">
+      <div className="jp-ph">天賦<em>スキル Lv.{skillLv}<small>/{skCap}</small></em></div>
+      <div className="tl-box" data-testid="tl-skill">
+        <div className="hd">{c.skill.name}<span className="tg">スキル</span><span className="lv">Lv.{skillLv}{!skillMax && <i>+1</i>}</span></div>
+        <div className="tl-cmp">
+          <div><small>いま Lv.{skillLv}</small><p>{skSentence(rateNow).split(/(\d+(?:\.\d+)?%)/).map((x, i) => (i % 2 ? <b key={i} className="tl-n">{x}</b> : x))}</p></div>
+          {!skillMax && <div className="nx"><small>次のレベル Lv.{skillLv + 1}</small><p>{skSentence(rateNext).split(/(\d+(?:\.\d+)?%)/).map((x, i) => (i % 2 ? <b key={i} className="tl-n">{x}</b> : x))}</p></div>}
+        </div>
+        <div className="tl-up">
+          {skillMax ? <div className="tl-max">スキルは最大レベルです</div> : skAtCap ? <div className="tl-max" data-testid="tl-cap">キャラクターのレベルを上げると、スキルをさらに上げられます(いまの上限 Lv.{skCap})</div> : (
+            <>
+              <div className="tl-cost"><span>消費素材</span>
+                <b className={skHave < skCost.n ? 'lack' : ''}>{itemName(skCost.item)} {skHave.toLocaleString('ja-JP')}/{skCost.n}</b>
+                <b className={credit < skCost.credit ? 'lack' : ''}>クレジット {credit.toLocaleString('ja-JP')}/{skCost.credit.toLocaleString('ja-JP')}</b></div>
+              <button type="button" data-testid="tl-skillup" disabled={grBusy || !onSkillUp || skLack} onClick={() => growth(() => onSkillUp(c.id, 1))}>レベルアップ</button>
+            </>
+          )}
+          {grMsg && <small className="m">{grMsg}</small>}
+        </div>
+      </div>
+      <div className="tl-sec">能力・特性<small>数字は、いまのスキルレベルの値です</small></div>
+      {(c.passives || []).length === 0 && (c.traits || []).length === 0 && !c.accelerate && <div className="tl-row"><p>能力・特性はありません。</p></div>}
+      {(c.passives || []).map((p, i) => <TalentRow key={'p' + i} head={passiveLabel(p)} tag={triggerLabel(p)} desc={passiveDesc(p)} />)}
+      {(c.traits || []).map((t) => <TalentRow key={t.id} head={t.name} tag={`MP${t.cost}`} desc={`${t.desc || ''}${t.repeatable ? ' ※1ターンに複数回使える' : ''}`} />)}
+      {c.accelerate && <TalentRow head={`${c.accelerate.name || 'アクセラレート'}_${c.accelerate.speed}`} tag={`MP${c.accelerate.cost}`} desc={`${c.accelerate.desc || ''}(速度 ${c.accelerate.speed})`} />}
+    </div>
+  )
 
   let pane = null
   if (c && tab === 'ov' && detail === 'ab') {
@@ -1013,7 +1083,7 @@ export default function JinjiScreen({ onFarm = null, ownedMap = {}, sigMap = {},
 
         {c && tab === 'ov' && infoBlock}
         {c && tab === 'ov' && yel}
-        {c && tab === 'wp' && <WeaponPage gone={tabGone} />}
+        {c && tab === 'tl' && talentPage}
         {c && tab === 'eq' && <EquipPage c={c} inv={relInv} relicName={relicName} relic={relic} gone={tabGone} onSwap={() => setSwapOpen(true)} />}
         {c && tab === 'pt' && <PotentialPage gone={tabGone} />}
         {pane}
