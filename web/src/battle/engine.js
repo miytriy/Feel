@@ -587,6 +587,8 @@ export function refStatValue(unit, skill, conv = MAGIC_CONVERSION) {
 }
 
 // opts.expected = true なら、クリティカルを確率の平均で計算する(CPUの思考用)
+// スペルのダメージを計算するときの「与える側」: ユニットではないので、能力値・クリティカル・与ダメージ増減はすべてなし
+const SPELL_DEALER = { atk: 0, mag: 0, def: 0, spd: 0, critRate: 0, critDmg: 0, dmgUp: 0, physUp: 0, magUp: 0, ct: null }
 export function calcDamage(attacker, defender, skill, opts = {}) {
   const rng = opts.rng || Math.random
   const base = refStatValue(attacker, skill, attacker.magConv || MAGIC_CONVERSION) * skill.mult + (skill.add || 0)
@@ -1624,10 +1626,11 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           if (e.destroyIfSummon && t.alive && t.field === 'summon' && !hasKw(t, 'earthSign')) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`); break } // ターゲットが召喚物なら、ダメージは与えず破壊だけ(破壊のエフェクトを2回出さない)
           const ar = ctx.spell ? 1 : (source.abilityRate ?? 1) // 能力のダメージ数値は、スキルレベルで強さが変わる(スペルは変わらない)
           const skill = { stat: e.stat || 'atk', mult: ar * (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1), add: ar * ((e.split && e.add != null ? e.add / splitN : (e.add || 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e)), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
-          const { damage } = calcDamage(source, t, skill, ctx.opts)
+          // スペルはプレイヤーの能力: ユニットが与えたダメージではない(そのユニットのクリティカル・与ダメ増減・クラス特性・潜伏・撃破の記録は関係しない)
+          const { damage } = calcDamage(ctx.spell ? SPELL_DEALER : source, t, skill, ctx.opts)
           const dealt = applyDamage(state, source, t, damage, skill.type === 'true', skill.type)
-          loseStealth(source) // 能力でダメージを与えたら潜伏を失う
-          if (dealt > 0) state.log.push(`${source.name}の効果で${t.name}に${Math.round(dealt)}ダメージ`)
+          if (ctx.spell) { if (!t.alive) t.killedBy = null } else loseStealth(source) // 能力でダメージを与えたら潜伏を失う(スペルは失わない)
+          if (dealt > 0) state.log.push(ctx.spell ? `スペルで${t.name}に${Math.round(dealt)}ダメージ` : `${source.name}の効果で${t.name}に${Math.round(dealt)}ダメージ`)
           if (e.destroyIfSummon && t.alive && t.field === 'summon' && !hasKw(t, 'earthSign')) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) } // ターゲットが召喚物だったときは、それを破壊する
           break
         }
