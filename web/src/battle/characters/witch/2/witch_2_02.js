@@ -11,7 +11,7 @@ export default {
       name: 'ラストワード', trigger: 'lastWord',
       desc: '【土の秘術_2】『暴食のアナテマ・ララアンセム』1体を自分の場に召喚する。',
       log: '【土の秘術_2】『暴食のアナテマ・ララアンセム』1体を自分の場に召喚する。',
-      effects: [{ type: 'summon', count: 1, copySelf: true, earthCost: 2 }],
+      effects: [{ type: 'summon', count: 1, copySelf: true, fresh: true, earthCost: 2 }],
     },
     {
       name: '進化時', trigger: 'onEvolve',

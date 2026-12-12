@@ -10,6 +10,6 @@ export default {
   traits: [{
     id: 'enhance', name: 'エンハンス_6', cost: 6, target: 'self',
     desc: '【エンハンス_6】MP6を消費すると、「ミリタリードッグ」2体を召喚する。',
-    effects: [{ type: 'summon', count: 2, copySelf: true }], // 召喚されるのも本人と同じ(エンハンスも使える)
+    effects: [{ type: 'summon', count: 2, copySelf: true, fresh: true }], // 召喚されるのも本人と同じ(エンハンスも使える)
   }],
 }

@@ -21,7 +21,7 @@ export default {
       name: 'ラストワード', trigger: 'lastWord',
       desc: '『香風の変貌・ヒエン』1体を自分の場に召喚。',
       log: '『香風の変貌・ヒエン』1体を自分の場に召喚。',
-      effects: [{ type: 'summon', count: 1, copySelf: true }],
+      effects: [{ type: 'summon', count: 1, copySelf: true, fresh: true }],
     },
   ],
 }
