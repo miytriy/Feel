@@ -98,3 +98,6 @@ export function RefBox({ box: b, big = false, themed = false }) {
   )
 }
 
+
+// 信仰(クレストエリアにある信仰のクレスト、またはカードの faith)を、「信仰」の区画にする: 決まり(rules)と、能力(passives)を、線で区切って並べる
+export const faithBox = (f) => ({ icon: 'faith', title: '信仰', sub: f.name ? `『${f.name}』` : undefined, parts: [[...(f.rules || [])], ...(f.passives || []).filter((p) => p.desc).map((p) => [p.desc])].filter((x) => x.length) })

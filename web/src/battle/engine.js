@@ -81,7 +81,7 @@ export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); ret
 export const TRIGGER_LABELS = {
   fanfare: 'ファンファーレ', constant: '常時', active: 'アクティブ', lastWord: 'ラストワード',
   onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
-  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
+  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', faithRule: '信仰に効果が足されたとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
 }
 
 // ---------- 遺物(頭・胴・脚・靴のセットを装備したキャラに、セット効果がつく) ----------
@@ -372,7 +372,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
   const state = {
     units, classTrait, season: { A: newSeason(teamADefs, opts.season?.A), B: newSeason(teamBDefs, opts.season?.B) }, ctCarry: { A: { boost: 0, earth: 0 }, B: { boost: 0, earth: 0 } }, totalAV: 0, round: 0, turns: 0, actionsThisTurn: 0,
     mp: { A: 0, B: 0 }, mpMax: { A: 0, B: 0 }, ep: { A: 0, B: 0 },
-    faith: { A: 0, B: 0 }, faithRules: { A: { modeExtra: 0 }, B: { modeExtra: 0 } }, boost: { A: 0, B: 0 }, earth: { A: 0, B: 0 }, evidence: { A: 0, B: 0 }, crests: { A: [], B: [] }, graveyard: { A: 0, B: 0 },
+    faith: { A: 0, B: 0 }, boost: { A: 0, B: 0 }, earth: { A: 0, B: 0 }, evidence: { A: 0, B: 0 }, crests: { A: [], B: [] }, graveyard: { A: 0, B: 0 },
     link: { A: 0, B: 0 }, traitCount: { A: 0, B: 0 }, summonSeq: Math.max(startSummons.A, startSummons.B), pending: null,
     active: null, activeKind: null, winner: null, log: ['バトル開始!'],
     comboReset: { A: null, B: null }, comboCount: { A: 0, B: 0 },
@@ -394,6 +394,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
     events: [], rec: opts.record !== false, // events = 直近の行動で起きたことの記録(画面で1つずつ再生する用)
   }
   for (const u of state.units) if (u.field === 'main' && !u.isAmulet) noteEntered(state, u) // 最初から場にいるキャラも、「場に出た」に数える
+  for (const u of state.units) if (u.field === 'main' && !u.isAmulet && u.charDef?.faith) placeCrest(state, u, u.charDef.faith) // 信仰: バトル開始時に、クレストエリアに置かれる(キャラが倒れても残る)
   seasonInit(state) // シーズン補正②: 体力アップ(ネメシス・ニュートラル)
   for (const t of ['A', 'B']) for (const cls of state.season[t].classes) state.log.push(`${t === 'A' ? '自分' : '相手'}側にシーズン補正【${SEASON_BONUS[cls].name}】が付与された`)
   startRound(state)
@@ -945,6 +946,8 @@ function statLabel(stat) {
 }
 
 // クレストを置く(最大5つ、同名は置けない)
+// 信仰(クレストエリアにある、faith: true のクレスト)が持つ「選ぶ【モード】の数+N」の合計
+const faithModeExtra = (state, team) => state.crests[team].filter((c) => c.faith).reduce((n, c) => n + c.passives.reduce((m, p) => m + (p.modeExtra || 0), 0), 0)
 function placeCrest(state, source, def, onEnemy = false) {
   const holder = onEnemy ? (source.team === 'A' ? 'B' : 'A') : source.team // onEnemy: 相手がこのクレストを持つ
   const area = state.crests[holder]
@@ -1342,8 +1345,9 @@ function runEffectsInner(state, source, effects, ctx = {}) {
       if (m) {
         // 自分が【モード】を選んだとき(信仰値+1 など)
         if (!state.pending) for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team === source.team && !x.isAmulet))) fire(state, 'allyMode', a, { other: source, opts: ctx.opts })
+        if (!state.pending) fireCrests(state, source.team, 'allyMode', source, ctx.opts) // 信仰(クレスト)の【自分が【モード】を選んだとき】
         // 信仰「自分が選ぶ【モード】の数を+N」: ほかのモードを、続けてN個まで選ぶ(選んだものは、もう選べない)
-        const extraLeft = e.extraLeft ?? (state.faithRules?.[source.team]?.modeExtra || 0)
+        const extraLeft = e.extraLeft ?? faithModeExtra(state, source.team)
         const restIdx = e.modes.map((_, i) => i).filter((i) => i !== pick)
         if (extraLeft > 0 && restIdx.length) {
           if (ctx.allowPending || ctx.modeMore) {
@@ -1376,11 +1380,13 @@ function runEffectsInner(state, source, effects, ctx = {}) {
       state.log.push(`${e.side === 'ally' ? '自分' : e.side === 'all' ? '両チーム' : '相手'}のスペルのコストが+${e.amount ?? 1}された(このラウンド終了時まで)`)
       continue
     }
-    if (e.type === 'faithRule') { // 信仰に、新しい決まりを足す(rule: 'modeExtra' = 自分が選ぶ【モード】の数を amount だけ増やす)
-      if (e.rule === 'modeExtra') {
-        state.faithRules[source.team].modeExtra += e.amount ?? 1
-        state.log.push(`自分の信仰は「自分が選ぶ【モード】の数を+${e.amount ?? 1}する。」を持った(いま+${state.faithRules[source.team].modeExtra})`)
-      }
+    if (e.type === 'faithRule') { // 信仰(クレストエリアにある信仰のクレスト)に、新しい効果を足す(rule: 'modeExtra' = 自分が選ぶ【モード】の数を amount だけ増やす)。持ち主のキャラがいなくなっても、続く
+      const fc = state.crests[source.team].find((c) => c.faith)
+      if (fc && e.rule === 'modeExtra') {
+        fc.passives.push({ name: '信仰', trigger: 'faithRule', modeExtra: e.amount ?? 1, desc: `自分が選ぶ【モード】の数を+${e.amount ?? 1}する。`, effects: [] })
+        state.log.push(`${fc.name}に「自分が選ぶ【モード】の数を+${e.amount ?? 1}する。」が足された`)
+        noteAbility(state, '信仰', fc.name, '', `自分が選ぶ【モード】の数を+${e.amount ?? 1}する。`, source.team, `自分が選ぶ【モード】の数を+${e.amount ?? 1}する。`, `crest:${source.team}:${fc.name}`, true)
+      } else state.log.push(`${source.name}の効果: 効果を足せる信仰がなかった`)
       continue
     }
     if (e.type === 'faith') {

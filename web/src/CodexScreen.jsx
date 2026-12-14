@@ -8,7 +8,7 @@ import { KEYWORDS, TRIGGER_LABELS, passiveLabel as stockLabel, RELICS, bracket, 
 import { CLASSES } from './battle/characters/validate.js'
 import { rowOf, ROW_OTHER } from './battle/abilityOrder.js'
 import { TermText } from './terms.jsx'
-import { RefBox } from './refbox.jsx'
+import { RefBox, faithBox } from './refbox.jsx'
 
 // 資料集: キャラクター/スペルをタブで分け、さらにクラスで絞り込み、名前や効果の文字で検索できる。
 // データは characters/ と spells/ から自動で集まるので、キャラやスペルを足すと、ここにも自動で載る。
@@ -178,6 +178,7 @@ function specialBoxes(def) {
     lines.push(c.desc ?? '')
     boxes.push({ icon: 'crest', title: 'クレスト', sub: `『${c.name}』`, parts: [lines] })
   }
+  if (def.faith) boxes.push(faithBox(def.faith))
   const faith = (def.passives || []).filter((p) => typeof p === 'object' && (p.condition?.faith != null || JSON.stringify(p.effects || []).includes('"type":"faith"')))
   if (faith.length) boxes.push({ icon: 'faith', title: '信仰', parts: [['信仰値は0から始まる。'], faith.map((p) => p.desc || '')] })
   return boxes

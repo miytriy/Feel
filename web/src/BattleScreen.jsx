@@ -25,7 +25,7 @@ import { BattleHud, StageIntro, ExitConfirm, ResultBanner, ResultReopen, BattleM
 import { CommentaryOverlay, collectHistory, addHistory, emptyHistory } from './BattleLog.jsx'
 import { useIsDesktop, C as BASE, alpha, DISPLAY, useRemembered } from './ui.js'
 import { StatIcon, AccelHead } from './icons.jsx'
-import { CrestMark, FaithMark, RefBox } from './refbox.jsx'
+import { CrestMark, FaithMark, RefBox, faithBox } from './refbox.jsx'
 import { TermText } from './terms.jsx'
 import { withRelicPieces } from './relicInv.js'
 import { withGrowth, withEnemyGrowth } from './growthStore.js'
@@ -1086,6 +1086,7 @@ function CrestGlow({ tick }) {
 
 // クレストの情報(キャラの情報パネルと同じ見た目): 名前と、能力の文
 function CrestInfo({ crest, big = false }) {
+  if (crest.faith) return <div data-testid="crest-info" style={{ marginTop: 8 }}><RefBox box={faithBox(crest)} big={big} /></div>
   const lines = []
   if (crest.countdown != null && !(crest.desc ?? '').includes('カウントダウン')) lines.push(`【カウントダウン_${crest.countdown}】`)
   lines.push(crest.desc ?? '')
@@ -1355,6 +1356,7 @@ function abilityTable(unit, { full }) {
     lines.push(c.desc ?? '')
     boxes.push({ icon: 'crest', title: 'クレスト', sub: `『${c.name}』`, parts: [lines] })
   }
+  if (unit.charDef?.faith) boxes.push(faithBox(unit.charDef.faith))
   if (faithLines.length) boxes.push({ icon: 'faith', title: '信仰', parts: [['信仰値は0から始まる。'], faithLines] })
   if (amulet) {
     const parts = []

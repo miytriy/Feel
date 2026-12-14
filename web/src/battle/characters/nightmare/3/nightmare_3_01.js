@@ -4,6 +4,14 @@ export default {
   stats: { hp: 270, atk: 249, def: 90, spd: 88 },
   tags: [], // タグの指定なし
   skill: { name: '攻撃', stat: 'atk', type: 'physical', mult: 1.0 }, // 相手単体に攻撃力100%分の物理ダメージ
+  // 信仰: バトル開始時に、クレストエリアに置かれる。シャム=ナクアがいなくなっても残る
+  faith: {
+    name: '信仰：混融の継承者・シャム=ナクア', faith: true,
+    rules: ['信仰値は0から始まる。'],
+    passives: [
+      { name: '信仰', trigger: 'allyMode', desc: '自分が【モード】を選んだとき、信仰値を+1する。', log: '信仰値を+1する。', effects: [{ type: 'faith', amount: 1 }] },
+    ],
+  },
   passives: [
     {
       name: '進化時', trigger: 'onEvolve',
@@ -14,13 +22,6 @@ export default {
         { type: 'destroy', target: 'enemyFieldOne', settle: true },
         { type: 'copyFollower', fromEnemy: true },
       ],
-    },
-    // 信仰: 信仰値は0から始まる。自分が【モード】を選んだとき、信仰値を+1する。
-    {
-      name: '信仰', trigger: 'allyMode',
-      desc: '信仰値は0から始まる。\n自分が【モード】を選んだとき、信仰値を+1する。',
-      log: false,
-      effects: [{ type: 'faith', amount: 1 }],
     },
   ],
   traits: [
