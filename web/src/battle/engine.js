@@ -81,7 +81,7 @@ export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); ret
 export const TRIGGER_LABELS = {
   fanfare: 'ファンファーレ', constant: '常時', active: 'アクティブ', lastWord: 'ラストワード',
   onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
-  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
+  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
 }
 
 // ---------- 遺物(頭・胴・脚・靴のセットを装備したキャラに、セット効果がつく) ----------
@@ -372,7 +372,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
   const state = {
     units, classTrait, season: { A: newSeason(teamADefs, opts.season?.A), B: newSeason(teamBDefs, opts.season?.B) }, ctCarry: { A: { boost: 0, earth: 0 }, B: { boost: 0, earth: 0 } }, totalAV: 0, round: 0, turns: 0, actionsThisTurn: 0,
     mp: { A: 0, B: 0 }, mpMax: { A: 0, B: 0 }, ep: { A: 0, B: 0 },
-    faith: { A: 0, B: 0 }, boost: { A: 0, B: 0 }, earth: { A: 0, B: 0 }, evidence: { A: 0, B: 0 }, crests: { A: [], B: [] }, graveyard: { A: 0, B: 0 },
+    faith: { A: 0, B: 0 }, faithRules: { A: { modeExtra: 0 }, B: { modeExtra: 0 } }, boost: { A: 0, B: 0 }, earth: { A: 0, B: 0 }, evidence: { A: 0, B: 0 }, crests: { A: [], B: [] }, graveyard: { A: 0, B: 0 },
     link: { A: 0, B: 0 }, traitCount: { A: 0, B: 0 }, summonSeq: Math.max(startSummons.A, startSummons.B), pending: null,
     active: null, activeKind: null, winner: null, log: ['バトル開始!'],
     comboReset: { A: null, B: null }, comboCount: { A: 0, B: 0 },
@@ -1339,7 +1339,31 @@ function runEffectsInner(state, source, effects, ctx = {}) {
         if (!ctx.spell && m.log && ctx.trigger) noteAbility(state, TRIGGER_LABELS[ctx.trigger] ?? ctx.trigger, source.name, '', m.desc, source.team, m.log, source.uid) // 能力(パッシブ)のモード: 選んだモードのログ(能力側は log: false にしておく)
         runEffects(state, source, m.effects, { ...ctx, mode: undefined, chosen: undefined, allowPending: false })
       }
-      ctx = { ...ctx, mode: undefined }
+      if (m) {
+        // 自分が【モード】を選んだとき(信仰値+1 など)
+        if (!state.pending) for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team === source.team && !x.isAmulet))) fire(state, 'allyMode', a, { other: source, opts: ctx.opts })
+        // 信仰「自分が選ぶ【モード】の数を+N」: ほかのモードを、続けてN個まで選ぶ(選んだものは、もう選べない)
+        const extraLeft = e.extraLeft ?? (state.faithRules?.[source.team]?.modeExtra || 0)
+        const restIdx = e.modes.map((_, i) => i).filter((i) => i !== pick)
+        if (extraLeft > 0 && restIdx.length) {
+          if (ctx.allowPending || ctx.modeMore) {
+            const nextE = { ...e, modes: restIdx.map((i) => e.modes[i]), extraLeft: extraLeft - 1, prompt: 'もう1つ、モードを選んでください' }
+            state.pending = {
+              uid: source.uid, effects: [nextE, ...effects.slice(idx + 1)], candidates: nextE.modes.map((_, i) => `mode${i}`),
+              modes: nextE.modes.map((x) => ({ name: x.name, desc: x.desc || '' })), prompt: nextE.prompt,
+              trigger: ctx.trigger || null, nextPassive: ctx.nextPassive ?? null, spell: !!ctx.spell, spellName: ctx.spellName || state.casting || null,
+            }
+            state.log.push(`${source.name}の効果: もう1つ、モードを選んでください`)
+            recalc(state)
+            return
+          }
+          for (const i of restIdx.slice(0, extraLeft)) { // 選べない場面では、先頭から順に
+            state.log.push(`モード【${e.modes[i].name}】が働く`)
+            runEffects(state, source, e.modes[i].effects, { ...ctx, mode: undefined, chosen: undefined, allowPending: false })
+          }
+        }
+      }
+      ctx = { ...ctx, mode: undefined, modeMore: undefined }
       continue
     }
 
@@ -1350,6 +1374,13 @@ function runEffectsInner(state, source, effects, ctx = {}) {
         if (e.side === 'all' || (e.side === 'ally' && mine) || ((e.side ?? 'enemy') === 'enemy' && !mine)) (state.spellCostMods[t] ||= []).push({ amount: e.amount ?? 1, round: state.round })
       }
       state.log.push(`${e.side === 'ally' ? '自分' : e.side === 'all' ? '両チーム' : '相手'}のスペルのコストが+${e.amount ?? 1}された(このラウンド終了時まで)`)
+      continue
+    }
+    if (e.type === 'faithRule') { // 信仰に、新しい決まりを足す(rule: 'modeExtra' = 自分が選ぶ【モード】の数を amount だけ増やす)
+      if (e.rule === 'modeExtra') {
+        state.faithRules[source.team].modeExtra += e.amount ?? 1
+        state.log.push(`自分の信仰は「自分が選ぶ【モード】の数を+${e.amount ?? 1}する。」を持った(いま+${state.faithRules[source.team].modeExtra})`)
+      }
       continue
     }
     if (e.type === 'faith') {
@@ -1511,6 +1542,13 @@ function runEffectsInner(state, source, effects, ctx = {}) {
     }
     if (e.type === 'copyFollower') { // 選んだ自分のフォロワー(キャラ・召喚物)と同名のものを、自分の場に召喚する。setSpd: 召喚したものの速度をその値にする(満員なら出せない)
       const src = ctx.chosen ? getUnit(state, ctx.chosen) : null
+      if (e.fromEnemy) { // 選んだ相手のフォロワー(直前に破壊したもの)と同名のものを、自分の場に召喚する(名前指定の召喚: 初期ステータス)
+        if (src && !src.alive && !src.isAmulet && src.team !== source.team && src.charDef) {
+          const nu = summon(state, source, src.charDef, { defer: true })
+          if (nu) afterEnter(state, nu)
+        } else state.log.push(`${source.name}の効果: 同名のフォロワーを召喚できなかった`)
+        continue
+      }
       if (src && src.alive && !src.isAmulet && src.team === source.team) {
         const inh = inheritStats(src, src.charDef) // コピー = 選んだフォロワーの現在ステータスを引き継ぐ
         const def = e.setSpd ? { ...inh, stats: { ...inh.stats, spd: e.setSpd } } : inh
@@ -2691,7 +2729,7 @@ function applyActionInner(prev, action, opts = {}) {
     } else if (p.modes) {
       const idx = Number(String(action.target).replace('mode', ''))
       state.log.push(p.mpPick ? `MPを${idx}消費することにした` : `モード【${p.modes[idx]?.name}】を選んだ`)
-      runEffects(state, actor, p.effects, { opts, mode: p.mpPick ? undefined : idx, mpSpent: p.mpPick ? idx : undefined, trigger: p.trigger, spell: p.spell, spellName: p.spellName })
+      runEffects(state, actor, p.effects, { opts, mode: p.mpPick ? undefined : idx, mpSpent: p.mpPick ? idx : undefined, modeMore: !p.mpPick, trigger: p.trigger, spell: p.spell, spellName: p.spellName })
       if (p.spell && !state.pending) countCombos(state, actor, opts) // スペルは特性として数える
     } else if (p.confirm) {
       state.log.push(action.target === 'yes' ? '使うことにした' : '使わないことにした')
@@ -2762,3 +2800,4 @@ export function addGhosts(state, mode) {
   }
   return state
 }
+export { fire as fireTrigger } // テスト用: きっかけ(trigger)を直接働かせる
