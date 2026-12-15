@@ -64,6 +64,7 @@ export const KEYWORDS = {
   noAttackFollower: { label: 'フォロワーを攻撃できない', desc: 'スキルでフォロワー(キャラ・召喚物)を攻撃できない(攻撃できる相手がいないので、スキルを発動できない)' },
   silence: { label: 'スキル発動不可', desc: 'スキルを発動できない' },
   evidence: { label: '証拠', desc: '証拠を持つアミュレットをアクトすることで、最も近い味方1体の行動順が5%アップする。自分の場の証拠の数は合算され、これは相手の能力で選ばれない' },
+  noAbilityDestroy: { label: '能力で破壊できない', desc: '能力(スペル・ほかのユニットの効果)で破壊されない。ダメージで倒れることはある' },
   earthSign: { label: '土の印', desc: '自分の場の土の印の数は合算される。土の印は土の秘術によって消費される。これは能力で破壊できず、相手の能力で選ばれない' },
 }
 // 能力名を【】でかこむ。『ファンファーレ【コンボ_3】』のように中に【】があるときは、【ファンファーレ】【コンボ_3】と分けて並べる
@@ -423,6 +424,8 @@ const SUMMON_MAX = 5 // 召喚物フィールドは最大5体
 // 相手のユニット = 場のキャラクター + 召喚物 + アミュレット(フォロワー = キャラクター + 召喚物。アミュレットは召喚物ではない)
 const enemyUnitsOf = (state, u) => [...enemiesOf(state, u).filter(abilityTargetable), ...state.units.filter((x) => x.alive && x.field === 'summon' && x.team !== u.team && abilityTargetable(x) && !untargetable(x))]
 const enemiesSummonsOf = (state, u) => state.units.filter((x) => x.alive && x.field === 'summon' && x.team !== u.team)
+// 能力(スキル以外の効果・スペル)で破壊できないユニット: 土の印、または noAbilityDestroy を持つもの(ダメージで倒れるのは別)
+const abilityProof = (u) => hasKw(u, 'earthSign') || hasKw(u, 'noAbilityDestroy')
 const untargetable = (u) => hasKw(u, 'earthSign') || hasKw(u, 'evidence') // 土の印・証拠は、相手の能力で選ばれない
 const abilityTargetable = (u) => u.alive && !u.stealth && !hasKw(u, 'aura')
 // 単体を選ぶ能力の候補: 相手の場のキャラ + 相手のアミュレット(アミュレットは、単体指定の能力で消滅させられる)
@@ -1031,9 +1034,10 @@ const COUNTERS = {
   combo: (state, src) => comboOf(state, src),
   follower: (state, src) => state.units.filter((u) => u.alive && !u.isAmulet && u.team === src.team).length,
   boost: (state, src) => src.boost || 0,
+  otherUnit: (state, src) => state.units.filter((u) => u.alive && u.team === src.team && u.uid !== src.uid).length, // 自分の場の他のユニット(キャラ・召喚物・アミュレット)の数
   type: (state, src, e) => typeCount(state, src, e.perType),
 }
-const PER_KEYS = { perEarth: 'earth', perGraveyard: 'graveyard', perCombo: 'combo', perFollower: 'follower', perBoost: 'boost' }
+const PER_KEYS = { perEarth: 'earth', perGraveyard: 'graveyard', perCombo: 'combo', perFollower: 'follower', perBoost: 'boost', perOtherUnit: 'otherUnit' }
 // skip: 数えない per キー(バフの perGraveyard は、割合(pct)のほうに足すため、flat では数えない)
 function perAmount(state, src, e, skip = []) {
   let sum = 0
@@ -1515,18 +1519,20 @@ function runEffectsInner(state, source, effects, ctx = {}) {
     }
     if (e.type === 'summon') {
       const rng0 = ctx.opts?.rng || Math.random
-      const sdef = e.fromCrest ? ctx.crest?.originDef : e.copySelf ? source.charDef : e.randomUnits ? e.randomUnits[0] : e.unit // copySelf: 自分と同じキャラを召喚する(進化もできる)
+      const sdef = e.fromCrest ? ctx.crest?.originDef : e.copySelf ? source.charDef : e.randomUnits ? e.randomUnits[0] : e.unitId ? CHAR_POOL.find((c) => c.id === e.unitId) : e.unit // copySelf: 自分と同じキャラを召喚する(進化もできる)
       if (e.mpCost) { // 追加でMPを消費すると働く効果(MPが足りなければ働かない)
         if (state.mp[source.team] < e.mpCost) { state.log.push(`MPが足りないので、${sdef.name}の追加召喚はなし`); continue }
         state.mp[source.team] -= e.mpCost
         state.log.push(`MPを${e.mpCost}消費して、追加で召喚する`)
       }
       if (!sdef) continue
+      // e.keywords: 召喚するユニットに、キーワード能力(突進など)を足す(unitId で指した定義を書き換えずに使う)
+      const sdefK = e.keywords?.length ? { ...sdef, passives: [...(sdef.passives || []), ...e.keywords.filter((k) => !(sdef.passives || []).includes(k))] } : sdef
       // 複数体は、まず全員を一気に召喚して、そのあとで「場に出たとき」の能力・付与(疾走・守護など)を働かせる
       // 続けて書かれた別々の召喚(例: ゴースト1体・バット1体)も、同じようにまとめて先に出す
       const entered = []
       const summonOne = (x, def) => { for (let i = 0; i < (x.count ?? 1); i++) { const base0 = x.randomUnits ? x.randomUnits[Math.floor(rng0() * x.randomUnits.length)] : def; const base = x.copySelf && !x.fresh ? inheritStats(source, base0) : base0; /* copySelf = 「コピーを召喚」: 召喚元の現在のステータス・バフ/デバフを引き継ぐ。fresh: true = 「名前で指定されたユニットの召喚」: そのユニットの初期ステータスで召喚する(別システム) */ const sdef2 = x.statsFromSelf ? { ...base, stats: { ...base.stats, atk: Math.max(0, Math.round(source.atk)), hp: Math.max(1, Math.round(source.hp)) } } : base; const sdef3 = x.plusAtk || x.plusHp ? { ...sdef2, stats: { ...sdef2.stats, atk: Math.max(0, sdef2.stats.atk + (x.plusAtk || 0)), hp: Math.max(1, sdef2.stats.hp + (x.plusHp || 0)) } } : sdef2; /* plusAtk / plusHp: 「それは+50/+0する」 */ const nu = summon(state, source, sdef3, { defer: true }); if (nu) { if (x.noFanfare) nu.noFanfare = true; if (x.gainKeyword && !nu.keywords.includes(x.gainKeyword)) { nu.keywords.push(x.gainKeyword); if (x.gainKeyword === 'barrier' && nu.barrier <= 0) nu.barrier = 1; if (x.gainKeyword === 'stealth') nu.stealth = true; state.log.push(`${nu.name}は【${KEYWORDS[x.gainKeyword]?.label || x.gainKeyword}】を持つ`) } entered.push(nu) } } } // gainKeyword: 召喚したキャラが、そのキーワード能力(疾走など)を持つ // randomUnits: 1体ごとに、候補からランダムに選ぶ
-      summonOne(e, sdef)
+      summonOne(e, sdefK)
       const simple = (x) => x && x.type === 'summon' && !x.condition && !x.mpCost && !COST_KEYS.some((k) => x[k]) && !x.optional && !x.timesPerType && !x.fromCrest && !x.repGroup && (x.unit || x.randomUnits || x.copySelf)
       while (simple(effects[idx + 1])) { idx++; const x = effects[idx]; summonOne(x, x.copySelf ? source.charDef : x.randomUnits ? x.randomUnits[0] : x.unit) }
       for (const nu of entered) afterEnter(state, nu)
@@ -1665,13 +1671,13 @@ function runEffectsInner(state, source, effects, ctx = {}) {
         case 'damage': {
           if (e.summonDestroy && t.field === 'summon') { // 相手が召喚物のときは、ダメージの代わりに破壊する(キャラクターなら、下のダメージ)
             if (e.logSummon && ctx.spell) noteAbility(state, 'スペル', source.team === 'A' ? '自分' : '相手', ctx.spellName || state.casting || '', e.desc || '', source.team, e.logSummon)
-            if (!hasKw(t, 'earthSign') && t.alive) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) }
+            if (!abilityProof(t) && t.alive) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) }
             break
           }
           if (e.logChar && ctx.spell) noteAbility(state, 'スペル', source.team === 'A' ? '自分' : '相手', ctx.spellName || state.casting || '', e.desc || '', source.team, e.logChar) // 相手がキャラクターのときのログ
           if (e.perDestroyed != null && !(ctx.destroyed > 0)) break // perDestroyed: 破壊した数 X につき、ダメージが perDestroyed ずつ増える(1つも破壊しなかったら何もしない)
           if (e.perMpSpent != null && !(ctx.mpSpent > 0)) break // perMpSpent: 消費したMP1つにつき、倍率が perMpSpent ずつ増える(MPを使わなかったら何もしない)
-          if (e.destroyIfSummon && t.alive && t.field === 'summon' && !hasKw(t, 'earthSign')) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`); break } // ターゲットが召喚物なら、ダメージは与えず破壊だけ(破壊のエフェクトを2回出さない)
+          if (e.destroyIfSummon && t.alive && t.field === 'summon' && !abilityProof(t)) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`); break } // ターゲットが召喚物なら、ダメージは与えず破壊だけ(破壊のエフェクトを2回出さない)
           const ar = ctx.spell ? 1 : (source.abilityRate ?? 1) // 能力のダメージ数値は、スキルレベルで強さが変わる(スペルは変わらない)
           const skill = { stat: e.stat || 'atk', mult: ar * (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1), add: ar * ((e.split && (e.add != null || e.perCrest != null) ? ((e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) / splitN : (e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e)), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
           // スペルはプレイヤーの能力: ユニットが与えたダメージではない(そのユニットのクリティカル・与ダメ増減・クラス特性・潜伏・撃破の記録は関係しない)
@@ -1679,7 +1685,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           const dealt = applyDamage(state, source, t, damage, skill.type === 'true', skill.type)
           if (ctx.spell) { if (!t.alive) t.killedBy = null } else loseStealth(source) // 能力でダメージを与えたら潜伏を失う(スペルは失わない)
           if (dealt > 0) state.log.push(ctx.spell ? `スペルで${t.name}に${Math.round(dealt)}ダメージ` : `${source.name}の効果で${t.name}に${Math.round(dealt)}ダメージ`)
-          if (e.destroyIfSummon && t.alive && t.field === 'summon' && !hasKw(t, 'earthSign')) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) } // ターゲットが召喚物だったときは、それを破壊する
+          if (e.destroyIfSummon && t.alive && t.field === 'summon' && !abilityProof(t)) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) } // ターゲットが召喚物だったときは、それを破壊する
           break
         }
         case 'finisherSpread': { // 必殺ダメージの割り振り: 対象の総最大HP ÷ 対象の人数 = 平均最大HP の15%を、全員に必殺ダメージとして与える(防御無視)
@@ -1864,7 +1870,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           vanishUnit(state, t, true, !!e.blast)
           break
         case 'destroy': // 破壊する(召喚物の「自身を破壊」など)
-          if (hasKw(t, 'earthSign')) break // 土の印は、能力で破壊できない
+          if (abilityProof(t)) break // 土の印・「能力によって破壊できない」は、能力で破壊できない
           if (t.alive) { t.hp = 0; t.alive = false; nDestroyed++; state.log.push(`${t.name}は破壊された`) }
           if (e.settle) resolveDeaths(state, ctx.opts) // settle: 破壊の処理(ラストワード・倒された記録)を、次の効果より先に済ませる
           break

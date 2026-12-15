@@ -733,7 +733,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           </span>
         </span>
       )}
-      {unit.alive && (unit.keywords || []).includes('earthSign') && (
+      {unit.alive && ((unit.keywords || []).includes('earthSign') || (unit.keywords || []).includes('noAbilityDestroy')) && ( // 土の印と、「能力によって破壊できない」は、同じオレンジの円
         // 【土の印】を持つユニットの盤面エフェクト: オレンジの円(縁は左側がやや太い)。縁がゆっくり脈打ち、上のほうから、オレンジのもやが内側へ湧いては引くのを繰り返す。縁に明るい筋が回る
         <span aria-hidden="true" data-testid="fx-earth-idle" style={{ position: 'absolute', left: '50%', top: '50%', height: '100%', aspectRatio: '1', borderRadius: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 3, overflow: 'hidden',
           background: 'radial-gradient(circle at 56% 50%, rgba(255,140,30,0) 0%, rgba(255,140,30,0.08) 42%, rgba(255,140,20,0.62) 62%, rgba(255,148,22,1) 84%, rgba(255,172,48,0.97) 95%, rgba(255,172,48,0) 100%)',
