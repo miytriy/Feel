@@ -1783,7 +1783,9 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           const list = state.spells[source.team]
           // perAllySpeed: 指定した速度の味方(自分以外・場のキャラと召喚物)の数だけ、使えるようにする
           const n = e.perAllySpeed ? allyFieldOf(state, source).filter((u) => u.uid !== source.uid && e.perAllySpeed.includes(Math.round(u.spd))).length : (e.count ?? 1)
-          for (let i = 0; i < n; i++) list.push(makeSpell(e.spell, list.length))
+          // fromOrigin: 召喚するのは、このスペルを加えたキャラ自身(カードのファイルどうしが読み合う循環を避けるため、スペル側にはキャラを書かず、加えるときに入れる)。名前指定の召喚なので初期ステータス
+          const spDef = e.spell.effects?.some((x) => x.fromOrigin) ? { ...e.spell, effects: e.spell.effects.map((x) => (x.fromOrigin ? { ...x, unit: source.charDef } : x)) } : e.spell
+          for (let i = 0; i < n; i++) list.push(makeSpell(spDef, list.length))
           state.log.push(`スペル【${e.spell.name}】が${n}回使えるようになった`)
           break
         }
