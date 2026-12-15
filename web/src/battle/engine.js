@@ -442,6 +442,7 @@ const comboOf = (state, unit) => state.comboCount[unit.team] // コンボは、�
 function checkCond(state, unit, c) {
   if (!c) return true
   if (c.link != null && state.link[unit.team] < c.link) return false
+  if (c.noAttack && state.atkTurn?.[unit.team] === state.turns) return false // このターン中に、自分のフォロワーが攻撃していない(スキルで攻撃したら、そのターンは「攻撃した」)
   if (c.selfTurn && state.active !== unit.uid) return false // 自身のターン(そのキャラ自身の行動中)
   if (c.allyTurn) { const au = state.units.find((x) => x.uid === state.active); if (!au || au.team !== unit.team) return false } // 味方のターン(自分のチームの、どのキャラの行動中でも)
   if (c.gauge != null && gaugeOf(state, unit.team) < c.gauge) return false
@@ -1669,7 +1670,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           if (e.perMpSpent != null && !(ctx.mpSpent > 0)) break // perMpSpent: 消費したMP1つにつき、倍率が perMpSpent ずつ増える(MPを使わなかったら何もしない)
           if (e.destroyIfSummon && t.alive && t.field === 'summon' && !hasKw(t, 'earthSign')) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`); break } // ターゲットが召喚物なら、ダメージは与えず破壊だけ(破壊のエフェクトを2回出さない)
           const ar = ctx.spell ? 1 : (source.abilityRate ?? 1) // 能力のダメージ数値は、スキルレベルで強さが変わる(スペルは変わらない)
-          const skill = { stat: e.stat || 'atk', mult: ar * (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1), add: ar * ((e.split && e.add != null ? e.add / splitN : (e.add || 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e)), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
+          const skill = { stat: e.stat || 'atk', mult: ar * (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1), add: ar * ((e.split && (e.add != null || e.perCrest != null) ? ((e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) / splitN : (e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e)), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
           // スペルはプレイヤーの能力: ユニットが与えたダメージではない(そのユニットのクリティカル・与ダメ増減・クラス特性・潜伏・撃破の記録は関係しない)
           const { damage } = calcDamage(ctx.spell ? SPELL_DEALER : source, t, skill, ctx.opts)
           const dealt = applyDamage(state, source, t, damage, skill.type === 'true', skill.type)
@@ -1720,6 +1721,14 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           recalc(state)
           emit(state, 'swap', { target: t.uid }) // 画面は、このイベントで入れ替えの演出(青と赤の円弧)を流す
           state.log.push(`${t.name}の攻撃力と体力が入れ替わった(攻撃力${oldHp} / 体力${oldAtk})`)
+          break
+        }
+        case 'crestCount': { // 自分のクレストすべてのカウント(カウントダウン)を amount だけ動かす(カウントダウンのないクレストは変わらない)
+          for (const c of state.crests?.[source.team] || []) {
+            if (c.countdown == null) continue
+            c.countdown += e.amount ?? 1
+            state.log.push(`クレスト【${c.name}】のカウントが${c.countdown}になった`)
+          }
           break
         }
         case 'countdown': { // カウントダウンを amount(負の数で減らす)だけ動かす。0になったら破壊される(カウントダウンを持つものだけ)
@@ -2455,6 +2464,7 @@ function doSkill(state, actor, targetUid, opts) {
   const target = getUnit(state, targetUid)
   const skill = actor.skill
   loseStealth(actor) // 攻撃したら潜伏を失う
+  state.atkTurn = { ...(state.atkTurn || {}), [actor.team]: state.turns }
 
   // 攻撃時・交戦時の能力(ダメージ計算の前に働く)
   fire(state, 'onAttack', actor, { other: target, opts })
