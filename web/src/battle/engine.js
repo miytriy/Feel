@@ -998,6 +998,7 @@ const matchUnit = (u, f) => !!u
   && (!f.keyword || hasKw(u, f.keyword))
   && (!f.minSpd || u.spd >= f.minSpd)
   && (!f.damaged || (u.alive && u.hp < u.maxHp))
+  && (f.maxAtk == null || u.atk <= f.maxAtk) // 攻撃力が○以下
 const hasFilter = (f) => Object.keys(f).length > 0
 
 // 効果に払うコスト(足りなければ、その効果は働かない)。新しいコストは、COSTS に1つ足すだけ
@@ -1633,6 +1634,8 @@ function runEffectsInner(state, source, effects, ctx = {}) {
     const tf = filterOf(e, EFFECT_FILTER_KEYS) // 指定のクラス・タイプ・名前・場(main / summon)だけ
     if (hasFilter(tf)) targets = targets.filter((t) => matchUnit(t, tf))
     targets = targets.filter((t) => t && (t.alive || t.uid === source.uid)) // 破壊されたキャラ・召喚物は、割り振り・ランダム・効果の対象に含めない(ラストワードなど、倒れた本人が自分に使う効果だけは残す)
+    if (e.samePrev) targets = (ctx.prevTargets || []).map((id) => getUnit(state, id)).filter((x) => x && x.alive) // 「そのフォロワー」: 直前の効果と同じ対象(ランダムに選んだ同じ相手に、続けて別の効果を与える)
+    const eCount = e.countCrests ? (state.crests?.[source.team]?.length || 0) : e.count // countCrests: 「Xは自分のクレストの数」
     if (e.exceptPrev) targets = targets.filter((t) => !(ctx.prevTargets || []).includes(t.uid)) // 「それ以外」: 直前の効果の対象は除く
     // ランダムな相手の人数: count(基本は1体)。comboCount: { combo: 3, count: 3 } なら、コンボが3以上のとき3体(重ならないように選ぶ)
     if (((e.target || 'self') === 'enemyRandom' || e.target === 'enemyFieldRandom') && (e.count != null || e.comboCount)) {
@@ -1643,12 +1646,12 @@ function runEffectsInner(state, source, effects, ctx = {}) {
       targets = []
       while (targets.length < n && pool.length) targets.push(pool.splice(Math.floor(rng() * pool.length), 1)[0])
     }
-    else if (TARGETS[e.target]?.pick === 'random' && e.count > 1) { // ランダムに count 体(重ならないように選ぶ。味方側のランダムなど)。絞り込み(onlyName / onlyClass / filter など)をかけてから選ぶ
+    else if (!e.samePrev && TARGETS[e.target]?.pick === 'random' && (eCount > 1 || e.countCrests || hasFilter(tf))) { // ランダムに count 体(重ならないように選ぶ。味方側のランダムなど)。絞り込み(onlyName / onlyClass / filter など)をかけてから選ぶ
       const T0 = TARGETS[e.target]
       const rng = ctx.opts?.rng || Math.random
       const pool = poolOf(state, source, T0.side, T0.scope, { followers: e.followers, units: e.units }).filter((u) => matchUnit(u, tf) && (!T0.other || u.uid !== source.uid))
       targets = []
-      while (targets.length < e.count && pool.length) targets.push(pool.splice(Math.floor(rng() * pool.length), 1)[0])
+      while (targets.length < (eCount ?? 1) && pool.length) targets.push(pool.splice(Math.floor(rng() * pool.length), 1)[0])
     }
     // 「割り振る」(split)の人数 = 実際に受けとれる対象の数(生きている者。アミュレットは体力がなくダメージも回復も受けないので数えない)。対象が1人だけなら、合計がすべてその1人に入る
     const splitN = Math.max(1, targets.filter((x) => x && x.alive && !x.isAmulet).length)
@@ -1804,6 +1807,17 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           t.hp = Math.min(t.maxHp, e.value)
           state.log.push(`${t.name}のHPは${Math.round(t.hp)}になった`)
           break
+        case 'setAtk': { // 攻撃力を value にする(いまの攻撃力との差を、ずっと続く強化・弱体として足す。このあとの強化・弱体は、その上にかかる)
+          if (t.isAmulet || !t.alive) break
+          const bf = { stat: 'atk', pct: 0, flat: 0, turns: null }
+          t.buffs.push(bf); recalc(state)
+          const a0 = t.atk; bf.flat = 1; recalc(state)
+          const slope = t.atk - a0 // 他の%補正(シーズン補正など)がかかるので、1あたりに攻撃力がどれだけ変わるかを測って、ちょうど value になる値を求める
+          bf.flat = slope > 0 ? (e.value - a0) / slope : e.value - a0
+          recalc(state)
+          state.log.push(`${t.name}の攻撃力は${e.value}になった`)
+          break
+        }
         case 'setBaseSpd': // 基礎速度を value に変える(バフ・デバフは、その上にかかる)
           if (t.isAmulet) break
           t.base.spd = e.value
