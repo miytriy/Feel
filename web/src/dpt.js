@@ -5,7 +5,35 @@
 import { createBattle, applyAction, legalActions } from './battle/engine.js'
 import { chooseAction } from './battle/ai.js'
 
-export const DPT_DEFAULTS = { rounds: 10, level: 5, runs: 1, enemyAttack: false, enemyLevel: 3, refill: true, enemies: [{ kind: 'dummy' }] }
+export const DPT_DEFAULTS = { rounds: 10, level: 5, runs: 1, enemyAttack: false, enemyLevel: 3, refill: true, enemies: [{ kind: 'dummy' }], start: { hold: false } }
+
+// 開始時の状態(自分のチーム)の指定。空欄(null / undefined)は、ふつうの初期値のまま
+//   round: 開始ラウンド / gauge: 奥義ゲージ(= ラウンド + 特性の回数。10以上で【奥義】、15以上で【解放奥義】) / mp・ep / graveyard: 墓場 / faith: 信仰値 / evolve: このバトル中の進化回数(【支援】の条件)
+//   hold: true なら、毎回の行動のあと(ラウンドを除く)、この値へ戻す(「いつも解放奥義が使える」状態で測れる)
+export const START_FIELDS = [
+  { k: 'round', label: '開始ラウンド', min: 1, max: 99 },
+  { k: 'gauge', label: '奥義ゲージ', min: 1, max: 99, note: '10で奥義、15で解放奥義' },
+  { k: 'mp', label: 'MP', min: 0, max: 99 },
+  { k: 'ep', label: 'EP', min: 0, max: 99 },
+  { k: 'graveyard', label: '墓場', min: 0, max: 99 },
+  { k: 'faith', label: '信仰値', min: 0, max: 99 },
+  { k: 'evolve', label: '進化の回数', min: 0, max: 99, note: '支援の条件など' },
+]
+const given = (v) => v !== '' && v != null && !Number.isNaN(+v)
+export const hasStart = (start) => !!start && START_FIELDS.some((f) => given(start[f.k]))
+// start を、状態へ書き込む(hold のときは、開始ラウンドは触らない)。呼ぶ側の state を、そのまま書き換える
+export function applyStart(state, start, team = 'A', { hold = false } = {}) {
+  if (!hasStart(start)) return state
+  const n = (k) => { const f = START_FIELDS.find((x) => x.k === k); return Math.max(f.min, Math.min(f.max, Math.round(+start[k]))) }
+  if (given(start.round) && !hold) state.round = n('round')
+  if (given(start.gauge)) state.traitCount[team] = Math.max(0, n('gauge') - state.round) // ゲージ = ラウンド + 特性の回数
+  if (given(start.mp)) { state.mp[team] = n('mp'); state.mpMax[team] = Math.max(state.mpMax[team] || 0, state.mp[team]) }
+  if (given(start.ep)) state.ep[team] = n('ep')
+  if (given(start.graveyard)) state.graveyard[team] = n('graveyard')
+  if (given(start.faith)) state.faith[team] = n('faith')
+  if (given(start.evolve)) state.evolveCount[team] = n('evolve')
+  return state
+}
 export const DUMMY_BASE = { hp: 100000, atk: 0, def: 0, spd: 60, cls: 'ニュートラル' }
 
 export function makeDummy(slot = {}) {
@@ -23,9 +51,10 @@ export function enemyDef(slot, charById) {
 }
 
 // 1回だけ測る。team: キャラ定義の配列(強化・遺物を反映ずみ) / spells: スペル定義 / opts: { pool, catalog, artifactCatalog }
-export async function measureDpt({ team, spells = [], pool = [], catalog = [], artifactCatalog = [], enemies, enemyAttack = false, enemyLevel = 3, refill = true, rounds, level, onProgress = null, isCancelled = null }) {
+export async function measureDpt({ team, spells = [], pool = [], catalog = [], artifactCatalog = [], start = null, enemies, enemyAttack = false, enemyLevel = 3, refill = true, rounds, level, onProgress = null, isCancelled = null }) {
   const o = { ...DPT_DEFAULTS, ...Object.fromEntries(Object.entries({ rounds, level }).filter(([, v]) => v != null)) }
   let s = createBattle(team, enemies && enemies.length ? enemies : [makeDummy({})], { catalog, artifactCatalog, pool: { A: pool, B: [] }, spells: { A: spells, B: [] } })
+  applyStart(s, start)
   const turns = [] // 自分のターンごと { n, round, uid, name, dmg }
   const perChar = {} // uid -> { name, dmg, turns }
   const roundDmg = {} // ラウンド -> { dmg, turns }
@@ -64,6 +93,7 @@ export async function measureDpt({ team, spells = [], pool = [], catalog = [], a
     }
     const rd = (roundDmg[round] ||= { dmg: 0, turns: 0 })
     rd.dmg += dmg
+    if (start && start.hold) applyStart(s, start, 'A', { hold: true })
     if (refill) for (const u of s.units) if (u.team === 'B') { if (!u.alive) { u.alive = true; u.vanished = false } u.hp = u.maxHp } // 的は、いつも満タン
     if (s.winner) { ended = s.winner === 'A' ? 'dummy' : 'lost'; break }
   }

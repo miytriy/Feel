@@ -35,6 +35,7 @@ import { useHotkey } from './keys.js'
 import WikiScreen from './WikiScreen.jsx'
 import { loadSettings } from './settings.js'
 import { TABLE, ROW_OTHER, rowOf, groupOfRow } from './battle/abilityOrder.js'
+import { applyStart } from './dpt.js'
 // 強化のエフェクトで、文字ではなくアイコンで見せるステータス
 const BUFF_ICON = new Set(['hp', 'atk', 'def', 'spd', 'mag', 'critRate', 'critDmg', 'dmgResist'])
 const SI = ({ k }) => <StatIcon stat={k} style={{ fontSize: '1em', verticalAlign: '-0.14em', margin: '0 2px 0 0' }} />
@@ -2056,6 +2057,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const commit = (next) => {
     try { const d = collectHistory(state, next); setHist((h) => addHistory(h, d)) } catch (e) { console.error('バトルログの集計に失敗', e) } // 失敗しても、対戦は止めない
     try { addEvents(statsRef.current, next.events || [], (uid) => next.units.find((u) => u.uid === uid)) } catch (e) { console.error('キャリアの集計に失敗', e) } // 記録が失敗しても、対戦は止めない
+    if (dptMode && dptMode.start && dptMode.start.hold) applyStart(next, dptMode.start, ME, { hold: true }) // DPTテスト場: 開始時の状態を、毎回の行動のあとに保つ
     if (dptMode && dptMode.refill !== false) for (const u of next.units) if (u.team === OPP() && !next.winner) { if (!u.alive) { u.alive = true; u.vanished = false } u.hp = u.maxHp } // DPTテスト場: 的は、行動のたびに満タンへ戻す(再生は、イベントの記録のとおり)
     const evs = insertFinisher(reorderBoost(gatherSwaps(pullDestroy(foldEnterKeywords(next.events || [])))))
     setPlay(evs.length ? { events: evs, i: 0, prevActive: state?.active ?? null, prevAbility: state?.lastAbility ?? null, prevUnits: state?.units ?? null } : null)
@@ -2097,6 +2099,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const cpuTeam = testInit ? testInit.team : withEnemyGrowth(buildCpuTeam(ALL_CHARACTERS, cpuChars, Math.random, level, ALL_SPELLS), level, team) // Lv.5以上は、シナジーのある編成。テスト戦は、自分で選んだ相手のチーム
     const cpuSpells = testInit ? testInit.spells : level >= SPELL_LEVEL ? buildCpuSpells(ALL_SPELLS, cpuTeam, Math.random, level) : [] // Lv.5以上のCPUは、編成に合う強いスペルを持つ
     const first = createBattle(team.map((d) => enhanceDef(withGrowth(withRelicPieces(d, format)))), cpuTeam, { catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG, pool: ownedPool(cpuChars), spells: { A: spellSet, B: cpuSpells }, keepTurn: { [ME]: loadSettings().autoEnd === false }, season: seasonOpts() })
+    if (dptMode && dptMode.start) applyStart(first, dptMode.start, ME) // DPTテスト場: 開始時の状態(奥義ゲージ・MPなど)
     { const seed = newSeed(); replayRef.current = testInit || dptMode ? null : { seed, eng: seededRng(seed), init: packInit(first), actions: [] } }
     statsRef.current = newStats()
     const firstActor = first.units.find((u) => u.uid === first.active)

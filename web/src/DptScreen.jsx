@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { C, FONT, DISPLAY, useRemembered } from './ui.js'
 import { ScreenHeader } from './chrome.jsx'
-import { measureMany, enemyDef, DPT_DEFAULTS, DUMMY_BASE } from './dpt.js'
+import { measureMany, enemyDef, DPT_DEFAULTS, DUMMY_BASE, START_FIELDS } from './dpt.js'
 import { enhanceDef } from './enhance.js'
 import { withGrowth } from './growthStore.js'
 import { withRelicPieces } from './relicInv.js'
@@ -84,6 +84,8 @@ export default function DptScreen({ team, spells = [], format = 'rotation', onCh
   const opts = { ...DPT_DEFAULTS, ...(o || {}) }
   const set = (k) => (v) => setO({ ...opts, [k]: v })
   const enemies = opts.enemies && opts.enemies.length ? opts.enemies : DPT_DEFAULTS.enemies
+  const start = opts.start || {}
+  const setStart = (patch) => setO({ ...opts, start: { ...start, ...patch } })
   const setEnemy = (i, patch) => setO({ ...opts, enemies: enemies.map((e, n) => (n === i ? { ...e, ...patch } : e)) })
   const baseOf = (e) => (e.kind === 'dummy' ? DUMMY_BASE : charById(e.kind)?.stats || DUMMY_BASE)
   const [busy, setBusy] = useState(false)
@@ -100,7 +102,7 @@ export default function DptScreen({ team, spells = [], format = 'rotation', onCh
       const real = ALL_CHARACTERS.filter((c) => !isTestChar(c))
       const r = await measureMany({
         team: (team || []).filter(Boolean).map((d) => enhanceDef(withGrowth(withRelicPieces(d, format)))), spells, pool: real, catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG,
-        enemies: enemies.map((e) => enemyDef(e, charById)), enemyAttack: !!opts.enemyAttack, enemyLevel: opts.enemyLevel, refill: opts.refill !== false, rounds: opts.rounds, level: opts.level,
+        start: opts.start, enemies: enemies.map((e) => enemyDef(e, charById)), enemyAttack: !!opts.enemyAttack, enemyLevel: opts.enemyLevel, refill: opts.refill !== false, rounds: opts.rounds, level: opts.level,
         onProgress: (r0) => setProg(r0), isCancelled: () => cancelRef.current,
       }, opts.runs || 1)
       setRes({ ...r, opts })
@@ -119,6 +121,18 @@ export default function DptScreen({ team, spells = [], format = 'rotation', onCh
         <div className="dpt-card dpt-team"><b>チーム</b>　{names.length ? names.join(' / ') : '(未選択)'}{spells.length ? <><br /><b>スペル</b>　{spells.map((s) => s.name).join(' / ')}</> : null}</div>
         <div className="dpt-card">
           <div className="dpt-opts">{Object.keys(OPT).map((k) => <Seg key={k} k={k} value={opts[k]} onChange={set(k)} disabled={busy} />)}</div>
+        </div>
+        <div className="dpt-card" data-testid="dpt-start">
+          <div className="dpt-sub" style={{ marginTop: 0 }}>開始時の状態(自分のチーム)　空欄は、ふつうの初期値のまま</div>
+          <div className="dpt-en" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))' }}>
+            {START_FIELDS.map((f) => (
+              <div key={f.k}><label>{f.label}</label>
+                <input type="number" inputMode="numeric" min={f.min} max={f.max} disabled={busy} aria-label={f.label} value={start[f.k] ?? ''} placeholder="初期値"
+                  onChange={(ev) => setStart({ [f.k]: ev.target.value === '' ? '' : ev.target.value })} /></div>
+            ))}
+          </div>
+          <div className="dpt-note" style={{ marginTop: 6 }}>奥義ゲージは、ラウンド + 特性の回数です(10以上で【奥義】、15以上で【解放奥義】)。</div>
+          <label className="dpt-note" style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginTop: 6 }}><input type="checkbox" checked={!!start.hold} disabled={busy} onChange={(ev) => setStart({ hold: ev.target.checked })} />毎回の行動のあと、この値へ戻す(開始ラウンドを除く)</label>
         </div>
         <div className="dpt-card" data-testid="dpt-enemies">
           <div className="dpt-sub" style={{ marginTop: 0 }}>敵(最大{ENEMY_MAX}体)　空欄のステータスは、初期値のまま</div>
@@ -149,7 +163,7 @@ export default function DptScreen({ team, spells = [], format = 'rotation', onCh
         <div className="dpt-act">
           <button type="button" className="dpt-btn ok" data-testid="dpt-run" disabled={busy || !names.length} onClick={run}>{busy ? '測定中…' : '測定する'}</button>
           {busy && <button type="button" className="dpt-btn" onClick={() => { cancelRef.current = true }}>中止</button>}
-          {onManual && <button type="button" className="dpt-btn" data-testid="dpt-manual" disabled={busy || !names.length} onClick={() => onManual(enemies.map((e) => enemyDef(e, charById)), { refill: opts.refill !== false })}>自分で操作して測る</button>}
+          {onManual && <button type="button" className="dpt-btn" data-testid="dpt-manual" disabled={busy || !names.length} onClick={() => onManual(enemies.map((e) => enemyDef(e, charById)), { refill: opts.refill !== false, start: opts.start })}>自分で操作して測る</button>}
           {onChangeTeam && <button type="button" className="dpt-btn" disabled={busy} onClick={onChangeTeam}>チームを変える</button>}
         </div>
         {busy && <div className="dpt-prog" aria-label="進み具合"><i style={{ transform: `scaleX(${prog})` }} /></div>}
