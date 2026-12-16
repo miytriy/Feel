@@ -8,7 +8,10 @@ import { MAX_SPELL_SLOTS } from './engine.js'
 
 export const MAX_SLOTS = 5 // キャラの枠
 export const MAX_AMULET_SLOTS = 2 // アミュレット専用の枠(スロット配列の、キャラの枠のあと)
-export const TOTAL_SLOTS = MAX_SLOTS + MAX_AMULET_SLOTS
+export const MAX_SUPPORT_SLOTS = 1 // 支援フィールド(【支援】のキャラ専用の枠。スロット配列の、アミュレットの枠のあと = 8番目)
+export const SUPPORT_SLOT = MAX_SLOTS + MAX_AMULET_SLOTS
+export const TOTAL_SLOTS = SUPPORT_SLOT + MAX_SUPPORT_SLOTS
+export const isSupportChar = (c) => (c?.passives || []).some((p) => p && typeof p === 'object' && p.trigger === 'support') // 【支援】を持つキャラ
 export { MAX_SPELL_SLOTS }
 export const NEUTRAL = 'ニュートラル'
 export const STORAGE_KEY = 'feel.formation.v1'
@@ -19,10 +22,12 @@ const classesOf = (chars) => [...new Set(chars.filter(Boolean).map((c) => c.clas
 // この編成が正しいかを調べる。問題がなければ { ok: true }、あれば { ok: false, reason }
 export function validateFormation(chars) {
   const list = chars.filter(Boolean)
-  const mains = list.filter((c) => !c.amulet)
+  const supports = list.filter(isSupportChar)
+  const mains = list.filter((c) => !c.amulet && !isSupportChar(c))
   if (mains.length < 1) return { ok: false, reason: 'キャラを1体以上編成してください(アミュレットだけでは戦えません)' }
   if (mains.length > MAX_SLOTS) return { ok: false, reason: `編成できるのは${MAX_SLOTS}体までです` }
-  if (list.length - mains.length > MAX_AMULET_SLOTS) return { ok: false, reason: `アミュレットは${MAX_AMULET_SLOTS}つまでです` }
+  if (supports.length > MAX_SUPPORT_SLOTS) return { ok: false, reason: `支援フィールドに置けるキャラは${MAX_SUPPORT_SLOTS}体までです` }
+  if (list.length - mains.length - supports.length > MAX_AMULET_SLOTS) return { ok: false, reason: `アミュレットは${MAX_AMULET_SLOTS}つまでです` }
   if (new Set(list.map((c) => c.id)).size !== list.length) return { ok: false, reason: '同じキャラは1体までです' }
   const classes = classesOf(list)
   if (classes.length > 1) return { ok: false, reason: `クラスが混ざっています(${classes.join('・')})。同じクラスだけで編成してください` }
@@ -31,7 +36,10 @@ export function validateFormation(chars) {
 
 // スロットslotIdxにcharを入れられるか(入れたあとの編成が正しいか)。入れられないなら理由を返す
 export function canPlace(slots, slotIdx, char) {
-  if (slotIdx >= MAX_SLOTS && !char.amulet) return { ok: false, reason: 'アミュレットの枠には、アミュレットだけ入れられます' }
+  const sup = isSupportChar(char)
+  if (slotIdx === SUPPORT_SLOT && !sup) return { ok: false, reason: '支援フィールドには、【支援】を持つキャラだけ入れられます' }
+  if (slotIdx !== SUPPORT_SLOT && sup) return { ok: false, reason: '【支援】を持つキャラは、支援フィールドに入れてください' }
+  if (slotIdx >= MAX_SLOTS && slotIdx < SUPPORT_SLOT && !char.amulet) return { ok: false, reason: 'アミュレットの枠には、アミュレットだけ入れられます' }
   if (slotIdx < MAX_SLOTS && char.amulet) return { ok: false, reason: 'アミュレットは、アミュレットの枠に入れてください' }
   const next = [...slots]
   next[slotIdx] = char
@@ -72,30 +80,35 @@ export function swapSlots(slots, a, b) {
 export function quickFill(chars, keepAmulets = []) {
   const result = []
   for (const c of chars) {
-    if (c.amulet) continue // アミュレットは、専用の枠
+    if (c.amulet || isSupportChar(c)) continue // アミュレット・【支援】のキャラは、専用の枠
     if (result.length >= MAX_SLOTS) break
     if (result.some((x) => x.id === c.id)) continue
     if (!validateFormation([...result, c]).ok) continue
     result.push(c)
   }
   const amulets = []
-  for (const a of keepAmulets) {
-    if (a && amulets.length < MAX_AMULET_SLOTS && validateFormation([...result, ...amulets, a]).ok) amulets.push(a)
+  let support = null
+  for (const a of keepAmulets) { // keepAmulets には、アミュレットの枠・支援の枠のキャラ(slots.slice(MAX_SLOTS))を、まとめて渡せる
+    if (!a) continue
+    if (isSupportChar(a)) { if (!support && validateFormation([...result, ...amulets, a]).ok) support = a; continue }
+    if (amulets.length < MAX_AMULET_SLOTS && validateFormation([...result, ...amulets, a]).ok) amulets.push(a)
   }
-  return [...result, ...Array(MAX_SLOTS - result.length).fill(null), ...amulets, ...Array(MAX_AMULET_SLOTS - amulets.length).fill(null)]
+  return [...result, ...Array(MAX_SLOTS - result.length).fill(null), ...amulets, ...Array(MAX_AMULET_SLOTS - amulets.length).fill(null), support]
 }
 
 // 定義の配列(古い保存データも含む)を、スロットの並び(キャラ5つ + アミュレット2つ)に直す。キャラの枠に入っていたアミュレットは、アミュレットの枠へ移す
 export function arrangeSlots(defs) {
   const list = defs.filter(Boolean)
-  const mains = list.filter((c) => !c.amulet).slice(0, MAX_SLOTS)
+  const mains = list.filter((c) => !c.amulet && !isSupportChar(c)).slice(0, MAX_SLOTS)
   const amulets = list.filter((c) => c.amulet).slice(0, MAX_AMULET_SLOTS)
+  const support = list.find(isSupportChar) || null
   // キャラは、もとの並びの位置をなるべく保つ
   const slots = Array(TOTAL_SLOTS).fill(null)
-  defs.slice(0, MAX_SLOTS).forEach((c, i) => { if (c && !c.amulet) slots[i] = c })
+  defs.slice(0, MAX_SLOTS).forEach((c, i) => { if (c && !c.amulet && !isSupportChar(c)) slots[i] = c })
   let k = 0
   for (const c of mains) { if (!slots.slice(0, MAX_SLOTS).includes(c)) { while (k < MAX_SLOTS && slots[k]) k++; if (k < MAX_SLOTS) slots[k] = c } }
   amulets.forEach((a, i) => { slots[MAX_SLOTS + i] = a })
+  slots[SUPPORT_SLOT] = support
   return slots
 }
 

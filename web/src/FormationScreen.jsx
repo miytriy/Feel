@@ -2,7 +2,7 @@ import { grownStats } from './growthStore.js'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useIsDesktop, C, FONT, DISPLAY } from './ui.js'
 import {
-  MAX_SLOTS, MAX_AMULET_SLOTS, validateFormation, canPlace, placeChar, removeChar, swapSlots, quickFill,
+  MAX_SLOTS, MAX_AMULET_SLOTS, SUPPORT_SLOT, TOTAL_SLOTS, isSupportChar, validateFormation, canPlace, placeChar, removeChar, swapSlots, quickFill,
   saveFormation, loadFormation, defaultFormation, MAX_SPELL_SLOTS, saveSpellSet, loadSpellSet, validateSpellSet, canUseSpell, spellClassOf, teamClassOf,
 } from './battle/formation.js'
 import { FORMATS } from './battle/rotations.js'
@@ -454,12 +454,12 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
   // 編成ガイドのおすすめを、この編成に入れる(いま使えないキャラ・スペルは飛ばす)
   const applyGuide = (g) => {
     const byId = new Map(allChars.map((c) => [c.id, c]))
-    let next = Array(MAX_SLOTS + MAX_AMULET_SLOTS).fill(null)
+    let next = Array(TOTAL_SLOTS).fill(null)
     let m = 0, a = 0
     for (const id of g.ids) {
       const c = byId.get(id)
       if (!c) continue
-      next = placeChar(next, c.amulet ? MAX_SLOTS + a++ : m++, c)
+      next = placeChar(next, isSupportChar(c) ? SUPPORT_SLOT : c.amulet ? MAX_SLOTS + a++ : m++, c)
     }
     const sp = g.spells.map((id) => allSpells.find((x) => x.id === id)).filter(Boolean)
     setSlots(next); setSpellSet(validateSpellSet(sp, next).ok ? sp : []); setGuideOpen(false)
@@ -497,7 +497,7 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
     setMessage(''); setAPicks([...aPicks, c])
   }
   const finishAQuick = () => {
-    let next = slots.map((x, i) => (i >= MAX_SLOTS ? null : x))
+    let next = slots.map((x, i) => (i >= MAX_SLOTS && i < SUPPORT_SLOT ? null : x)) // アミュレットの枠だけ空にする(支援の枠はそのまま)
     for (let k = 0; k < aPicks.length; k++) {
       const r = canPlace(next, MAX_SLOTS + k, aPicks[k])
       if (!r.ok) { setMessage(r.reason); return }
@@ -523,8 +523,9 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
       if (spellQuick) { setSpellQuick(false); setSpellPicks([]) } else { setSpellQuick(true); setSpellPicks(spellSet.slice()); setSpellInfo(null); setMessage('') }
       return
     }
+    if (activeSlot === SUPPORT_SLOT) return // 支援の枠は1体だけなので、簡易編成はなし
     if (activeSlot !== null && activeSlot >= MAX_SLOTS && !quick) { // アミュレットの一覧
-      if (aQuick) { setAQuick(false); setAPicks([]) } else { setAQuick(true); setAPicks(slots.slice(MAX_SLOTS).filter(Boolean)); setMessage('') }
+      if (aQuick) { setAQuick(false); setAPicks([]) } else { setAQuick(true); setAPicks(slots.slice(MAX_SLOTS, SUPPORT_SLOT).filter(Boolean)); setMessage('') }
       return
     }
     toggleQuick()
@@ -562,7 +563,8 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
   const stepParty = (d) => loadParty(partyIdx == null ? 0 : (partyIdx + d + MAX_PARTIES) % MAX_PARTIES)
 
   const targetSlot = activeSlot !== null ? activeSlot : slots.slice(0, MAX_SLOTS).findIndex((x) => !x)
-  const amuletPick = activeSlot !== null && activeSlot >= MAX_SLOTS // アミュレットの枠を選んでいる(一覧には、アミュレットだけ出る)
+  const amuletPick = activeSlot !== null && activeSlot >= MAX_SLOTS && activeSlot < SUPPORT_SLOT // アミュレットの枠を選んでいる(一覧には、アミュレットだけ出る)
+  const supportPick = activeSlot === SUPPORT_SLOT // 支援の枠を選んでいる(一覧には、【支援】を持つキャラだけ出る)
   useEffect(() => { if (!amuletPick) { setAQuick(false); setAPicks([]) } }, [amuletPick]) // アミュレットの一覧を閉じたら、簡易編成も終える
   const mainCount = slots.slice(0, MAX_SLOTS).filter(Boolean).length
   const usedClass = ((quick ? picks : slots.slice(0, MAX_SLOTS)).find((c) => c && c.class !== 'ニュートラル') || {}).class || null // いま編成(簡易編成の選択中)にいる、ニュートラル以外のクラス
@@ -683,7 +685,7 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
         {/* 左: アミュレットの枠(キャラとは別の専用枠。タップすると、アミュレットの一覧が開く) */}
         {!panel && (
           <div className="fm-amulets" data-testid="fm-amulets">
-            <div className="hd">アミュレット <b>{slots.slice(MAX_SLOTS).filter(Boolean).length}</b> / {MAX_AMULET_SLOTS}</div>
+            <div className="hd">アミュレット <b>{slots.slice(MAX_SLOTS, SUPPORT_SLOT).filter(Boolean).length}</b> / {MAX_AMULET_SLOTS}</div>
             {Array.from({ length: MAX_AMULET_SLOTS }, (_, k) => {
               const i = MAX_SLOTS + k
               const a = slots[i]
@@ -697,6 +699,20 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
                 </div>
               )
             })}
+            {/* 支援フィールド: 【支援】を持つキャラ1体専用(場には出ず、条件を満たすと【直接召喚】される) */}
+            <div className="hd" style={{ marginTop: 10 }}>支援 <b>{slots[SUPPORT_SLOT] ? 1 : 0}</b> / 1</div>
+            {(() => {
+              const a = slots[SUPPORT_SLOT]
+              return (
+                <div className={`fm-am${a ? ' on' : ''}`} style={a ? { '--rc': tone(a) } : undefined}>
+                  <button type="button" className="pick" data-testid="fm-support" onClick={() => handleSlot(SUPPORT_SLOT)}>
+                    {a ? <><span className="nm">◆{a.name}</span><span className="cl">{a.class}</span></> : <span className="nm empty">＋ 支援のキャラを選ぶ</span>}
+                  </button>
+                  {a && <button type="button" className="wk" aria-label="Wikiで見る" onClick={() => setWikiFocus({ id: a.id })}>?</button>}
+                  {a && <button type="button" className="rm" aria-label="外す" onClick={() => apply(removeChar(slots, SUPPORT_SLOT))}><IconX /></button>}
+                </div>
+              )
+            })()}
           </div>
         )}
         </div>
@@ -705,7 +721,7 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
         {panel === 'chars' && (
           <div className="fm-panel" data-testid="fm-chars">
             <div className="fm-ph">
-              <span>{quick ? '簡易編成: 入れたい順にタップ' : amuletPick ? `アミュレット枠${activeSlot - MAX_SLOTS + 1}に入れるアミュレットを選んでください` : `スロット${activeSlot + 1}に入れるキャラを選んでください`}</span>
+              <span>{quick ? '簡易編成: 入れたい順にタップ' : amuletPick ? `アミュレット枠${activeSlot - MAX_SLOTS + 1}に入れるアミュレットを選んでください` : supportPick ? '支援フィールドに入れるキャラを選んでください(【支援】を持つキャラだけ出ます)' : `スロット${activeSlot + 1}に入れるキャラを選んでください`}</span>
               <button type="button" aria-label="閉じる" onClick={() => { setAQuick(false); setAPicks([]); quick ? toggleQuick() : setActiveSlot(null) }}>閉じる</button>
             </div>
             {amuletPick && !quick && !aQuick && <div className="fm-quick">使用クラスのアミュレットだけ出ます(ニュートラルはいつも出ます)。下の「簡易編成」で、入れたい順にまとめて選べます。</div>}
@@ -714,7 +730,7 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
             <div className="fm-grid">
               {(() => {
                 const clsNow = usedClass || (CLASS_ORDER.includes(clsSel) && clsSel !== 'ニュートラル' ? clsSel : null) // この編成の使用クラス(なければ全部)。ニュートラルは、いつも出す
-                const list = allChars.filter((c) => !c.token && (quick ? !c.amulet : amuletPick ? c.amulet : !c.amulet) && (!clsNow || c.class === clsNow || c.class === 'ニュートラル'))
+                const list = allChars.filter((c) => !c.token && (quick ? !c.amulet && !isSupportChar(c) : amuletPick ? c.amulet : supportPick ? isSupportChar(c) : !c.amulet && !isSupportChar(c)) && (!clsNow || c.class === clsNow || c.class === 'ニュートラル'))
                 const ord = (c) => { if (clsNow && c.class === clsNow) return -1; const i = CLASS_ORDER.indexOf(c.class); return i === -1 ? CLASS_ORDER.length : i } // 選んだクラスを先頭に、そのあとにニュートラル
                 const sorted = list.map((c, i) => [c, i]).sort((x, y) => ord(x[0]) - ord(y[0]) || x[1] - y[1]).map((x) => x[0]) // クラス順(同じクラスの中は、もとの順)
                 return sorted.map((c, idx) => (idx === 0 || sorted[idx - 1].class !== c.class ? [c, true] : [c, false]))
@@ -737,7 +753,7 @@ export default function FormationScreen({ format = null, onFormat = null, guideF
                     <span className="wk" role="button" tabIndex={0} aria-label="Wikiで見る" onClick={(e) => { e.stopPropagation(); setWikiFocus({ id: c.id }) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); setWikiFocus({ id: c.id }) } }}>?</span>
                     {quick && pickIdx !== -1 && <b className="bn">{pickIdx + 1}</b>}
                     {aIdx !== -1 && <b className="bn">{aIdx + 1}</b>}
-                    {!quick && !aQuick && inSlot !== -1 && inSlot !== activeSlot && <span className="tag">{inSlot >= MAX_SLOTS ? 'アミュレット枠' : 'スロット'}{inSlot >= MAX_SLOTS ? inSlot - MAX_SLOTS + 1 : inSlot + 1}</span>}
+                    {!quick && !aQuick && inSlot !== -1 && inSlot !== activeSlot && <span className="tag">{inSlot === SUPPORT_SLOT ? '支援枠' : inSlot >= MAX_SLOTS ? `アミュレット枠${inSlot - MAX_SLOTS + 1}` : `スロット${inSlot + 1}`}</span>}
                     {!quick && !aQuick && !ok && <span className="tag warn">クラス違い</span>}
                   </button>
                   </Fragment>

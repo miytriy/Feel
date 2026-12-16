@@ -335,9 +335,9 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       const idOk = (x) => typeof x === 'string' && x.length > 0 && x.length <= 64
       const list = Array.from({ length: PARTY_TOTAL }, (_, i) => {
         const p = src[i]
-        if (!p || !Array.isArray(p.ids)) return { ids: Array(7).fill(null), spellIds: [] }
-        const ids = p.ids.slice(0, 7).map((x) => (idOk(x) ? x : null))
-        while (ids.length < 7) ids.push(null)
+        if (!p || !Array.isArray(p.ids)) return { ids: Array(8).fill(null), spellIds: [] }
+        const ids = p.ids.slice(0, 8).map((x) => (idOk(x) ? x : null))
+        while (ids.length < 8) ids.push(null)
         return { ids, spellIds: Array.isArray(p.spellIds) ? p.spellIds.filter(idOk).slice(0, 3) : [] }
       })
       const active = Number.isInteger(req.body?.active) && req.body.active >= 0 && req.body.active < PARTY_TOTAL ? req.body.active : null

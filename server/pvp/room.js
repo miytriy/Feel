@@ -22,7 +22,7 @@ export const makeCode = (rng = Math.random) => Array.from({ length: 6 }, () => C
 export function buildTeam(reg, team, { owned = null, enh = {}, format = reg.rotations.DEFAULT_FORMAT, relicData = null } = {}) {
   const ids = Array.isArray(team?.ids) ? team.ids : null
   const spellIds = Array.isArray(team?.spells) ? team.spells : []
-  if (!ids || !ids.length || ids.length > 7 || ids.some((x) => typeof x !== 'string')) return { error: '編成が正しくありません' }
+  if (!ids || !ids.length || ids.length > 8 || ids.some((x) => typeof x !== 'string')) return { error: '編成が正しくありません' }
   if (spellIds.length > 20 || spellIds.some((x) => typeof x !== 'string')) return { error: 'スペルの指定が正しくありません' }
   // 人事画面で持たせた遺物 { キャラid: 遺物の名前 | '' }('' は遺物なし)。編成に入っているキャラの、知っている遺物だけ受け付ける
   const relicsIn = team?.relics ?? {}
