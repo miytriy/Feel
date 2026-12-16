@@ -1093,6 +1093,32 @@ function CrestInfo({ crest, big = false }) {
   return <div data-testid="crest-info" style={{ marginTop: 8 }}><RefBox box={{ icon: 'crest', title: 'クレスト', sub: `『${crest.name}』`, parts: [lines] }} big={big} /></div>
 }
 
+// 支援フィールド(【支援】のキャラが、場に出る前に控えている所)。MPの下に、小さな札1枚。相手のは名前を伏せる。タップで情報
+const supportOf = (state, team) => state.support?.[team]?.[0] || null
+const supportPassive = (def) => (def?.passives || []).find((p) => p && typeof p === 'object' && p.trigger === 'support')
+function SupportCard({ state, team, onPick = null, inspected = false }) {
+  const def = supportOf(state, team)
+  if (!def) return null
+  const need = supportPassive(def)?.condition?.evolveTotal
+  const mine = team === ME
+  const col = TEAM_COLOR[team]
+  return (
+    <div data-testid={`support-${mine ? 'me' : 'opp'}`} data-support={`support:${team}`} role={mine ? 'button' : undefined} tabIndex={mine ? 0 : undefined}
+      onClick={mine && onPick ? (e) => { e.stopPropagation(); onPick(`support:${team}`) } : undefined}
+      onKeyDown={mine && onPick ? (e) => { if (e.key === 'Enter') { e.preventDefault(); onPick(`support:${team}`) } } : undefined}
+      style={{ boxSizing: 'border-box', maxWidth: 170, padding: '5px 10px', borderRadius: 10, border: `1px ${mine ? 'solid' : 'dashed'} ${inspected ? C.ink : col}`, background: alpha(col, 12), color: C.ink, fontSize: 12, fontWeight: 600, lineHeight: 1.35, cursor: mine ? 'pointer' : 'default', userSelect: 'none' }}>
+      <div style={{ color: col, fontWeight: 800, fontSize: 11, letterSpacing: 1 }}>支援</div>
+      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mine ? def.name : '???'}</div>
+      {mine && need != null && <div style={{ fontWeight: 500, fontSize: 11, color: C.mute }}>進化 {Math.min(state.evolveCount?.[team] || 0, need)}/{need}</div>}
+    </div>
+  )
+}
+function SupportInfo({ def, big = false }) {
+  const p = supportPassive(def)
+  const lines = [p?.desc ?? '支援フィールドで働く。']
+  return <div data-testid="support-info" style={{ marginTop: 8 }}><RefBox box={{ icon: 'crest', title: '支援', sub: `『${def.name}』`, parts: [lines] }} big={big} /></div>
+}
+
 // クラス能力の長い枠の記号(墓場=ドクロ。コンボは文字)
 const SkullGlyph = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5c-4.6 0-8 3.2-8 7.5 0 2.4 1.1 4.2 2.8 5.3V19a1 1 0 0 0 1 1h1.7v-2h1.5v2h2v-2h1.5v2h1.7a1 1 0 0 0 1-1v-3.7c1.7-1.1 2.8-2.9 2.8-5.3 0-4.3-3.4-7.5-8-7.5zM8.6 12.4a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8zm6.8 0a1.9 1.9 0 1 1 0-3.8 1.9 1.9 0 0 1 0 3.8zM12 13l1.3 2.2h-2.6z" /></svg>
 const CLASS_GLYPH = { '墓場': SkullGlyph } // コンボは記号がないので、文字(「コンボ 4」)で出す
@@ -2697,6 +2723,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // 自分のユニット(いま動くユニット)の情報パネルには、特性・進化・攻撃ボタンを出す。選んだ相手の情報パネルには、攻撃ボタンだけ出す
   const showPrompt = !!(choosing || isAccel || modePicking || confirming) && !state.winner && !playing && !cpuTurn
   const infoUnit = (dragHover && getUnit(state, dragHover)) || (inspect && getUnit(state, inspect)) || selectedUnit || (desktop && playerTurn && !showPrompt && !actorHidden && actor ? actor : null) // スマホは、盤面を隠さないよう、自分のユニットをタップしたときだけ
+  const supportSel = inspect && String(inspect).startsWith('support:') ? supportOf(state, inspect.split(':')[1]) : null
   const crestSel = inspect && String(inspect).startsWith('crest:') ? (state.crests[inspect.split(':')[1]] || []).find((c) => c.name === inspect.split(':').slice(2).join(':')) : null
   const rate = infoUnit && !infoUnit.isAmulet && infoUnit.alive ? actionRate(state, infoUnit) : null // 行動レート(情報パネルに出す)
   preCtx.current = { blocked: !!(intro || startFx || leaveAsk || logOpen || menuOpen || showPrompt || auto), act }
@@ -2715,7 +2742,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       {mode && <button aria-label="戻る" onClick={() => { setMode(null); setSelected(null) }} style={{ ...goldBtn(false), background: 'linear-gradient(#5b6578, #3d4558)', border: '2px solid #aab3c6', fontSize: 13 }}>やめる</button>}
     </>
   ) : null)
-  const selInfo = crestSel ? (
+  const selInfo = supportSel ? (
+    <SelInfoPanel uid={inspect} big={desktop}>
+      <SupportInfo def={supportSel} big={desktop} />
+    </SelInfoPanel>
+  ) : crestSel ? (
     <SelInfoPanel uid={inspect} big={desktop}>
       <CrestInfo crest={crestSel} big={desktop} />
     </SelInfoPanel>
@@ -2868,9 +2899,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
               {/* 右: 相手のクレスト・クラス能力・情報(右上) / MP */}
               <div style={{ gridColumn: 3, gridRow: 1, alignSelf: 'start' }}><SideInfo state={view} team={OPP()} flagFx={flagFx} onPick={pickCrest} /></div>
               <div style={{ gridColumn: 3, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'start', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+                <SupportCard state={view} team={OPP()} />
                 <MpOval state={view} team={OPP()} />
                 {endBtn || <div aria-hidden="true" style={{ height: 40 }} />}
                 <MpOval state={view} team={ME} />
+                <SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} />
               </div>
             </div>
             <div aria-hidden="true" style={{ flex: '3 1 0', minHeight: 0 }} />
@@ -2903,11 +2936,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
 
       <div style={{ flex: 'none' }}>
         <div ref={boardRef} className="fit-board">
-      <Row extra={<TeamStatus state={view} team={OPP()} inline flagFx={flagFx} onPick={pickCrest} />} title="相手" color={C.enemy}>{enemies.map(card)}</Row>
+      <Row extra={<><TeamStatus state={view} team={OPP()} inline flagFx={flagFx} onPick={pickCrest} /><SupportCard state={view} team={OPP()} /></>} title="相手" color={C.enemy}>{enemies.map(card)}</Row>
       <Row tight title="相手の召喚物" color={C.enemy}>{summonCards(enemySummons)}</Row>
 
       <Row tight title="自分の召喚物" color={C.player}>{summonCards(playerSummons)}</Row>
-      <Row extra={<TeamStatus state={view} team={ME} inline flagFx={flagFx} onPick={pickCrest} />} title="自分" color={C.player}>{players.map(card)}</Row>
+      <Row extra={<><TeamStatus state={view} team={ME} inline flagFx={flagFx} onPick={pickCrest} /><SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} /></>} title="自分" color={C.player}>{players.map(card)}</Row>
       {spellsBlock && <div aria-hidden="false" style={{ height: SPELL_PEEK + 8 }} />}{/* 画面の下に固定する札のぶんの余白 */}
       {artifactBlock && <div style={{ marginTop: 8 }}>{artifactBlock}</div>}
         </div>
