@@ -26,7 +26,7 @@ assert.equal(alive(t, S.name).length, 0, '速度最小のターンではない�
 t = mk(); t.evolveCount.A = 6
 E.beginTurnForTest(t, U(t, '遅い'))
 const sd = alive(t, S.name); assert.equal(sd.length, 1, '直接召喚された'); assert.equal(t.support.A.length, 0, '支援フィールドから場へ移った')
-assert.ok(sd[0].directSummoned)
+assert.ok(sd[0].directSummoned && sd[0].field === 'summon', '召喚フィールドに配置される')
 const cr = t.crests.A.find((c) => c.name?.includes('サンダルフォン') || c.def?.name === '天司長の後継・サンダルフォン'); console.log('crest', t.crests.A.map((c) => [c.name, c.countdown]))
 assert.ok(t.crests.A.length === 1 && t.crests.A[0].countdown === 2, 'クレスト(カウントダウン_2)を持つ')
 // 5) もう1度ターン開始しても、2体目は出ない(支援フィールドは空)

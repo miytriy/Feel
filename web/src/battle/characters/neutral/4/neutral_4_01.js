@@ -1,5 +1,5 @@
 // 天司長の後継・サンダルフォン(ローテーション: 蒼空の六竜 = フォルダ 4 / タイプ: ー)
-// 【支援】= 支援フィールドで働く。場には出ず、条件を満たすと【直接召喚】される(engine.js の checkSupport / directSummon)
+// 【支援】= 支援フィールドで働く。場には出ず、条件を満たすと【直接召喚】される(召喚フィールドに配置され、勝利条件に含まれる)(engine.js の checkSupport / directSummon)
 const BLAST = { type: 'damage', stat: 'atk', mult: 0, add: 200, dmgType: 'physical', target: 'enemyFollowerRandom' }
 export default {
   id: 'neutral_4_01', name: '天司長の後継・サンダルフォン', class: 'ニュートラル', rarity: 'legend',

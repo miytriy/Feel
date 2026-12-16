@@ -1,5 +1,5 @@
 // 途絶した輪廻・ゼラエル(ローテーション: アズヴォルト・レヴナント = フォルダ 9 / タイプ: ー)
-// 【支援】= 支援フィールドで働く。場には出ず、条件を満たすと【直接召喚】される(engine.js の checkSupport / directSummon)
+// 【支援】= 支援フィールドで働く。場には出ず、条件を満たすと【直接召喚】される(召喚フィールドに配置され、勝利条件に含まれる)(engine.js の checkSupport / directSummon)
 export default {
   id: 'neutral_9_01', name: '途絶した輪廻・ゼラエル', class: 'ニュートラル', rarity: 'legend',
   stats: { hp: 900, atk: 900, def: 90, spd: 20 },

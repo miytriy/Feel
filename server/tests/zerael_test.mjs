@@ -26,8 +26,16 @@ t = mk([30, 40, 50, 60]); for (const s of [70, 80, 90, 100]) { const u = E.makeU
 endOf(t, 's30'); const zz = alive(t)[0]; assert.ok(zz, '直接召喚'); assert.ok(zz.keywords.includes('intimidate'), '【威圧】')
 const fan = Z.passives.find((p) => p.trigger === 'fanfare'); assert.equal(fan.effects[0].add, 900); assert.equal(fan.effects[0].target, 'enemyFollowerOne'); assert.ok(fan.effects[0].choose)
 console.log('OK')
-// 6) 場がキャラ5体で満員のときは、条件を満たしていても出せない(支援フィールドに残る)
-t = E.createBattle([30, 40, 50, 60, 70].map((s) => dm('f' + s, s)).concat([Z]), [dm('敵', 1)], {}); t.round = 10
-for (const s of [80, 90, 100]) { const u = E.makeUnitForTest(dm('v' + s, s), 'A', 60 + s, 'summon', `Av${s}`); t.units.push(u); E.noteEnteredForTest(t, u) }
-endOf(t, 'f30'); assert.equal(alive(t).length, 0, '満員'); assert.equal(t.support.A.length, 1)
+// 6) 直接召喚されたユニットは、召喚フィールドに配置される(キャラの場ではない)。召喚物フィールドが満員(5体)のときは出せず、支援フィールドに残る
+t = mk([30, 40, 50, 60]); for (const s of [70, 80, 90, 100]) { const u = E.makeUnitForTest(dm('q' + s, s), 'A', 70 + s, 'summon', `Aq${s}`); t.units.push(u); E.noteEnteredForTest(t, u) }
+// 召喚物フィールドを、すでに4体いる(q70〜q100) + あと1体で満員にする
+const filler = E.makeUnitForTest(dm('埋め', 5), 'A', 0, 'summon', 'Ap1'); t.units.push(filler)
+endOf(t, 's30'); assert.equal(alive(t).length, 0, '召喚物フィールドが満員'); assert.equal(t.support.A.length, 1)
+t.units = t.units.filter((u) => u.name !== '埋め'); endOf(t, 's30')
+const zz2 = alive(t)[0]; assert.ok(zz2 && zz2.field === 'summon' && zz2.directSummoned, '召喚フィールドに、直接召喚として配置')
+// 7) 勝利条件: 主キャラクターが全員倒されても、直接召喚されたユニットが生きていれば、戦闘は終わらない。倒されると終わる
+for (const u of t.units) if (u.team === 'A' && u.field === 'main') u.alive = false
+for (const u of t.units) if (u.team === 'A' && u.field === 'summon' && u.uid !== zz2.uid) u.alive = false
+assert.equal(E.checkWinnerForTest(t), null, '直接召喚されたゼラエルが生きている間は、終わらない')
+zz2.alive = false; assert.equal(E.checkWinnerForTest(t), 'B', '倒されると、相手の勝ち')
 console.log('OK2')

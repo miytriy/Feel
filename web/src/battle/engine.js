@@ -2364,9 +2364,10 @@ function endAccel(state, unit, executed) {
 }
 
 function checkWinner(state) {
-  // 勝敗は場のキャラだけで決まる(召喚物は数えない)
-  const aAlive = state.units.some((u) => u.team === 'A' && u.field === 'main' && u.alive)
-  const bAlive = state.units.some((u) => u.team === 'B' && u.field === 'main' && u.alive)
+  // 勝敗は場のキャラだけで決まる(召喚物は数えない。ただし、【直接召喚】されたユニットは含まれる)
+  const inGame = (team) => state.units.some((u) => u.team === team && u.alive && (u.field === 'main' || u.directSummoned))
+  const aAlive = inGame('A')
+  const bAlive = inGame('B')
   if (aAlive && bAlive) return null
   if (aAlive) return 'A'
   if (bAlive) return 'B'
@@ -2698,22 +2699,15 @@ function checkSupport(state, unit, opts, phase = 'turnStart') {
   }
 }
 
-// 【直接召喚】: 支援フィールドのキャラを、場に出す(場が満員(キャラ5体)のときは出せず、支援フィールドに残る)
+// 【直接召喚】: 支援フィールドのキャラを、召喚フィールドに配置する(召喚物フィールドが満員のときは出せず、支援フィールドに残る)
+// 直接召喚されたユニットは、勝利条件に含まれる(主キャラクターが全員倒されても、生きているあいだは戦闘が終わらない = checkWinner)
 function directSummon(state, team, def, opts) {
-  const mains = state.units.filter((u) => u.alive && u.team === team && u.field === 'main' && !u.isAmulet)
-  if (mains.length >= 5) { state.log.push(`場が満員で、${def.name}は【直接召喚】できなかった`); return null }
+  const u = summon(state, { team, name: def.name }, def, {})
+  if (!u) return null
   state.support[team] = state.support[team].filter((d) => d !== def)
-  const idx = state.units.filter((u) => u.team === team && u.field === 'main').length
-  const u = makeUnit(def, team, idx, 'main')
-  applyClassTrait(u, state.classTrait?.[team])
   u.directSummoned = true
-  state.units.push(u)
-  noteEntered(state, u)
   state.log.push(`${def.name}が【直接召喚】された`)
-  emit(state, 'summon', { target: u.uid, name: def.name, team, direct: true })
-  recalc(state)
   fire(state, 'directSummon', u, { opts })
-  afterEnter(state, u)
   return u
 }
 
@@ -2892,3 +2886,4 @@ export const beginTurnForTest = (state, unit, opts = {}) => beginTurn(state, uni
 export const endTurnForTest = (state, actor) => endTurn(state, actor) // テスト用: 指定のユニットのターン終了の処理を直接呼ぶ
 export const noteEnteredForTest = (state, u) => noteEntered(state, u) // テスト用
 export const makeUnitForTest = (def, team, idx, field, uid) => makeUnit(def, team, idx, field, uid) // テスト用
+export const checkWinnerForTest = (state) => checkWinner(state) // テスト用
