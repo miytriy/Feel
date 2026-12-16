@@ -412,6 +412,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
 function noteEntered(state, u) {
   const m = ((state.entered ||= { A: {}, B: {} })[u.team] ||= {})
   m[u.name] = (m[u.name] || 0) + 1
+  if (!u.isAmulet && u.charDef?.stats?.spd != null) ((state.enteredSpd ||= { A: [], B: [] })[u.team] ||= []).push(u.charDef.stats.spd) // このバトル中に場に出たユニットの、元の速度(【支援】の条件用)
 }
 // スペルのコストの増減(スペルのコストを+1する効果。state.spellCostMods = { A: [{ amount, round }], B: [...] }。そのラウンドの終わりまで)
 export const spellCostOf = (state, team, sp) => Math.max(0, (sp.cost ?? 0) + (state.spellCostMods?.[team] || []).reduce((n, m) => n + m.amount, 0))
@@ -478,6 +479,11 @@ function checkCond(state, unit, c) {
     const own = state.units.filter((x) => x.alive && x.field === 'main' && !x.isAmulet && x.team === unit.team)
     const base = (x) => x.charDef?.stats?.spd ?? x.spd
     if (!own.includes(unit) || own.some((x) => base(x) < base(unit))) return false
+  }
+  if (c.speedsSeen) { // このバトル中に自分の場に存在したユニットの元の速度に、{min}〜{max} を {step} きざみ(10なら30,40,…,100)の帯ごとに、すべて含まれている(帯 = 速度を step で切り捨てた値)
+    const { min, max, step = 10 } = c.speedsSeen
+    const seen = new Set((state.enteredSpd?.[unit.team] || []).map((v) => Math.floor(v / step) * step))
+    for (let b = min; b <= max; b += step) if (!seen.has(b)) return false
   }
   if (c.evolveTotal != null && (state.evolveCount?.[unit.team] || 0) < c.evolveTotal) return false // このバトル中に、自分のフォロワーが進化した回数が N 以上
   if (c.crests != null && state.crests[unit.team].length < c.crests) return false
@@ -2261,6 +2267,7 @@ function afterVanishedActor(state, opts) {
 function endTurn(state, actor) {
   if (actor.doubleSkill?.turnOnly) actor.doubleSkill = null // 「そのターン中」の2回スキルは、ターン終了で消える
   actor.hasActed = true
+  if (!actor.isAmulet && actor.field === 'main') checkSupport(state, actor, {}, 'turnEnd') // 【支援】: 味方のターン終了時に、条件を満たしたら【直接召喚】
   if (actor.alive) { // クレストの【ターン終了時】: そのクレストを持つキャラ自身のターンが終わるときに働く
     fireCrests(state, actor.team, 'turnEnd', actor, undefined)
     fireCrests(state, actor.team, 'allyTurnEnd', actor, {}) // クレストの【味方のターン終了時】: 味方(自分のチームのキャラ・召喚物)のターンが終わるとき
@@ -2677,13 +2684,14 @@ function doAccelerate(state, actor, action, opts) {
 // 進化: EPを1つ使い、HPと攻撃力が+200、突進と同じ効果(進化したターンからスキルを使える)を得る
 const EVOLVE_BONUS = 200 // 進化で増える攻撃力・体力
 // 【支援】: 支援フィールドのキャラ(まだ場にいない)の、直接召喚のきっかけ。passives の trigger: 'support' に書く
-//   when: 'slowestTurnStart' = 自分の場の元の速度最小のキャラクターのターン開始時(省略時は、自分のキャラのターン開始時すべて)
+//   when: 'slowestTurnStart' = 自分の場の元の速度最小のキャラクターのターン開始時 / 'allyTurnEnd' = 味方のターン終了時 / 省略時 = 自分のキャラのターン開始時すべて
 //   condition: 通常の条件(evolveTotal など)
-function checkSupport(state, unit, opts) {
+function checkSupport(state, unit, opts, phase = 'turnStart') {
   if (unit.isAmulet || unit.field !== 'main') return
   for (const def of [...(state.support?.[unit.team] || [])]) {
     const p = (def.passives || []).find((x) => x && x.trigger === 'support')
     if (!p) continue
+    if ((p.when === 'allyTurnEnd' ? 'turnEnd' : 'turnStart') !== phase) continue // when: 'allyTurnEnd' = 味方のターン終了時 / それ以外 = ターン開始時
     const c = { ...(p.condition || {}), ...(p.when === 'slowestTurnStart' ? { lowestBaseSpd: true } : {}) }
     if (!checkCond(state, unit, c)) continue
     directSummon(state, unit.team, def, opts)
@@ -2881,3 +2889,6 @@ export function addGhosts(state, mode) {
 }
 export { fire as fireTrigger } // テスト用: きっかけ(trigger)を直接働かせる
 export const beginTurnForTest = (state, unit, opts = {}) => beginTurn(state, unit, opts) // テスト用: 指定のユニットのターン開始の処理を直接呼ぶ
+export const endTurnForTest = (state, actor) => endTurn(state, actor) // テスト用: 指定のユニットのターン終了の処理を直接呼ぶ
+export const noteEnteredForTest = (state, u) => noteEntered(state, u) // テスト用
+export const makeUnitForTest = (def, team, idx, field, uid) => makeUnit(def, team, idx, field, uid) // テスト用
