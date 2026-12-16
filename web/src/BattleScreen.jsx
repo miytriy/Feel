@@ -1107,7 +1107,7 @@ function SupportCard({ state, team, onPick = null, inspected = false }) {
     <div data-testid={`support-${mine ? 'me' : 'opp'}`} data-support={`support:${team}`} role={mine ? 'button' : undefined} tabIndex={mine ? 0 : undefined}
       onClick={mine && onPick ? (e) => { e.stopPropagation(); onPick(`support:${team}`) } : undefined}
       onKeyDown={mine && onPick ? (e) => { if (e.key === 'Enter') { e.preventDefault(); onPick(`support:${team}`) } } : undefined}
-      style={{ boxSizing: 'border-box', maxWidth: 170, padding: '5px 10px', borderRadius: 10, border: `1px ${mine ? 'solid' : 'dashed'} ${inspected ? C.ink : col}`, background: alpha(col, 12), color: C.ink, fontSize: 12, fontWeight: 600, lineHeight: 1.35, cursor: mine ? 'pointer' : 'default', userSelect: 'none' }}>
+      style={{ boxSizing: 'border-box', width: 'min(170px, 100%)', padding: '5px 10px', borderRadius: 10, border: `1px ${mine ? 'solid' : 'dashed'} ${inspected ? C.ink : col}`, background: alpha(col, 12), color: C.ink, fontSize: 12, fontWeight: 600, lineHeight: 1.35, cursor: mine ? 'pointer' : 'default', userSelect: 'none' }}>
       <div style={{ color: col, fontWeight: 800, fontSize: 11, letterSpacing: 1 }}>支援</div>
       <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{mine ? def.name : '???'}</div>
       {mine && need != null && <div style={{ fontWeight: 500, fontSize: 11, color: C.mute }}>進化 {Math.min(state.evolveCount?.[team] || 0, need)}/{need}</div>}
