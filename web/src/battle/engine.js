@@ -82,7 +82,7 @@ export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); ret
 export const TRIGGER_LABELS = {
   fanfare: 'ファンファーレ', constant: '常時', active: 'アクティブ', lastWord: 'ラストワード',
   onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
-  roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', faithRule: '信仰に効果が足されたとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
+  support: '支援', directSummon: '直接召喚されたとき', roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', faithRule: '信仰に効果が足されたとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
 }
 
 // ---------- 遺物(頭・胴・脚・靴のセットを装備したキャラに、セット効果がつく) ----------
@@ -352,13 +352,17 @@ function boostFieldUnits(state, team, n) {
 // コンボ: プレイヤー(チーム)に蓄積し、味方のアクションバーに並ぶ「コンボリセット」のターンで0に戻る
 export function createBattle(teamADefs, teamBDefs, opts = {}) {
   // キャラは最大5体(アミュレットは別に数える。最大2つ)
-  const mainCount = (defs) => defs.filter((d) => !d.amulet).length
-  if (teamADefs.length < 1 || mainCount(teamADefs) > 5 || teamADefs.length > 7 || teamBDefs.length < 1 || mainCount(teamBDefs) > 5 || teamBDefs.length > 7) {
+  // 【支援】を持つキャラ(passives に trigger: 'support')は、場には出ず、支援フィールドに置かれる(キャラ5体・アミュレット2つとは別に、1体まで)
+  const isSupport = (d) => (d.passives || []).some((p) => p && p.trigger === 'support')
+  const mainCount = (defs) => defs.filter((d) => !d.amulet && !isSupport(d)).length
+  const supCount = (defs) => defs.filter(isSupport).length
+  if (supCount(teamADefs) > 1 || supCount(teamBDefs) > 1) throw new Error('支援フィールドに置けるキャラは、1体までです')
+  if (teamADefs.length < 1 || mainCount(teamADefs) > 5 || teamADefs.length > 8 || teamBDefs.length < 1 || mainCount(teamBDefs) > 5 || teamBDefs.length > 8) {
     throw new Error('編成は、キャラ1〜5体(アミュレットは別に2つまで)にしてください')
   }
   // アミュレット(amulet: true)を編成に入れた場合は、バトル開始時から召喚物の場(アミュレット置き場)にいる。キャラは最低1体必要
   const build = (defs, team) => {
-    const mains = defs.filter((d) => !d.amulet)
+    const mains = defs.filter((d) => !d.amulet && !isSupport(d))
     if (mains.length < 1) throw new Error('キャラを1体以上編成してください(アミュレットだけでは戦えません)')
     let seq = 0
     return [
@@ -373,6 +377,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
   const state = {
     units, classTrait, season: { A: newSeason(teamADefs, opts.season?.A), B: newSeason(teamBDefs, opts.season?.B) }, ctCarry: { A: { boost: 0, earth: 0 }, B: { boost: 0, earth: 0 } }, totalAV: 0, round: 0, turns: 0, actionsThisTurn: 0,
     mp: { A: 0, B: 0 }, mpMax: { A: 0, B: 0 }, ep: { A: 0, B: 0 },
+    support: { A: teamADefs.filter(isSupport), B: teamBDefs.filter(isSupport) }, evolveCount: { A: 0, B: 0 }, // 支援フィールド(まだ場に出ていない【支援】のキャラの定義)と、このバトル中のフォロワーの進化回数
     faith: { A: 0, B: 0 }, boost: { A: 0, B: 0 }, earth: { A: 0, B: 0 }, evidence: { A: 0, B: 0 }, crests: { A: [], B: [] }, graveyard: { A: 0, B: 0 },
     link: { A: 0, B: 0 }, traitCount: { A: 0, B: 0 }, summonSeq: Math.max(startSummons.A, startSummons.B), pending: null,
     active: null, activeKind: null, winner: null, log: ['バトル開始!'],
@@ -474,6 +479,7 @@ function checkCond(state, unit, c) {
     const base = (x) => x.charDef?.stats?.spd ?? x.spd
     if (!own.includes(unit) || own.some((x) => base(x) < base(unit))) return false
   }
+  if (c.evolveTotal != null && (state.evolveCount?.[unit.team] || 0) < c.evolveTotal) return false // このバトル中に、自分のフォロワーが進化した回数が N 以上
   if (c.crests != null && state.crests[unit.team].length < c.crests) return false
   if (c.combo != null && comboOf(state, unit) < c.combo) return false // コンボ: 味方の特性が使われた回数
   if (c.enteredOthers) { // このバトル中に場に出た、自分の他の『名前』の数(これ自身は数えない)が N 以上: { name, atLeast }
@@ -2208,6 +2214,7 @@ function beginTurn(state, unit, opts) {
       return
     }
   }
+  checkSupport(state, unit, opts) // 【支援】: 支援フィールドのキャラが、条件を満たしたら【直接召喚】される
   fireCrests(state, unit.team, 'turnStart', unit, opts) // クレストの【(持ち主の)ターン開始時】: カウントダウンを進める前に働く(カウントダウン_2なら2回働く)
   for (const crest of [...state.crests[unit.team]]) {
     if (crest.sourceUid === unit.uid) tickCrest(state, crest, opts)
@@ -2669,10 +2676,44 @@ function doAccelerate(state, actor, action, opts) {
 
 // 進化: EPを1つ使い、HPと攻撃力が+200、突進と同じ効果(進化したターンからスキルを使える)を得る
 const EVOLVE_BONUS = 200 // 進化で増える攻撃力・体力
+// 【支援】: 支援フィールドのキャラ(まだ場にいない)の、直接召喚のきっかけ。passives の trigger: 'support' に書く
+//   when: 'slowestTurnStart' = 自分の場の元の速度最小のキャラクターのターン開始時(省略時は、自分のキャラのターン開始時すべて)
+//   condition: 通常の条件(evolveTotal など)
+function checkSupport(state, unit, opts) {
+  if (unit.isAmulet || unit.field !== 'main') return
+  for (const def of [...(state.support?.[unit.team] || [])]) {
+    const p = (def.passives || []).find((x) => x && x.trigger === 'support')
+    if (!p) continue
+    const c = { ...(p.condition || {}), ...(p.when === 'slowestTurnStart' ? { lowestBaseSpd: true } : {}) }
+    if (!checkCond(state, unit, c)) continue
+    directSummon(state, unit.team, def, opts)
+  }
+}
+
+// 【直接召喚】: 支援フィールドのキャラを、場に出す(場が満員(キャラ5体)のときは出せず、支援フィールドに残る)
+function directSummon(state, team, def, opts) {
+  const mains = state.units.filter((u) => u.alive && u.team === team && u.field === 'main' && !u.isAmulet)
+  if (mains.length >= 5) { state.log.push(`場が満員で、${def.name}は【直接召喚】できなかった`); return null }
+  state.support[team] = state.support[team].filter((d) => d !== def)
+  const idx = state.units.filter((u) => u.team === team && u.field === 'main').length
+  const u = makeUnit(def, team, idx, 'main')
+  applyClassTrait(u, state.classTrait?.[team])
+  u.directSummoned = true
+  state.units.push(u)
+  noteEntered(state, u)
+  state.log.push(`${def.name}が【直接召喚】された`)
+  emit(state, 'summon', { target: u.uid, name: def.name, team, direct: true })
+  recalc(state)
+  fire(state, 'directSummon', u, { opts })
+  afterEnter(state, u)
+  return u
+}
+
 function doEvolve(state, actor, opts, free = false) { // free: 能力の効果で進化する(EPは使わない。死亡の処理は、呼び出し元がまとめて行う)
   noteAbility(state, '進化', actor.name, '', '攻撃力・体力+200、【突進】を得る。', actor.team) // 能力の表示は、数値が変わる前の盤面で出す(演出の前に強くならないように)
   if (!free) state.ep[actor.team] -= 1
   actor.evolved = true
+  if (!actor.isAmulet) state.evolveCount[actor.team] = (state.evolveCount[actor.team] || 0) + 1
   actor.maxHp += EVOLVE_BONUS
   actor.hp += EVOLVE_BONUS
   actor.buffs.push({ stat: 'atk', pct: 0, flat: EVOLVE_BONUS, turns: null })
@@ -2839,3 +2880,4 @@ export function addGhosts(state, mode) {
   return state
 }
 export { fire as fireTrigger } // テスト用: きっかけ(trigger)を直接働かせる
+export const beginTurnForTest = (state, unit, opts = {}) => beginTurn(state, unit, opts) // テスト用: 指定のユニットのターン開始の処理を直接呼ぶ
