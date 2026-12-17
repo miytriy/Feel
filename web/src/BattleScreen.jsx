@@ -1558,6 +1558,7 @@ function groupEnd(events, i) {
     const boostT = n.type === 'buff' || n.type === 'keyword' || n.type === 'av' || swapBuff // 強化・能力付与は、同じ相手に重なってもひとまとめ
     if (!finisher && !boostT && seen.has(n.target)) break
     if ((e.type === 'damage' || e.type === 'block') && !finisher && (n.src !== e.src || n.means !== e.means)) break
+    if (e.seq || n.seq) break // ランダム1体への連続攻撃は、1回ずつ区切る(同じ相手に当たらなくても、まとめない)
     seen.add(n.target)
     j += 1
   }
@@ -1692,6 +1693,7 @@ const SWAP_APPLY_MS = 300 // 攻撃力・体力の入れ替え(SwapFx): 青と�
 const BUFF_APPLY_MS = 50 // 強化の演出(BuffFx)で、カード全体が白く光る時(動画: 光ると同時に数字が変わる)。グループの始まりから数える
 const LIGHT_FX = new Set(['heal', 'buff', 'keyword', 'countdown']) // 重ねて流してよい軽い演出
 const LIGHT_RATIO = 0.4
+const SEQ_HIT_MS = 300 // ランダムN回攻撃の1回ごとの間隔(ms)。数字・演出は、次の回に進んでも続く
 const HIT_RATIO = 0.5 // 攻撃・被弾(ダメージだけのまとまり)は、数字が出きる前に次へ進む。演出は最後まで続く
 const ABILITY_LIGHT_RATIO = 0.3 // 能力の表示のすぐあとの強化(動画のルミナスナイト → ギルダリアの間 約0.42秒)
 const ABILITY_DMG_RATIO = 0.55 // 能力の表示のすぐあとのダメージ(動画: 旗の光 → 次の周まで約0.65秒)
@@ -2001,12 +2003,13 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     // 能力(常時・攻撃時など)の表示のすぐあとに続く強化・ダメージは、動画のテンポに合わせて早めに次へ進む(旗の光 → 約0.42秒後に次の旗 / 約0.65秒後に次の周)
     const dmgOnly = grp.every((x) => x.type === 'damage') // ダメージだけのまとまり(破壊・消滅・必殺をふくむものは、全部の長さを見せる)
     const skillHit = play.i > 0 && ['attack', 'finisher'].includes(play.events[play.i - 1].type) // スキル攻撃(攻撃の宣言のあと)のダメージだけ。能力のダメージは、下の afterAbility
+    const seqHit = overlapOn && grp[0].seq && grp.every((x) => x.type === 'damage') // ランダム1体への連続攻撃: 1回ずつ、トン・トン・トンのテンポで次へ(倒れる相手がいる回は、破壊を見せるため全部の長さ)
     const afterAbility = play.i > 0 && play.events[play.i - 1].type === 'ability'
     const ratio = afterAbility ? (light ? ABILITY_LIGHT_RATIO : grp.every((x) => x.type === 'damage') ? ABILITY_DMG_RATIO : LIGHT_RATIO) : LIGHT_RATIO
     const gE = groupEnd(play.events, play.i); const nx = play.events[gE + 1]; const pv = play.events[play.i - 1]
     const repeatFlag = afterAbility && pv.flag && pv.uid && nx && nx.type === 'ability' && nx.flag && nx.uid === pv.uid // 同じ能力が続けて働くとき(マーズの【常時】3回)は、強化の終わりを待たず、次の回を約0.16秒後に重ねる(動画)
     const toSwap = grp[0].type === 'ability' && nx && nx.type === 'swap' // 能力の表示(緑旗が光る)のすぐあとの入れ替えは、待たずにすぐ流す(11/30)
-    const t = setTimeout(() => setPlay((p) => (p ? { ...p, i: groupEnd(p.events, p.i) + 1 } : p)), toSwap ? 0 : repeatFlag ? Math.round(REPEAT_FLAG_MS * mult) : light ? Math.round(full * ratio) : afterAbility && ratio !== LIGHT_RATIO ? Math.round(full * ratio) : dmgOnly && skillHit && overlapOn ? Math.round(full * HIT_RATIO) : full)
+    const t = setTimeout(() => setPlay((p) => (p ? { ...p, i: groupEnd(p.events, p.i) + 1 } : p)), toSwap ? 0 : repeatFlag ? Math.round(REPEAT_FLAG_MS * mult) : light ? Math.round(full * ratio) : afterAbility && ratio !== LIGHT_RATIO ? Math.round(full * ratio) : seqHit ? Math.round(SEQ_HIT_MS * mult) : dmgOnly && skillHit && overlapOn ? Math.round(full * HIT_RATIO) : full)
     return () => clearTimeout(t)
   }, [play, mult, logOpen, intro, startFx])
 
@@ -2438,7 +2441,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       const parts = []
       if (fin.length) parts.push({ text: `${fin.reduce((a, x) => a + x.amount, 0)}`, dmgType: 'finisher' }) // 必殺の数字: 「必殺」の文字は付けない(紫で分かる)
       if (main.length) parts.push({ text: `${main.reduce((a, x) => a + x.amount, 0)}${crit ? '!!' : ''}`, dmgType: main[0].dmgType || 'physical' })
-      return { kind: 'damage', text: parts.map((x) => x.text).join(' '), crit, parts, finisher: fin.length > 0 || allDmg.some((x) => x.means === '必殺'), hasMain: main.length > 0 || allDmg.some((x) => x.means !== '必殺') } // 数字を出さないときも、演出(鎌・光)は出す
+      return { kind: 'damage', text: parts.map((x) => x.text).join(' '), crit, parts, seq: allDmg.some((x) => x.seq), finisher: fin.length > 0 || allDmg.some((x) => x.means === '必殺'), hasMain: main.length > 0 || allDmg.some((x) => x.means !== '必殺') } // 数字を出さないときも、演出(鎌・光)は出す
     }
     if (ev.type === 'buff' || (ev.type === 'swap' && mine.some((x) => x.type === 'buff'))) { // 強化: ステータスは文字ではなくアイコンで見せる(アイコンがないステータスだけ、文字のまま)
       const bs = mine.filter((x) => x.type === 'buff')
@@ -2506,7 +2509,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     let f = fxFor(u.uid); let tk = play ? play.i : 0
     if (overlapOn) {
       const now = Date.now()
-      if (f && LIGHT_FX.has(f.kind) && !f.die) lingerRef.current[u.uid] = { fx: f, tick: tk, until: now + (EVENT_MS[f.kind] ?? 800) * mult }
+      if (f && (LIGHT_FX.has(f.kind) || (f.kind === 'damage' && f.seq)) && !f.die) lingerRef.current[u.uid] = { fx: f, tick: tk, until: now + (EVENT_MS[f.kind] ?? 800) * mult } // 1回ずつ区切った攻撃(seq)の数字も、次の1回へ進んだあと、本来の長さまで続ける
       else if (f) delete lingerRef.current[u.uid]
       else { const L = lingerRef.current[u.uid]; if (L && L.until > now && u.alive) { f = L.fx; tk = L.tick } else if (L) delete lingerRef.current[u.uid] }
     }

@@ -44,6 +44,7 @@ for (const [round, expect] of [[20, true], [3, false]]) {
   const f = x.units.find((u) => u.team === 'B'); const lost = f.maxHp - f.hp
   console.log('round', round, 'gauge', x.round + x.traitCount.A, 'foe lost', lost)
   if (expect) assert.ok(lost >= 5 * 200 * 0.6 && lost <= 5 * 200 * 2, '200ダメージ×5回')
+  if (expect) assert.ok(x.events.filter((ev) => ev.type === 'damage' && ev.seq).length >= 5, 'ランダム5回は、1回ずつ区切る印(seq)が付く')
   else assert.equal(lost, 0, 'ゲージ15未満では働かない')
 }
 console.log('OK')

@@ -673,7 +673,7 @@ function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'p
   }
   dealDamage(target, amount, isTrue, dmgType)
   if (!target.alive) target.killedBy = source.uid
-  emit(state, 'damage', { src: source.uid, target: target.uid, amount: Math.round(amount), means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType })
+  emit(state, 'damage', { src: source.uid, target: target.uid, amount: Math.round(amount), means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType, ...(state.hitSeq ? { seq: true } : null) })
   seasonNightmareHit(state, source, target, amount) // シーズン補正②(ナイトメア)
   if (target.alive && amount > 0 && !state.noSurvive) surviveHit(state, target, source)
   return amount
@@ -1694,7 +1694,9 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           const skill = { stat: e.stat || 'atk', mult: ar * (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1), add: ar * ((e.split && (e.add != null || e.perCrest != null) ? ((e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) / splitN : (e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e)), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
           // スペルはプレイヤーの能力: ユニットが与えたダメージではない(そのユニットのクリティカル・与ダメ増減・クラス特性・潜伏・撃破の記録は関係しない)
           const { damage } = calcDamage(ctx.spell ? SPELL_DEALER : source, t, skill, ctx.opts)
+          state.hitSeq = TARGETS[e.target]?.pick === 'random' || e.repGroup != null // ランダム1体への攻撃や「N回行う」は、画面で1回ずつ区切って見せる(トン・トン・トンのテンポ)
           const dealt = applyDamage(state, source, t, damage, skill.type === 'true', skill.type)
+          state.hitSeq = false
           if (ctx.spell) { if (!t.alive) t.killedBy = null } else loseStealth(source) // 能力でダメージを与えたら潜伏を失う(スペルは失わない)
           if (dealt > 0) state.log.push(ctx.spell ? `スペルで${t.name}に${Math.round(dealt)}ダメージ` : `${source.name}の効果で${t.name}に${Math.round(dealt)}ダメージ`)
           if (e.destroyIfSummon && t.alive && t.field === 'summon' && !abilityProof(t)) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) } // ターゲットが召喚物だったときは、それを破壊する
