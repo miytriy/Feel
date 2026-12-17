@@ -1,3 +1,4 @@
+import { sfx } from './sfx.js'
 import { getGrowthMode, setGrowthMode } from './growthStore.js'
 import { getAllCharsToken, enableAllChars, clearAllChars } from './api.js'
 import { loadSeasonOverride, saveSeasonOverride, seasonAllowed, SEASON_CLASSES } from './seasonOverride.js'
@@ -119,6 +120,8 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
         { type: 'choice', label: '操作パネルで盤面が隠れるとき、フィールドのユニットを小さくして画面に収める(スマホ・小さいPC)', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.fitField === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, fitField: k === 'on' }) },
         { type: 'choice', label: 'ユニットの行動手段がひとつも無いとき、自動でターンを終了する', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.autoEnd === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, autoEnd: k === 'on' }) },
         { type: 'choice', label: '軽い演出(回復・強化・カウントダウンなど)は、終わるのを待たずに次の演出を流す(試験)', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.overlap === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, overlap: k === 'on' }) },
+        { type: 'choice', label: '効果音(攻撃・スペル・回復・破壊など)', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.sound === false ? 'off' : 'on', onPick: (k) => { onChange({ ...settings, sound: k === 'on' }); if (k === 'on') setTimeout(() => sfx('hit'), 250) } },
+        { type: 'choice', label: '効果音の大きさ', options: [{ key: '0.3', label: '小' }, { key: '0.6', label: '中' }, { key: '1', label: '大' }], value: String(settings.volume ?? 0.6) === '1' ? '1' : (settings.volume ?? 0.6) <= 0.3 ? '0.3' : '0.6', onPick: (k) => { onChange({ ...settings, volume: Number(k) }); setTimeout(() => sfx('hit'), 250) } },
         { type: 'allchars', label: 'カジュアルで全キャラを使う(マスターパスワード)' },
         ...(unlockLevel >= 2 ? [
           { type: 'choice', label: '自分のユニットのレベル(最高権限)', options: [{ key: 'normal', label: '育てたレベル' }, { key: 'max', label: '最高レベル(Lv50)に合わせる' }], value: gmode.maxMine ? 'max' : 'normal', onPick: (k) => pickGmode({ ...gmode, maxMine: k === 'max' }) },

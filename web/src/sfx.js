@@ -1,0 +1,138 @@
+// Feel - 効果音(Web Audio で、その場で合成する。音声ファイルは使わない = 読み込みゼロ・通信なし)
+// 使い方: sfx('hit') / sfxForEvents(events) / sfxResult(true|false)。設定の「効果音」がオフ、または音量0なら、何も鳴らさない。
+// 音の大きさ・オン/オフは settings.js の sound / volume(0〜1)。ブラウザの決まりで、最初の操作(タップ・キー)のあとから鳴る。
+import { loadSettings } from './settings.js'
+
+let ctx = null
+let master = null
+let noiseBuf = null
+let cfg = { at: 0, on: true, vol: 0.6 }
+
+function config() {
+  const now = Date.now()
+  if (now - cfg.at > 800) {
+    try { const s = loadSettings(); cfg = { at: now, on: s.sound !== false, vol: typeof s.volume === 'number' ? s.volume : 0.6 } } catch { cfg = { ...cfg, at: now } }
+  }
+  return cfg
+}
+
+function ensure() {
+  if (typeof window === 'undefined') return null
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext
+    if (!AC) return null
+    try {
+      ctx = new AC({ latencyHint: 'interactive' })
+      master = ctx.createGain()
+      const comp = ctx.createDynamicsCompressor() // 重なっても音割れしないように
+      master.connect(comp); comp.connect(ctx.destination)
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
+      const d = noiseBuf.getChannelData(0)
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    } catch { ctx = null; return null }
+  }
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+  return ctx
+}
+
+// 最初の操作で、音を出せる状態にする(スマホ・ブラウザの決まり)
+if (typeof window !== 'undefined') {
+  const unlock = () => { ensure() }
+  for (const ev of ['pointerdown', 'touchstart', 'keydown']) window.addEventListener(ev, unlock, { passive: true })
+}
+
+// ---- 部品 ----
+function tone(t, { f, to, type = 'sine', dur = 0.15, vol = 0.3, a = 0.004 }) {
+  const o = ctx.createOscillator(); const g = ctx.createGain()
+  o.type = type
+  o.frequency.setValueAtTime(f, t)
+  if (to) o.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + dur)
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.linearRampToValueAtTime(vol, t + a)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  o.connect(g); g.connect(master)
+  o.start(t); o.stop(t + dur + 0.03)
+}
+function noise(t, { dur = 0.12, vol = 0.25, type = 'bandpass', f = 1000, to, q = 1, a = 0.003 }) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true
+  const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q
+  fl.frequency.setValueAtTime(f, t)
+  if (to) fl.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur)
+  const g = ctx.createGain()
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.linearRampToValueAtTime(vol, t + a)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
+  s.connect(fl); fl.connect(g); g.connect(master)
+  s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.03)
+}
+const arp = (t, notes, gap, o) => notes.forEach((f, i) => tone(t + i * gap, { f, ...o }))
+
+// ---- 音の一覧(名前 → 鳴らし方) ----
+const SOUNDS = {
+  swing: (t) => { noise(t, { dur: 0.16, vol: 0.22, f: 500, to: 3200, q: 0.8, a: 0.02 }); tone(t, { f: 300, to: 700, type: 'triangle', dur: 0.14, vol: 0.05 }) }, // 攻撃の宣言: ヒュッ
+  hit: (t, p = 1) => { tone(t, { f: 190, to: 55, dur: 0.14, vol: 0.5 * p }); noise(t, { dur: 0.07, vol: 0.32 * p, type: 'highpass', f: 1600, q: 0.7 }); noise(t, { dur: 0.1, vol: 0.2 * p, f: 700, q: 0.9 }) }, // 物理: ドスッ
+  hitMagic: (t, p = 1) => { tone(t, { f: 700, to: 1500, type: 'triangle', dur: 0.14, vol: 0.28 * p }); tone(t + 0.02, { f: 1760, to: 1100, dur: 0.22, vol: 0.16 * p }); noise(t, { dur: 0.12, vol: 0.12 * p, f: 3000, to: 900, q: 2 }) }, // 魔法: ビシュッ
+  hitTrue: (t, p = 1) => { tone(t, { f: 1318, type: 'square', dur: 0.1, vol: 0.12 * p }); tone(t, { f: 880, dur: 0.3, vol: 0.22 * p }); tone(t, { f: 160, to: 70, dur: 0.12, vol: 0.35 * p }); noise(t, { dur: 0.08, vol: 0.2 * p, type: 'highpass', f: 2500 }) }, // 確定: キィン
+  hitFinisher: (t) => { tone(t, { f: 95, to: 32, dur: 0.6, vol: 0.7 }); tone(t, { f: 220, to: 70, type: 'sawtooth', dur: 0.35, vol: 0.18 }); noise(t, { dur: 0.45, vol: 0.4, type: 'lowpass', f: 4000, to: 150, q: 0.6 }); tone(t + 0.02, { f: 2200, to: 400, dur: 0.2, vol: 0.12 }) }, // 必殺: ドォン
+  crit: (t) => { tone(t, { f: 2400, to: 1200, type: 'square', dur: 0.08, vol: 0.12 }); noise(t, { dur: 0.05, vol: 0.25, type: 'highpass', f: 4000 }) }, // クリティカルの上乗せ
+  block: (t) => { tone(t, { f: 1480, dur: 0.35, vol: 0.2 }); tone(t, { f: 2230, dur: 0.25, vol: 0.12 }); tone(t, { f: 3100, dur: 0.15, vol: 0.06 }); noise(t, { dur: 0.05, vol: 0.2, type: 'highpass', f: 3000 }) }, // バリア: カキーン
+  heal: (t) => arp(t, [523, 659, 784, 1047], 0.075, { dur: 0.3, vol: 0.13 }), // 回復: ポロロン
+  buff: (t) => { tone(t, { f: 392, to: 784, type: 'triangle', dur: 0.28, vol: 0.18 }); tone(t + 0.1, { f: 784, to: 1175, dur: 0.25, vol: 0.1 }) }, // 強化: シュイン↑
+  debuff: (t) => { tone(t, { f: 600, to: 220, type: 'triangle', dur: 0.28, vol: 0.18 }) },
+  keyword: (t) => { tone(t, { f: 988, dur: 0.12, vol: 0.14 }); tone(t + 0.07, { f: 1319, dur: 0.16, vol: 0.1 }) }, // 能力付与: ピロン
+  summon: (t) => { noise(t, { dur: 0.3, vol: 0.18, f: 300, to: 2500, q: 1.2, a: 0.05 }); tone(t, { f: 180, to: 520, type: 'triangle', dur: 0.28, vol: 0.2 }); arp(t + 0.18, [1319, 1760], 0.06, { dur: 0.2, vol: 0.08 }) }, // 召喚: ブォン・キラッ
+  evolveReady: (t) => arp(t, [1047, 1319], 0.12, { dur: 0.4, vol: 0.12 }),
+  evolve: (t) => { tone(t, { f: 160, to: 1500, type: 'sawtooth', dur: 0.7, vol: 0.1 }); noise(t, { dur: 0.7, vol: 0.16, f: 400, to: 5000, q: 0.9, a: 0.1 }); arp(t + 0.55, [1568, 2093, 2637], 0.07, { dur: 0.6, vol: 0.12 }) }, // 進化: 光が満ちて、キラキラ
+  destroy: (t) => { noise(t, { dur: 0.55, vol: 0.38, type: 'lowpass', f: 2400, to: 160, q: 0.7 }); tone(t, { f: 130, to: 38, dur: 0.5, vol: 0.5 }); noise(t + 0.12, { dur: 0.25, vol: 0.14, type: 'highpass', f: 2000 }) }, // 破壊: ガラガラッ
+  vanish: (t) => { tone(t, { f: 2000, to: 180, type: 'sawtooth', dur: 0.4, vol: 0.1 }); noise(t, { dur: 0.45, vol: 0.18, f: 2800, to: 500, q: 3 }); arp(t + 0.12, [2093, 1568, 1175], 0.07, { dur: 0.25, vol: 0.07 }) }, // 消滅: ビリビリ・スゥッ
+  countdown: (t) => { tone(t, { f: 880, dur: 0.06, vol: 0.14 }); tone(t + 0.09, { f: 660, dur: 0.1, vol: 0.12 }) }, // カウントダウン: チッ・コッ
+  swap: (t) => { tone(t, { f: 480, to: 900, type: 'triangle', dur: 0.14, vol: 0.14 }); tone(t + 0.14, { f: 900, to: 480, type: 'triangle', dur: 0.16, vol: 0.14 }); noise(t, { dur: 0.3, vol: 0.08, f: 1500, q: 1 }) },
+  merge: (t) => { tone(t, { f: 120, to: 60, dur: 0.18, vol: 0.4 }); tone(t + 0.04, { f: 1175, dur: 0.3, vol: 0.12 }) },
+  spell: (t) => { noise(t, { dur: 0.32, vol: 0.12, f: 1200, to: 6000, q: 2, a: 0.04 }); tone(t, { f: 523, to: 1568, type: 'triangle', dur: 0.32, vol: 0.18 }); arp(t + 0.16, [1568, 2093, 2637], 0.06, { dur: 0.35, vol: 0.1 }) }, // スペル発動: シャララーン
+  ability: (t) => { tone(t, { f: 740, dur: 0.07, vol: 0.06 }) }, // 能力の表示: ごく小さなポッ
+  turn: (t) => { tone(t, { f: 440, dur: 0.08, vol: 0.07 }); tone(t + 0.06, { f: 660, dur: 0.1, vol: 0.06 }) },
+  win: (t) => arp(t, [523, 659, 784, 1047, 1319], 0.11, { dur: 0.5, vol: 0.18, type: 'triangle' }),
+  lose: (t) => arp(t, [392, 349, 311, 262], 0.2, { dur: 0.6, vol: 0.16, type: 'triangle' }),
+}
+
+export function sfx(name, delay = 0, arg) {
+  const c = config()
+  if (!c.on || c.vol <= 0) return
+  const fn = SOUNDS[name]; if (!fn || !ensure()) return
+  try { master.gain.value = c.vol; fn(ctx.currentTime + 0.005 + delay, arg) } catch { /* 音が出せなくても、ゲームは続ける */ }
+}
+
+// 再生の1つのまとまり(同時に流れる出来事)に合う音を鳴らす。同じ音は1回にまとめ、攻撃が複数なら少しずらして重ねる(最大4つ)
+export function sfxForEvents(grp) {
+  if (!grp || !grp.length) return
+  const dmg = grp.filter((e) => e.type === 'damage' && !e.noNum)
+  const seen = new Set()
+  const once = (k, d = 0, a) => { if (!seen.has(k)) { seen.add(k); sfx(k, d, a) } }
+  dmg.slice(0, 4).forEach((e, i) => {
+    const d = i * 0.05; const p = 1 - i * 0.12
+    if (e.means === '必殺' || e.dmgType === 'finisher') { sfx('hitFinisher', d); return }
+    sfx(e.dmgType === 'magic' ? 'hitMagic' : e.dmgType === 'true' ? 'hitTrue' : 'hit', d, p)
+    if (e.crit && i === 0) sfx('crit', d + 0.02)
+  })
+  for (const e of grp) {
+    switch (e.type) {
+      case 'attack': once('swing'); break
+      case 'block': once('block'); break
+      case 'heal': once('heal'); break
+      case 'buff': once(/-\d/.test(e.text || '') ? 'debuff' : 'buff'); break
+      case 'keyword': once('keyword'); break
+      case 'summon': once('summon'); break
+      case 'evolve': once('evolve'); break
+      case 'evolveReady': once('evolveReady'); break
+      case 'destroy': once('destroy', dmg.length ? 0.08 : 0); break
+      case 'vanish': once('vanish'); break
+      case 'countdown': once('countdown'); break
+      case 'swap': once('swap'); break
+      case 'merge': once('merge'); break
+      case 'ability': once(e.kind === 'スペル' ? 'spell' : 'ability'); break
+      case 'turn': once('turn'); break
+      default: break
+    }
+  }
+}
+export const sfxResult = (win) => sfx(win ? 'win' : 'lose')

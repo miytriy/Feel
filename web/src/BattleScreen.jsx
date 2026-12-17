@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useId } from
 import { seasonOpts } from './seasonOverride.js'
 import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
+import { sfxForEvents, sfxResult } from './sfx.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
 import { actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, isActiveTrait, activeText, fusionFor, spellCostOf } from './battle/engine.js'
@@ -1993,6 +1994,22 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const t = setTimeout(() => setBuffReady({ events, i }), grpEv.some((x) => x.type === 'swap') ? SWAP_APPLY_MS : BUFF_APPLY_MS)
     return () => clearTimeout(t)
   }, [play && play.events, play && play.i]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 効果音: 再生のまとまりが始まるたびに1回だけ鳴らす(演出と同じ区切り)。設定でオフにできる
+  const sfxRef = useRef(null)
+  useEffect(() => {
+    if (!play || logOpen || intro || startFx || play.i >= play.events.length) return
+    if (sfxRef.current && sfxRef.current.events === play.events && sfxRef.current.i === play.i) return // 設定画面や実況の開閉で、同じまとまりを2度鳴らさない
+    sfxRef.current = { events: play.events, i: play.i }
+    sfxForEvents(play.events.slice(play.i, groupEnd(play.events, play.i) + 1))
+  }, [play, logOpen, intro, startFx]) // eslint-disable-line react-hooks/exhaustive-deps
+  const resultSfx = useRef(false)
+  useEffect(() => {
+    if (!state || !state.winner) { resultSfx.current = false; return }
+    if (play || resultSfx.current) return // 最後の演出が終わってから鳴らす
+    resultSfx.current = true
+    const w = winnerView(state.winner)
+    if (w === 'A') sfxResult(true); else if (w === 'B') sfxResult(false)
+  }, [state && state.winner, !!play]) // eslint-disable-line react-hooks/exhaustive-deps
   // 再生を1つずつ進める
   useEffect(() => {
     if (!play || logOpen || intro || startFx) return // 戦闘実況を開いている間と、ステージ説明・戦闘開始の画面を出している間は、再生を止める
