@@ -61,6 +61,7 @@ export const KEYWORDS = {
   drain: { label: 'ドレイン', desc: 'スキルで与えたダメージと同じだけ自身を回復' },
   noDamage: { label: 'ダメージ0', desc: '受けるダメージを0にする(HPは減らない)' },
   barrier: { label: 'バリア', desc: '攻撃を一回0ダメージにして壊れる' },
+  noAttackChar: { label: 'キャラクターを攻撃できない', desc: 'スキルでキャラクターを攻撃できない(召喚物だけを攻撃できる)' },
   noAttackFollower: { label: 'フォロワーを攻撃できない', desc: 'スキルでフォロワー(キャラ・召喚物)を攻撃できない(攻撃できる相手がいないので、スキルを発動できない)' },
   silence: { label: 'スキル発動不可', desc: 'スキルを発動できない' },
   evidence: { label: '証拠', desc: '証拠を持つアミュレットをアクトすることで、最も近い味方1体の行動順が5%アップする。自分の場の証拠の数は合算され、これは相手の能力で選ばれない' },
@@ -451,6 +452,13 @@ const comboOf = (state, unit) => state.comboCount[unit.team] // コンボは、�
 function checkCond(state, unit, c) {
   if (!c) return true
   if (c.link != null && state.link[unit.team] < c.link) return false
+  if (c.summonedAtLeast != null && (state.summonedCount?.[unit.team] || 0) < c.summonedAtLeast) return false // 自分のフォロワーが召喚された回数が○回以上
+  if (c.allCharsHpBelow != null || c.notAllCharsHpBelow != null) { // 自分の場の生存キャラクターそれぞれのHPが○%未満(allCharsHpBelow)/ そうではない(notAllCharsHpBelow)
+    const pct = c.allCharsHpBelow ?? c.notAllCharsHpBelow
+    const own = state.units.filter((x) => x.alive && x.field === 'main' && !x.isAmulet && x.team === unit.team)
+    const all = own.every((x) => x.hp * 100 < pct * x.maxHp)
+    if (c.allCharsHpBelow != null ? !all : all) return false
+  }
   if (c.noAttack && state.atkTurn?.[unit.team] === state.turns) return false // このターン中に、自分のフォロワーが攻撃していない(スキルで攻撃したら、そのターンは「攻撃した」)
   if (c.selfTurn && state.active !== unit.uid) return false // 自身のターン(そのキャラ自身の行動中)
   if (c.allyTurn) { const au = state.units.find((x) => x.uid === state.active); if (!au || au.team !== unit.team) return false } // 味方のターン(自分のチームの、どのキャラの行動中でも)
@@ -864,6 +872,7 @@ const TARGETS = {
   enemyFieldRandom: { side: 'enemy', scope: 'unit', pick: 'random' },
   enemyOne: { side: 'enemy', scope: 'auto', pick: 'chosenRandom', enemyAuto: true, cand: 'mainAmulet' },
   enemyFieldOne: { side: 'enemy', scope: 'unit', pick: 'chosenRandom', pool: 'enemyUnits' },
+  fieldFollowerRandom: { side: 'field', scope: 'followerAll', pick: 'random' }, // 場のフォロワー(敵味方・キャラ + 召喚物)からランダム1体
   fieldFollowerOne: { side: 'field', scope: 'followerAll', pick: 'chosenRandom' }, // 場のフォロワー(敵味方・キャラ + 召喚物)から1体を選ぶ
   fieldOtherFollowerOne: { side: 'field', scope: 'followerAll', pick: 'chosenRandom', other: true }, // 場の他のフォロワー(自分以外)から1体を選ぶ
   allyFollowerOne: { side: 'ally', scope: 'follower', pick: 'chosenRandom' }, // 自分の場のフォロワー(キャラ + 召喚物)から1体を選ぶ
@@ -1161,6 +1170,7 @@ function summon(state, source, def, opts = {}) {
   applyClassTrait(u, state.classTrait?.[source.team])
   state.units.push(u)
   noteEntered(state, u)
+  if (!u.isAmulet) (state.summonedCount ||= { A: 0, B: 0 })[u.team] += 1 // 自分のフォロワーが召喚された回数(【支援】の条件 summonedAtLeast)
   emit(state, 'summon', { target: u.uid, name: def.name, team: u.team })
   if (evOlds.length) { // 新しい証拠アミュレットが出たら、古いものを消滅させ、その数をすべて新しいものにうつす
     let total = u.evidenceCount || 0
@@ -2060,7 +2070,7 @@ export function attackableTargets(state, actor) {
   if (hasKw(actor, 'noAttackFollower')) return [] // 「フォロワーを攻撃できない」: 攻撃できる相手(キャラ・召喚物はみなフォロワー)がいない
   // スキル攻撃は、相手の場のキャラと召喚物を選べる(アミュレットは選べない)
   const candidates = state.units.filter(
-    (u) => u.alive && u.team !== actor.team && !u.isAmulet && !u.stealth && !hasKw(u, 'intimidate')
+    (u) => u.alive && u.team !== actor.team && !u.isAmulet && !u.stealth && !hasKw(u, 'intimidate') && !(hasKw(actor, 'noAttackChar') && u.field === 'main')
   )
   const guards = candidates.filter((u) => hasKw(u, 'guard'))
   return guards.length ? guards : candidates
@@ -2710,6 +2720,11 @@ function directSummon(state, team, def, opts) {
   u.directSummoned = true
   state.log.push(`${def.name}が【直接召喚】された`)
   fire(state, 'directSummon', u, { opts })
+  const sp = (def.passives || []).find((x) => x && x.trigger === 'support')
+  if (sp?.effects?.length) { // 【支援】に書かれた効果は、直接召喚されたときに働く
+    noteAbility(state, passiveLabel(sp), u.name, '', sp.desc, u.team, sp.log || '')
+    runEffects(state, u, sp.effects, { opts })
+  }
   return u
 }
 
