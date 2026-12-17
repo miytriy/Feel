@@ -65,8 +65,27 @@ function noise(t, { dur = 0.12, vol = 0.25, type = 'bandpass', f = 1000, to, q =
   s.connect(fl); fl.connect(g); g.connect(master)
   s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.03)
 }
+// 折れ線の音量で鳴らす(pts = [[秒, 音量], ...])。参考動画の音量の山・谷を、そのまま写すため
+function shapedNoise(t, pts, { type = 'lowpass', f = 200, to, q = 0.7 }) {
+  const end = pts[pts.length - 1][0]
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true
+  const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q
+  fl.frequency.setValueAtTime(f, t); if (to) fl.frequency.linearRampToValueAtTime(to, t + end)
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t)
+  for (const [at, v] of pts) g.gain.linearRampToValueAtTime(Math.max(0.0001, v), t + at)
+  s.connect(fl); fl.connect(g); g.connect(master); s.start(t, Math.random() * 0.5); s.stop(t + end + 0.03)
+}
+function shapedTone(t, pts, { f, to, type = 'sine' }) {
+  const end = pts[pts.length - 1][0]
+  const o = ctx.createOscillator(); o.type = type
+  o.frequency.setValueAtTime(f, t); if (to) o.frequency.linearRampToValueAtTime(to, t + end)
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t)
+  for (const [at, v] of pts) g.gain.linearRampToValueAtTime(Math.max(0.0001, v), t + at)
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + end + 0.03)
+}
 const arp = (t, notes, gap, o) => notes.forEach((f, i) => tone(t + i * gap, { f, ...o }))
 
+const EVO_S = 1.3 // 進化の音の時間の伸ばし方(参考動画の進化は約0.75秒、ゲームの進化は約1.05秒)
 // ---- 音の一覧(名前 → 鳴らし方) ----
 const SOUNDS = {
   swing: (t) => { noise(t, { dur: 0.16, vol: 0.22, f: 500, to: 3200, q: 0.8, a: 0.02 }); tone(t, { f: 300, to: 700, type: 'triangle', dur: 0.14, vol: 0.05 }) }, // 攻撃の宣言: ヒュッ
@@ -82,7 +101,16 @@ const SOUNDS = {
   keyword: (t) => { tone(t, { f: 988, dur: 0.12, vol: 0.14 }); tone(t + 0.07, { f: 1319, dur: 0.16, vol: 0.1 }) }, // 能力付与: ピロン
   summon: (t) => { noise(t, { dur: 0.3, vol: 0.18, f: 300, to: 2500, q: 1.2, a: 0.05 }); tone(t, { f: 180, to: 520, type: 'triangle', dur: 0.28, vol: 0.2 }); arp(t + 0.18, [1319, 1760], 0.06, { dur: 0.2, vol: 0.08 }) }, // 召喚: ブォン・キラッ
   evolveReady: (t) => arp(t, [1047, 1319], 0.12, { dur: 0.4, vol: 0.12 }),
-  evolve: (t) => { tone(t, { f: 160, to: 1500, type: 'sawtooth', dur: 0.7, vol: 0.1 }); noise(t, { dur: 0.7, vol: 0.16, f: 400, to: 5000, q: 0.9, a: 0.1 }); arp(t + 0.55, [1568, 2093, 2637], 0.07, { dur: 0.6, vol: 0.12 }) }, // 進化: 光が満ちて、キラキラ
+  // 進化: 参考動画(進化の0〜0.75秒)の音を分析して作った。0.03〜0.1秒に全帯域の鋭い一撃(重心約3kHz)→ 0.25秒に低めの2つ目の山(光の球)→ 0.5秒まで下がりながら、低い響きとかすかなきらめきが残る(以降は別の動作の音なので使わない)
+  // 画面の進化(約1.05秒)に合わせて、時間を EVO_S 倍に伸ばして鳴らす
+  evolve: (t) => {
+    const S = EVO_S; const P = (pts) => pts.map(([a, v]) => [a * S, v])
+    shapedNoise(t, P([[0, 0.01], [0.04, 0.22], [0.075, 0.34], [0.15, 0.2], [0.22, 0.14], [0.26, 0.22], [0.34, 0.12], [0.5, 0.06], [0.75, 0.03], [0.9, 0.005]]), { type: 'bandpass', f: 3200, to: 1800, q: 0.55 }) // 一撃と、光の球
+    shapedNoise(t, P([[0, 0.01], [0.05, 0.2], [0.1, 0.16], [0.24, 0.12], [0.28, 0.2], [0.4, 0.1], [0.6, 0.05], [0.9, 0.005]]), { type: 'lowpass', f: 380, q: 0.7 }) // 低い響き
+    shapedTone(t, P([[0, 0.01], [0.05, 0.4], [0.2, 0.3], [0.32, 0.26], [0.5, 0.12], [0.9, 0.005]]), { f: 58, to: 50 }) // 土台の低音
+    shapedNoise(t + 0.3 * S, P([[0, 0.005], [0.06, 0.06], [0.2, 0.03], [0.4, 0.005]]), { type: 'highpass', f: 5500, q: 0.7 }) // 球が割れたあとの、きらめき
+    arp(t + 0.3 * S, [3136, 4186, 3520, 4699], 0.06 * S, { dur: 0.14, vol: 0.04 })
+  },
   destroy: (t) => { noise(t, { dur: 0.55, vol: 0.38, type: 'lowpass', f: 2400, to: 160, q: 0.7 }); tone(t, { f: 130, to: 38, dur: 0.5, vol: 0.5 }); noise(t + 0.12, { dur: 0.25, vol: 0.14, type: 'highpass', f: 2000 }) }, // 破壊: ガラガラッ
   vanish: (t) => { tone(t, { f: 2000, to: 180, type: 'sawtooth', dur: 0.4, vol: 0.1 }); noise(t, { dur: 0.45, vol: 0.18, f: 2800, to: 500, q: 3 }); arp(t + 0.12, [2093, 1568, 1175], 0.07, { dur: 0.25, vol: 0.07 }) }, // 消滅: ビリビリ・スゥッ
   countdown: (t) => { tone(t, { f: 880, dur: 0.06, vol: 0.14 }); tone(t + 0.09, { f: 660, dur: 0.1, vol: 0.12 }) }, // カウントダウン: チッ・コッ
