@@ -160,11 +160,9 @@ const SOUNDS = {
     const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
     out = bus
     try {
-      // 動画で測った2つの動き: ①音の強さが約0.04秒おきに4〜5dB揺れる(渦を巻くように波打つ) ②0.2〜0.5秒でだんだん暗くなる(高音が約12dB落ち、中音に落ち着く=真ん中にたどり着く)
-      const W = { hz: 23, depth: 0.65 }
-      shapedNoise(t, [[0, 0.01], [0.025, 0.3], [0.2, 0.3], [0.3, 0.18], [0.42, 0.07], [0.52, 0.004]], { type: 'lowpass', f: 15000, to: 3400, q: 0.6, pink: true, lfo: W }) // 暗くなっていく本体
-      shapedNoise(t, [[0, 0.01], [0.025, 0.17], [0.2, 0.17], [0.3, 0.09], [0.42, 0.03], [0.52, 0.004]], { type: 'bandpass', f: 3800, to: 2600, q: 0.9, pink: true, lfo: { hz: 31, depth: 0.65 } }) // 2.5〜5kHzの芯(だんだん下がる)
-      shapedNoise(t, [[0, 0.01], [0.025, 0.045], [0.22, 0.04], [0.35, 0.025], [0.5, 0.004]], { type: 'lowpass', f: 900, q: 0.5, pink: true }) // 下の厚み
+      shapedNoise(t, [[0, 0.01], [0.025, 0.2], [0.2, 0.2], [0.3, 0.12], [0.42, 0.045], [0.52, 0.004]], { type: 'bandpass', f: 3600, to: 3000, q: 0.9, pink: true }) // 芯(2.5〜5kHz)
+      shapedNoise(t, [[0, 0.01], [0.025, 0.075], [0.22, 0.065], [0.35, 0.04], [0.5, 0.004]], { type: 'lowpass', f: 1300, q: 0.5, pink: true }) // 全体の厚み
+      shapedNoise(t, [[0, 0.01], [0.03, 0.056], [0.2, 0.045], [0.32, 0.022], [0.4, 0.003]], { type: 'highpass', f: 9000, q: 0.5, pink: true }) // 高い砂ぼこり
     } finally { out = null }
   },
   evolve: (t) => {
