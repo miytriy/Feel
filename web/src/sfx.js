@@ -122,6 +122,17 @@ const SOUNDS = {
   // 進化「しゅわあーん」: 参考動画の0.8〜1.6秒(背景の音楽を引いて分析)から作った。0秒の最初の音は、別の音の余韻なので使わない。
   // ① 0〜0.05秒 低い「ドッ」(60〜100Hz)② 0.02〜0.35秒 「しゅわ」= 全帯域の風のような音。高い成分(4〜10kHz)が0.15秒にかけて強まり、そのあと先に消える ③ 0.1〜0.8秒 「あーん」= 約1.7kHzの澄んだ響きが、少し上がって落ち着き、ゆっくり消える(重心が4kHz → 1.8kHzへ下がる) ④ 0.2秒に低い「ボン」(80Hz)
   // 画面の進化(約1.05秒)に合わせて、時間を EVO_S 倍にして鳴らす
+  // 進化の最初の「シュッ」(何かが集まる演出の音)。参考動画の0.03〜0.5秒: いきなり立ち上がる広い帯域の雑音。
+  // 2.5〜5kHzがいちばん強く、約0.3秒そのまま続いて消える。後の「しゅわあーん」より約1.4倍大きい
+  evolveGather: (t) => {
+    const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
+    out = bus
+    try {
+      shapedNoise(t, [[0, 0.01], [0.012, 0.2], [0.2, 0.2], [0.3, 0.12], [0.42, 0.045], [0.52, 0.004]], { type: 'bandpass', f: 3600, to: 3000, q: 0.9 }) // 芯(2.5〜5kHz)
+      shapedNoise(t, [[0, 0.01], [0.012, 0.3], [0.22, 0.26], [0.35, 0.15], [0.5, 0.004]], { type: 'lowpass', f: 1300, q: 0.5 }) // 全体の厚み
+      shapedNoise(t, [[0, 0.01], [0.015, 0.025], [0.2, 0.02], [0.32, 0.01], [0.4, 0.003]], { type: 'highpass', f: 9000, q: 0.5 }) // 高い砂ぼこり
+    } finally { out = null }
+  },
   evolve: (t) => {
     const S = EVO_S; const P = (pts) => pts.map(([a, v]) => [a * S, v])
     // 乾いた音(dry)と、余韻(リバーブ)に送る音を、同じ部品から鳴らす。参考動画はぷつっと切れず、雑音の余韻が長く残るため
@@ -188,7 +199,7 @@ export function sfxForEvents(grp) {
       case 'buff': once(/-\d/.test(e.text || '') ? 'debuff' : 'buff'); break
       case 'keyword': once('keyword'); break
       case 'summon': once('summon'); break
-      case 'evolve': once('evolve', 0.7); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
+      case 'evolve': once('evolveGather'); once('evolve', 0.7); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
       case 'evolveReady': once('evolveReady'); break
       case 'destroy': once('destroy', dmg.length ? 0.08 : 0); break
       case 'vanish': once('vanish'); break
