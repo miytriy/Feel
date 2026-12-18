@@ -792,7 +792,8 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         // 進化のエフェクト(参考動画の再現。ユニットはひっくり返さない): ①虹色の波紋が広がり、細い光の筋が出る → ②白金の放射状の光が弾ける
         // → ③縁が金色に光る → ④白い光の球がユニットを包む → ⑤白い鎖状の輪が回って消える。質感は web/tools/bake-evolve.py で画像に焼き込み済み(動かすのは transform と opacity だけ)
         <span key={`evo-${tick}`} aria-hidden="true" data-testid="fx-evolve" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8 }}>
-          <span style={{ position: 'absolute', left: '50%', top: '50%', height: '280%', aspectRatio: '1', transform: 'translate(-50%, -50%)' }}>
+          <span style={{ position: 'absolute', left: '50%', top: '50%', height: '900%', aspectRatio: '1', borderRadius: '50%', transform: 'translate(-50%, -50%)', background: 'radial-gradient(circle, rgba(255,214,236,0.55) 0%, rgba(214,170,255,0.3) 38%, rgba(255,190,225,0.12) 62%, rgba(255,255,255,0) 100%)', opacity: 0, animation: 'feel-ev2-wash 0.7s ease-out 0s both', willChange: 'opacity' }} />
+          <span style={{ position: 'absolute', left: '50%', top: '50%', height: '480%', aspectRatio: '1', transform: 'translate(-50%, -50%)' }}>
             {EVO_RB.map(([d, o], n) => <span key={`rb${n}`} style={{ ...EVO_L, backgroundImage: EVO_IMG('rainbow'), opacity: 0, animation: `feel-ev2-rb 0.42s ease-out ${d}s both`, '--o': o }} />)}
             <span style={{ ...EVO_L, backgroundImage: EVO_IMG('rays'), opacity: 0, animation: 'feel-ev2-ray 0.6s ease-out 0.1s both' }} />
             <span style={{ ...EVO_L, backgroundImage: EVO_IMG('rays'), opacity: 0, animation: 'feel-ev2-burst 0.34s ease-out 0.52s both' }} />
