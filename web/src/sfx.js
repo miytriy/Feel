@@ -188,7 +188,7 @@ export function sfxForEvents(grp) {
       case 'buff': once(/-\d/.test(e.text || '') ? 'debuff' : 'buff'); break
       case 'keyword': once('keyword'); break
       case 'summon': once('summon'); break
-      case 'evolve': once('evolve'); break
+      case 'evolve': once('evolve', 0.7); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
       case 'evolveReady': once('evolveReady'); break
       case 'destroy': once('destroy', dmg.length ? 0.08 : 0); break
       case 'vanish': once('vanish'); break
