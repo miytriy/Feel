@@ -89,20 +89,14 @@ function noise(t, { dur = 0.12, vol = 0.25, type = 'bandpass', f = 1000, to, q =
   s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.03)
 }
 // 折れ線の音量で鳴らす(pts = [[秒, 音量], ...])。参考動画の音量の山・谷を、そのまま写すため
-function shapedNoise(t, pts, { type = 'lowpass', f = 200, to, q = 0.7, pink = false, lfo = null }) {
+function shapedNoise(t, pts, { type = 'lowpass', f = 200, to, q = 0.7, pink = false }) {
   const end = pts[pts.length - 1][0]
   const s = ctx.createBufferSource(); s.buffer = pink ? getPink() : noiseBuf; s.loop = true
   const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q
   fl.frequency.setValueAtTime(f, t); if (to) fl.frequency.linearRampToValueAtTime(to, t + end)
   const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t)
   for (const [at, v] of pts) g.gain.linearRampToValueAtTime(Math.max(0.0001, v), t + at)
-  if (lfo) { // 波打ち(振幅の細かい揺れ)。音量が (1-depth)〜1 の間を hz で上下する
-    const m = ctx.createGain(); m.gain.value = 1 - lfo.depth * 0.5
-    const o = ctx.createOscillator(); o.frequency.value = lfo.hz; const og = ctx.createGain(); og.gain.value = lfo.depth * 0.5
-    o.connect(og); og.connect(m.gain); o.start(t + Math.random() / lfo.hz); o.stop(t + end + 0.03)
-    s.connect(fl); fl.connect(g); g.connect(m); m.connect(out || master)
-  } else { s.connect(fl); fl.connect(g); g.connect(out || master) }
-  s.start(t, Math.random() * (pink ? 2.5 : 0.5)); s.stop(t + end + 0.03)
+  s.connect(fl); fl.connect(g); g.connect(out || master); s.start(t, Math.random() * (pink ? 2.5 : 0.5)); s.stop(t + end + 0.03)
 }
 function shapedTone(t, pts, { f, to, type = 'sine' }) {
   const end = pts[pts.length - 1][0]
