@@ -7,6 +7,8 @@ let ctx = null
 let master = null
 let noiseBuf = null
 let cfg = { at: 0, on: true, vol: 0.6 }
+let out = null // 部品のつなぎ先。ふつうは master。リバーブをかけたい音だけ、鳴らす間だけ差し替える
+let reverbIn = null
 
 function config() {
   const now = Date.now()
@@ -73,7 +75,7 @@ function shapedNoise(t, pts, { type = 'lowpass', f = 200, to, q = 0.7 }) {
   fl.frequency.setValueAtTime(f, t); if (to) fl.frequency.linearRampToValueAtTime(to, t + end)
   const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t)
   for (const [at, v] of pts) g.gain.linearRampToValueAtTime(Math.max(0.0001, v), t + at)
-  s.connect(fl); fl.connect(g); g.connect(master); s.start(t, Math.random() * 0.5); s.stop(t + end + 0.03)
+  s.connect(fl); fl.connect(g); g.connect(out || master); s.start(t, Math.random() * 0.5); s.stop(t + end + 0.03)
 }
 function shapedTone(t, pts, { f, to, type = 'sine' }) {
   const end = pts[pts.length - 1][0]
@@ -81,7 +83,23 @@ function shapedTone(t, pts, { f, to, type = 'sine' }) {
   o.frequency.setValueAtTime(f, t); if (to) o.frequency.linearRampToValueAtTime(to, t + end)
   const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t)
   for (const [at, v] of pts) g.gain.linearRampToValueAtTime(Math.max(0.0001, v), t + at)
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + end + 0.03)
+  o.connect(g); g.connect(out || master); o.start(t); o.stop(t + end + 0.03)
+}
+// 余韻(リバーブ)。減衰する雑音を「空間の響き」として使う。音がぷつっと切れて平らに聞こえるのを防ぐ
+function reverbBus() {
+  if (reverbIn) return reverbIn
+  const len = Math.floor(ctx.sampleRate * 1.1)
+  const ir = ctx.createBuffer(2, len, ctx.sampleRate)
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c)
+    for (let i = 0; i < len; i++) { const k = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2.6) * (1 - 0.5 * k) }
+  }
+  const cv = ctx.createConvolver(); cv.buffer = ir
+  const wet = ctx.createGain(); wet.gain.value = 0.55
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220 // 低い音まで響かせない
+  reverbIn = ctx.createGain()
+  reverbIn.connect(hp); hp.connect(cv); cv.connect(wet); wet.connect(master)
+  return reverbIn
 }
 const arp = (t, notes, gap, o) => notes.forEach((f, i) => tone(t + i * gap, { f, ...o }))
 
@@ -106,14 +124,30 @@ const SOUNDS = {
   // 画面の進化(約1.05秒)に合わせて、時間を EVO_S 倍にして鳴らす
   evolve: (t) => {
     const S = EVO_S; const P = (pts) => pts.map(([a, v]) => [a * S, v])
-    shapedTone(t, P([[0, 0.01], [0.015, 0.45], [0.07, 0.2], [0.14, 0.02]]), { f: 95, to: 55 }) // ① ドッ
-    shapedTone(t + 0.19 * S, P([[0, 0.01], [0.02, 0.34], [0.12, 0.14], [0.3, 0.005]]), { f: 85, to: 60 }) // ④ ボン
-    shapedNoise(t, P([[0, 0.005], [0.04, 0.14], [0.1, 0.3], [0.17, 0.2], [0.3, 0.07], [0.45, 0.01]]), { type: 'bandpass', f: 1500, to: 5200, q: 0.5 }) // ② しゅわ(明るくなっていく風の音)
-    shapedNoise(t, P([[0, 0.005], [0.05, 0.16], [0.14, 0.1], [0.3, 0.03], [0.4, 0.005]]), { type: 'lowpass', f: 600, q: 0.5 }) // ②の下の厚み
-    shapedNoise(t + 0.08 * S, P([[0, 0.005], [0.06, 0.1], [0.2, 0.05], [0.35, 0.005]]), { type: 'highpass', f: 6500, q: 0.6 }) // ②の高いきらめき(先に消える)
-    const ring = (det, vol) => shapedTone(t + 0.08 * S, P([[0, 0.002], [0.12, vol], [0.3, vol * 0.8], [0.55, vol * 0.35], [0.78, 0.002]]), { f: 1640 + det, to: 1720 + det }) // ③ あーん
-    ring(0, 0.1); ring(3.5, 0.07) // わずかにずらした2本を重ねて、ゆらぎ(うねり)を出す
-    shapedTone(t + 0.1 * S, P([[0, 0.002], [0.15, 0.03], [0.4, 0.02], [0.7, 0.002]]), { f: 3400, to: 3440 }) // 響きの倍音
+    // 乾いた音(dry)と、余韻(リバーブ)に送る音を、同じ部品から鳴らす。参考動画はぷつっと切れず、雑音の余韻が長く残るため
+    const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
+    out = bus
+    try {
+      shapedTone(t, P([[0, 0.01], [0.015, 0.4], [0.07, 0.18], [0.14, 0.02]]), { f: 95, to: 55 }) // ① ドッ
+      shapedTone(t + 0.19 * S, P([[0, 0.01], [0.02, 0.3], [0.12, 0.12], [0.3, 0.005]]), { f: 85, to: 60 }) // ④ ボン
+      shapedNoise(t, P([[0, 0.005], [0.04, 0.14], [0.1, 0.3], [0.17, 0.22], [0.3, 0.1], [0.5, 0.04], [0.75, 0.012], [0.95, 0.002]]), { type: 'bandpass', f: 1500, to: 5200, q: 0.5 }) // ② しゅわ(明るくなっていく風。ゆっくり消える)
+      shapedNoise(t + 0.02 * S, P([[0, 0.005], [0.1, 0.08], [0.22, 0.2], [0.3, 0.01]]), { type: 'bandpass', f: 900, to: 7200, q: 1.1 }) // ②の上へ駆け上がる「しゅっ」(参考動画の1.0〜1.1秒の上昇)
+      shapedNoise(t, P([[0, 0.005], [0.05, 0.16], [0.14, 0.1], [0.3, 0.04], [0.55, 0.015], [0.8, 0.002]]), { type: 'lowpass', f: 600, q: 0.5 }) // ②の下の厚み
+      shapedNoise(t + 0.08 * S, P([[0, 0.005], [0.06, 0.1], [0.2, 0.05], [0.4, 0.015], [0.55, 0.002]]), { type: 'highpass', f: 6500, q: 0.6 }) // ②の高いきらめき
+      // ③ あーん: 純音の線にならないよう、ゆらぎを持たせた3本を、雑音の中に埋めるように重ねる
+      const ring = (det, vol, lfo) => {
+        const T = t + 0.08 * S; const pts = P([[0, 0.002], [0.12, vol], [0.3, vol * 0.8], [0.55, vol * 0.4], [0.85, vol * 0.12], [1.05, 0.002]])
+        const o = ctx.createOscillator(); o.type = 'sine'
+        o.frequency.setValueAtTime(1640 + det, T); o.frequency.linearRampToValueAtTime(1720 + det, T + 1.05 * S)
+        const l = ctx.createOscillator(); const lg = ctx.createGain(); l.frequency.value = lfo; lg.gain.value = 9 // 細かい音程のゆれ(ビブラート)
+        l.connect(lg); lg.connect(o.frequency)
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, T)
+        for (const [at, v] of pts) g.gain.linearRampToValueAtTime(Math.max(0.0001, v), T + at)
+        o.connect(g); g.connect(out); o.start(T); l.start(T); o.stop(T + 1.08 * S); l.stop(T + 1.08 * S)
+      }
+      ring(0, 0.06, 5.2); ring(3.5, 0.042, 6.7); ring(-6, 0.025, 4.1)
+      shapedTone(t + 0.1 * S, P([[0, 0.002], [0.15, 0.012], [0.4, 0.008], [0.8, 0.002]]), { f: 3400, to: 3440 }) // 響きの倍音
+    } finally { out = null }
   },
   destroy: (t) => { noise(t, { dur: 0.55, vol: 0.38, type: 'lowpass', f: 2400, to: 160, q: 0.7 }); tone(t, { f: 130, to: 38, dur: 0.5, vol: 0.5 }); noise(t + 0.12, { dur: 0.25, vol: 0.14, type: 'highpass', f: 2000 }) }, // 破壊: ガラガラッ
   vanish: (t) => { tone(t, { f: 2000, to: 180, type: 'sawtooth', dur: 0.4, vol: 0.1 }); noise(t, { dur: 0.45, vol: 0.18, f: 2800, to: 500, q: 3 }); arp(t + 0.12, [2093, 1568, 1175], 0.07, { dur: 0.25, vol: 0.07 }) }, // 消滅: ビリビリ・スゥッ

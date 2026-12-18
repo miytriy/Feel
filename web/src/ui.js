@@ -169,7 +169,7 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-ev2-ray { 0% { opacity: 0; transform: scale(0.55) rotate(0deg); } 25% { opacity: 0.9; } 100% { opacity: 0; transform: scale(1.2) rotate(6deg); } }
     @keyframes feel-ev2-burst { 0% { opacity: 0; transform: scale(0.7); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.5); } }
     @keyframes feel-ev2-flash { 0% { opacity: 0; } 25% { opacity: 1; } 60% { opacity: 0.35; } 100% { opacity: 0; } }
-    @keyframes feel-ev2-rim { 0% { opacity: 0; } 20% { opacity: 0.95; } 55% { opacity: 0.7; } 100% { opacity: 0; } }
+    @keyframes feel-ev2-rim { 0% { opacity: 0; } 18% { opacity: 1; } 70% { opacity: 0.8; } 100% { opacity: 0; } }
     @keyframes feel-ev2-orb { 0% { opacity: 0; transform: scale(0.55); } 30% { opacity: 1; transform: scale(0.95); } 62% { opacity: 1; transform: scale(1.02); } 100% { opacity: 0; transform: scale(1.45); } }
     @keyframes feel-ev2-halo { 0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.7); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.7); } }
     @keyframes feel-ev2-chain { 0% { opacity: 0; transform: scale(1.1) rotate(-8deg); } 26% { opacity: 1; transform: scale(1.04) rotate(0deg); } 56% { opacity: 1; transform: scale(0.93) rotate(10deg); } 82% { opacity: 0.9; transform: scale(1.1) rotate(22deg); } 100% { opacity: 0; transform: scale(1.16) rotate(28deg); } }
