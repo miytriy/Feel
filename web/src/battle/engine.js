@@ -2623,6 +2623,7 @@ function doTrait(state, actor, action, opts) {
   if (trait.cooldown) trait.wait = trait.cooldown // 使ったあと、自分のターンが cooldown 回まわってくるまで使えない
   recalc(state)
   state.log.push(`${actor.name}の特性【${trait.name}】(MP${trait.cost})`)
+  if (actor.isAmulet && trait.id === 'act') emit(state, 'act', { target: actor.uid }) // アミュレットの【アクト】の演出・音(動画 12/19 222628)
   // 【エンハンス】は、上位を発動すると、下位(同じキャラの、コストが低いエンハンス)もすべて発動する(汎用の仕様)。下位 → 上位の順に効果を行い、下位も、このターンは使い済みにする
   const lowers = isEnhance(trait) ? actor.traits.filter((t) => isEnhance(t) && t.id !== trait.id && t.cost < trait.cost).sort((a, b) => a.cost - b.cost) : []
   // 左のログは1つにまとめる(下位 → 上位の順に、文をつなげる。発動したぶんだけ出る)

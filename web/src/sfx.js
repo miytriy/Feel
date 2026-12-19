@@ -299,6 +299,20 @@ const SOUNDS = {
       }
     } finally { out = null }
   },
+  // アミュレットの【アクト】(参考動画12/19 222628。「ピコン」がアクト音。0.38〜0.56秒の縦スジ=「ピラっ」は別の音なので入れない)。
+  // 動画の0.10秒に一瞬の広帯域の立ち上がり(「ピ」)。1.16kHzの澄んだ音が約0.7秒のこり、2.4k・5.9k・8.7k・12.4kの高い線が0.35秒ほどで消える。低音は0.45秒まで。
+  act: (t) => {
+    const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
+    out = bus
+    try {
+      shapedNoise(t, [[0, 0.003], [0.02, 0.1], [0.07, 0.075], [0.16, 0.04], [0.3, 0.012], [0.42, 0.002]], { type: 'bandpass', f: 2600, q: 0.4, pink: true }) // 立ち上がり(ピ)
+      shapedNoise(t, [[0, 0.003], [0.025, 0.05], [0.12, 0.034], [0.25, 0.016], [0.4, 0.002]], { type: 'lowpass', f: 450, q: 0.6, pink: true }) // 低音
+      shapedNoise(t, [[0, 0.002], [0.02, 0.028], [0.08, 0.02], [0.2, 0.006], [0.32, 0.001]], { type: 'highpass', f: 7500, q: 0.5, pink: true }) // きらめき
+      for (const [f, v, len] of [[1163, 0.022, 0.7], [2412, 0.02, 0.38], [5900, 0.012, 0.28], [8700, 0.008, 0.24], [12400, 0.006, 0.2]]) { // 「コン」の澄んだ響き
+        shapedTone(t, [[0, 0.002], [0.012, v], [len * 0.35, v * 0.55], [len, 0.002]], { f, to: f })
+      }
+    } finally { out = null }
+  },
   // アミュレットが1つに集まる(参考動画12/19 162050 の1.03〜1.8秒。消滅の青い輪が終わった直後、紫の光の柱が集まってふくらむところ)。
   // 動画の帯域別の音量に合わせて作った。低音(20〜150Hz)が約0.4秒続き、中〜高音は0.3秒ごろまで強く、そのあと約0.75秒かけて消える。
   // 途中(+0.27 / +0.47 / +0.6秒)に、上へ駆け上がる短いキラキラが3回ある
@@ -366,6 +380,7 @@ export function sfxForEvents(grp) {
       case 'evolve': once('evolveGather'); once('evolveCharge', 0.12); once('evolve', 0.7); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
       case 'evolveReady': once('evolveReady'); break
       case 'evidence': once('evidence', 0, e.amount); break
+      case 'act': once('act'); break
       case 'destroy': once('destroy', dmg.length ? 0.08 : 0); break
       case 'vanish': once('vanish'); break
       case 'countdown': once('countdown'); break
