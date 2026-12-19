@@ -134,7 +134,7 @@ function vocode(t, env) {
   for (let k = 0; k < g.length; k++) {
     const lo = edges[k], hi = edges[k + 1], fc = Math.sqrt(lo * hi)
     const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true
-    const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = fc; fl.Q.value = Math.min(12, fc / (hi - lo))
+    const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = fc; fl.Q.value = Math.min(4, fc / (hi - lo)) // 低い帯域で細くしすぎると、ゆっくりした強弱(うなり)が出て、別の音に聞こえる
     const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t)
     for (let i = 0; i < g[k].length; i++) gn.gain.linearRampToValueAtTime(Math.max(0.0001, g[k][i]), t + i * dt)
     gn.gain.linearRampToValueAtTime(0.0001, t + g[k].length * dt)
