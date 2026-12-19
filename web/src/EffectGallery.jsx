@@ -1,3 +1,4 @@
+import { sfx } from './sfx.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { C, FONT } from './ui.js'
 import { UnitCard, VANISH_SLOW } from './BattleScreen.jsx'
@@ -79,12 +80,20 @@ function Demo({ title, note, ms, make, tick }) {
   )
 }
 
+const SOUNDS_TEST = [['summon', '召喚 A(いま)'], ['summonB', '召喚 B つながる'], ['summonC', '召喚 C 登場感・余韻'], ['summonD', '召喚 D 低い太鼓'], ['evolve', '進化'], ['spell', 'スペル'], ['hit', '物理'], ['hitMagic', '魔法'], ['heal', '回復'], ['destroy', '破壊']]
+
 export default function EffectGallery() {
   const [tick, setTick] = useState(0)
   useEffect(() => { const t = setInterval(() => setTick((k) => k + 1), CYCLE); return () => clearInterval(t) }, [])
   return (
     <div>
       <p style={{ fontSize: 13, color: C.mute, lineHeight: 1.7, margin: '4px 0 10px' }}>戦闘画面と同じエフェクトを、繰り返し再生しています。【守護】【潜伏】などの能力の盤面エフェクトは、7-2 の動画を見てください。</p>
+      <div style={{ margin: '0 0 12px', padding: 10, border: `1px solid ${C.line || '#8884'}`, borderRadius: 10 }}>
+        <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 6 }}>効果音の試聴(タップで鳴る)</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {SOUNDS_TEST.map(([k, label]) => <button key={k} onClick={() => sfx(k)} style={{ padding: '8px 12px', fontSize: 13, borderRadius: 8, border: '1px solid #8886', background: 'transparent', color: 'inherit', cursor: 'pointer' }}>{label}</button>)}
+        </div>
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 10 }}>
         {LIST.map(([title, note, ms, make]) => <Demo key={title} title={title} note={note} ms={ms} make={make} tick={tick} />)}
       </div>

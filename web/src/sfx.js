@@ -150,6 +150,16 @@ function boom(t, env) {
     shapedTone(t, [[0, 0.0001], [0.015, 0.002 * a], [0.05, 0.6 * a], [0.1, a], [0.2, 0.85 * a], [0.35, 0.5 * a], [0.5, 0.25 * a], [0.65, 0.1 * a], [0.78, 0.0001]], { f: f * 1.03, to: f * 0.98 })
   }
 }
+// 余韻(リバーブ): 減っていく雑音を畳み込む
+let reverbNode = null
+function reverb() {
+  if (reverbNode) return reverbNode
+  const len = Math.round(ctx.sampleRate * 1.3), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / ctx.sampleRate * 3.6)
+  reverbNode = ctx.createConvolver(); reverbNode.buffer = buf
+  const wet = ctx.createGain(); wet.gain.value = 0.45; reverbNode.connect(wet); wet.connect(master)
+  return reverbNode
+}
 const arp = (t, notes, gap, o) => notes.forEach((f, i) => tone(t + i * gap, { f, ...o }))
 
 const EVO_S = 1 // 進化の音の時間の倍率(参考動画の進化音は約0.8秒。ゲームの進化は約1.05秒)
@@ -170,6 +180,23 @@ const SOUNDS = {
   // 動画の音は、広い帯域の雑音(0〜2kHzが中心)の上に、約210Hzを中心とした音程のある響き(65・129・258・345Hz)が0.42〜0.86秒まで続く。表(sfxdata.js)は、低・中・高の3帯域の滑らかな音量。合成音を書き出して動画と比べ、音量を合わせてある
   // 画面の召喚では、円盤ができて輪が広がり始める0.13秒ごろに、動画の0.335秒(一撃)が来るように鳴らす
   summon: (t0) => { boom(t0 + 0.115, SUMMON_ENV) },
+  // ---- 召喚音の試聴用(設定 → ルール → エフェクト一覧の「効果音の試聴」。どれが動画に近いかを選んで、採用する) ----
+  summonB: (t0) => { // つながる: 雑音がふくらんで、そのままドォーンへ(無音の立ち上がりを作らない)
+    noise(t0, { dur: 0.24, vol: 0.09, type: 'lowpass', f: 2600, to: 1400, q: 0.5, a: 0.2 })
+    boom(t0 + 0.115, SUMMON_ENV)
+  },
+  summonC: (t0) => { // 登場感: 音程のある響きを強め、余韻(リバーブ)と小さなきらめきを足す
+    const t = t0 + 0.115
+    boom(t, { ...SUMMON_ENV, tone: SUMMON_ENV.tone * 2.2, g: SUMMON_ENV.g.map((r, k) => r.map((v) => v * (k === 0 ? 0.6 : 0.55))) })
+    arp(t + 0.04, [1319, 1760, 2093], 0.05, { dur: 0.5, vol: 0.035 })
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 210; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12, t + 0.1); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9)
+    o.connect(g); g.connect(reverb()); o.start(t); o.stop(t + 0.95)
+  },
+  summonD: (t0) => { // 低い太鼓: 低い一発 + 短い風(音程のある響きは入れない)
+    const t = t0 + 0.13
+    shapedTone(t, [[0, 0.0001], [0.012, 0.3], [0.12, 0.18], [0.35, 0.05], [0.5, 0.0001]], { f: 120, to: 52 })
+    noise(t, { dur: 0.3, vol: 0.08, type: 'lowpass', f: 1800, to: 400, q: 0.6, a: 0.01 })
+  },
   evolveReady: (t) => arp(t, [1047, 1319], 0.12, { dur: 0.4, vol: 0.12 }),
   // 進化「しゅわあーん」: 参考動画の0.8〜1.6秒(背景の音楽を引いて分析)から作った。0秒の最初の音は、別の音の余韻なので使わない。
   // ① 0〜0.05秒 低い「ドッ」(60〜100Hz)② 0.02〜0.35秒 「しゅわ」= 全帯域の風のような音。高い成分(4〜10kHz)が0.15秒にかけて強まり、そのあと先に消える ③ 0.1〜0.8秒 「あーん」= 約1.7kHzの澄んだ響きが、少し上がって落ち着き、ゆっくり消える(重心が4kHz → 1.8kHzへ下がる) ④ 0.2秒に低い「ボン」(80Hz)
