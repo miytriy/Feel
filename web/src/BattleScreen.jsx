@@ -19,6 +19,7 @@ import { HealFx } from './HealFx.jsx'
 import BuffFx from './BuffFx.jsx'
 import SwapFx from './SwapFx.jsx'
 import SummonFx from './SummonFx.jsx'
+import AmuletSummonFx from './AmuletSummonFx.jsx'
 import RarityFrame from './RarityFrame.jsx'
 import { CountdownFx } from './CountdownFx.jsx'
 import EvolveReadyFx from './EvolveReadyFx.jsx'
@@ -777,7 +778,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         : <CountdownFx key={`cd-${unit.countdown}`} delay={fx.delay} />)}
       {fx && fx.kind === 'damage' && fx.finisher && <FinisherB key={`fb-${tick}`} />}
       {fx && fx.kind === 'buff' && <BuffFx key={`bfx-${tick}`} big={big} />}
-      {fx && fx.kind === 'summon' && <SummonFx key={`smfx-${tick}`} big={big} />}
+      {fx && fx.kind === 'summon' && (unit.isAmulet ? <AmuletSummonFx key={`smfx-${tick}`} big={big} /> : <SummonFx key={`smfx-${tick}`} big={big} />)}
       {fx && (fx.kind === 'swap' || fx.swap) && <SwapFx key={`swfx-${tick}`} big={big} atk={fx.atk} hp={fx.hp} />}
       {fx && fx.kind === 'keyword' && (
         // 強化・能力付与のエフェクト: カードの周りに光(強化=金 / 付与=水色)が広がり、記号(▲ / ✦)が昇る

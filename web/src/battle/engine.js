@@ -1145,7 +1145,7 @@ function reanimate(state, source, speed, opts) {
   const u = makeUnit(old.charDef, old.team, 0, old.field, old.uid)
   applyClassTrait(u, state.classTrait?.[old.team])
   state.units[idx] = u
-  emit(state, 'summon', { target: u.uid, name: u.name, team: u.team })
+  emit(state, 'summon', { target: u.uid, name: u.name, team: u.team, amulet: !!u.isAmulet })
   state.log.push(`【リアニメイト_${speed}】${u.name}が蘇生した`)
   for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team === u.team && x.uid !== u.uid))) fire(state, 'allyEnter', a, { other: u })
   fireCrestsOnEnter(state, u)
