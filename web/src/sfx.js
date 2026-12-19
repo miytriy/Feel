@@ -99,7 +99,7 @@ function shapedNoise(t, pts, { type = 'lowpass', f = 200, to, q = 0.7, pink = fa
   for (const [at, v] of pts) g.gain.linearRampToValueAtTime(Math.max(0.0001, v), t + at)
   s.connect(fl); fl.connect(g); g.connect(out || master); s.start(t, Math.random() * (pink ? 2.5 : 0.5)); s.stop(t + end + 0.03)
 }
-function shapedTone(t, pts, { f, to, type = 'sine' }) {
+function shapedTone(t, pts, { f, to, type = 'sine', dest }) {
   const end = pts[pts.length - 1][0]
   const o = ctx.createOscillator(); o.type = type
   o.frequency.setValueAtTime(f, t); if (to) o.frequency.linearRampToValueAtTime(to, t + end)
@@ -132,8 +132,13 @@ function reverbBus() {
 // (以前は、14の帯域ごとに別々の雑音を鳴らしていて、帯域ごとの揺れがバラバラに重なり、ブツブツ・ゴボゴボした汚い音になっていた)
 const BOOM = [[65, 0.55], [129, 0.27], [210, 0.75], [258, 0.3], [345, 0.22]] // [Hz, 相対音量]
 function boom(t, env) {
-  const { dt, g, tone } = env
+  const { dt, g, tone, pulse, pdt } = env
   const n = g[0].length
+  // 脈(「回る」感じ): 動画の低音は、約17Hz(約0.058秒おき)で、はっきり強弱を繰り返す。その強弱の形を、そのまま写した(pulse。0.005秒ごと)。低音と響きには全部、中・高音には半分(平方根)かける
+  const pl = ctx.createGain(), pm = ctx.createGain()
+  pl.gain.setValueAtTime(Math.pow(pulse[0], 1.8), t); pm.gain.setValueAtTime(Math.sqrt(pulse[0]), t)
+  for (let i = 1; i < pulse.length; i++) { pl.gain.linearRampToValueAtTime(Math.pow(pulse[i], 1.8), t + i * pdt); pm.gain.linearRampToValueAtTime(Math.sqrt(pulse[i]), t + i * pdt) }
+  pl.connect(master); pm.connect(master)
   const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true
   const chains = [[['lowpass', 380], ['lowpass', 380]], [['highpass', 380], ['lowpass', 2300], ['lowpass', 2300]], [['highpass', 3000], ['highpass', 3000]]] // 帯域の外へ漏れないよう、フィルタを2〜3段重ねる
   chains.forEach((chain, k) => {
@@ -142,12 +147,12 @@ function boom(t, env) {
     const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t)
     for (let i = 0; i < n; i++) gn.gain.linearRampToValueAtTime(Math.max(0.0001, g[k][i]), t + i * dt)
     gn.gain.linearRampToValueAtTime(0.0001, t + n * dt)
-    prev.connect(gn); gn.connect(master)
+    prev.connect(gn); gn.connect(k === 0 ? pl : pm)
   })
   src.start(t, Math.random() * 0.5); src.stop(t + n * dt + 0.03)
   for (const [f, r] of BOOM) { // 響き: 立ち上がり 0.05秒 → ピーク約0.1秒 → ゆっくり減る。音程はわずかに下がる
     const a = tone * r
-    shapedTone(t, [[0, 0.0001], [0.015, 0.002 * a], [0.05, 0.6 * a], [0.1, a], [0.2, 0.85 * a], [0.35, 0.5 * a], [0.5, 0.25 * a], [0.65, 0.1 * a], [0.78, 0.0001]], { f: f * 1.03, to: f * 0.98 })
+    shapedTone(t, [[0, 0.0001], [0.015, 0.002 * a], [0.05, 0.6 * a], [0.1, a], [0.2, 0.85 * a], [0.35, 0.5 * a], [0.5, 0.25 * a], [0.65, 0.1 * a], [0.78, 0.0001]], { f: f * 1.03, to: f * 0.98, dest: pl })
   }
 }
 // 余韻(リバーブ): 減っていく雑音を畳み込む
