@@ -240,6 +240,18 @@ const SOUNDS = {
       shapedNoise(t, [[0, 0.01], [0.03, 0.056], [0.2, 0.045], [0.32, 0.022], [0.4, 0.003]], { type: 'highpass', f: 9000, q: 0.5, pink: true }) // 高い砂ぼこり
     } finally { out = null }
   },
+  // 進化の「集まる」音: ユニットに光が集まって白い光の球になり(約0.38〜0.6秒)、鎖の輪が出る直前までの音。
+  // 最初の「シュッ」(evolveGather)は約0.45秒で消え、次の「しゅわあーん」は0.7秒からなので、その間が無音だった。0.12秒から、吸い込まれるように音程と明るさが上がり、輪が出る直前(約0.58秒)にいちばん強くなって止まる(未試聴・画面の動きに合わせた設計)
+  evolveCharge: (t) => {
+    const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
+    out = bus
+    try {
+      shapedTone(t, [[0, 0.0001], [0.12, 0.03], [0.3, 0.07], [0.44, 0.12], [0.47, 0.0001]], { f: 320, to: 1500 }) // 吸い込まれるように上がる芯
+      shapedTone(t, [[0, 0.0001], [0.14, 0.015], [0.32, 0.04], [0.44, 0.07], [0.47, 0.0001]], { f: 640, to: 3000 }) // 1オクターブ上の細い響き
+      shapedNoise(t, [[0, 0.003], [0.15, 0.03], [0.32, 0.07], [0.44, 0.11], [0.47, 0.003]], { type: 'bandpass', f: 900, to: 6500, q: 1.2, pink: true }) // 集まってくる風(だんだん明るく強く)
+      shapedNoise(t + 0.2, [[0, 0.002], [0.12, 0.03], [0.24, 0.05], [0.27, 0.002]], { type: 'highpass', f: 7000, q: 0.6, pink: true }) // 光の粒のきらめき
+    } finally { out = null }
+  },
   evolve: (t) => {
     const S = EVO_S; const P = (pts) => pts.map(([a, v]) => [a * S, v])
     // 乾いた音(dry)と、余韻(リバーブ)に送る音を、同じ部品から鳴らす。参考動画はぷつっと切れず、雑音の余韻が長く残るため
@@ -306,7 +318,7 @@ export function sfxForEvents(grp) {
       case 'buff': once(/-\d/.test(e.text || '') ? 'debuff' : 'buff'); break
       case 'keyword': once('keyword'); break
       case 'summon': once('summon'); break
-      case 'evolve': once('evolveGather'); once('evolve', 0.7); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
+      case 'evolve': once('evolveGather'); once('evolveCharge', 0.12); once('evolve', 0.7); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
       case 'evolveReady': once('evolveReady'); break
       case 'destroy': once('destroy', dmg.length ? 0.08 : 0); break
       case 'vanish': once('vanish'); break
