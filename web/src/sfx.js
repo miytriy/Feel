@@ -128,6 +128,18 @@ function reverbBus() {
   reverbIn.connect(hp); hp.connect(cv); cv.connect(wet); wet.connect(master)
   return reverbIn
 }
+// 左右に広げる(サラウンド風)。中・高域を左右で時間差(約9ms/17ms)と逆位相気味にずらし、頭の外側から包まれるように聞こえさせる。低域は中央のまま
+// ※本物の5.1chではなく、スピーカー/イヤホンの2chでの擬似的な広がり。スマホ内蔵スピーカーでは差が小さい
+function wide(src, amount = 1) {
+  const m = ctx.createChannelMerger(2)
+  const dl = ctx.createDelay(0.05), dr = ctx.createDelay(0.05)
+  dl.delayTime.value = 0.009; dr.delayTime.value = 0.017
+  const gl = ctx.createGain(), gr = ctx.createGain()
+  gl.gain.value = 0.75 * amount; gr.gain.value = -0.75 * amount
+  src.connect(dl); src.connect(dr); dl.connect(gl); dr.connect(gr)
+  gl.connect(m, 0, 0); gr.connect(m, 0, 1)
+  const g = ctx.createGain(); g.gain.value = 0.5; m.connect(g); g.connect(master)
+}
 // 召喚の「ドォーン」: ①音程のある響き(約210Hzを中心に、65・129・258・345Hz)がゆっくり減っていく ②1つの雑音を、低・中・高の広い3帯域に通し、帯域ごとの滑らかな音量の表(env.g)で鳴らす。
 // (以前は、14の帯域ごとに別々の雑音を鳴らしていて、帯域ごとの揺れがバラバラに重なり、ブツブツ・ゴボゴボした汚い音になっていた)
 const BOOM = [[65, 0.55], [129, 0.27], [210, 0.75], [258, 0.3], [345, 0.22]] // [Hz, 相対音量]
@@ -138,7 +150,7 @@ function boom(t, env) {
   const pl = ctx.createGain(), pm = ctx.createGain()
   pl.gain.setValueAtTime(Math.pow(pulse[0], 1.8), t); pm.gain.setValueAtTime(Math.sqrt(pulse[0]), t)
   for (let i = 1; i < pulse.length; i++) { pl.gain.linearRampToValueAtTime(Math.pow(pulse[i], 1.8), t + i * pdt); pm.gain.linearRampToValueAtTime(Math.sqrt(pulse[i]), t + i * pdt) }
-  pl.connect(master); pm.connect(master)
+  pl.connect(master); pm.connect(master); wide(pm, 0.9); pm.connect(reverbBus()) // 低域は中央、中・高域は左右に広げ、余韻も足す
   const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true
   const chains = [[['lowpass', 380], ['lowpass', 380]], [['highpass', 380], ['lowpass', 2300], ['lowpass', 2300]], [['highpass', 3000], ['highpass', 3000]]] // 帯域の外へ漏れないよう、フィルタを2〜3段重ねる
   chains.forEach((chain, k) => {
