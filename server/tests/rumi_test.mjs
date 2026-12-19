@@ -28,4 +28,18 @@ const run1 = (hpRatio) => {
   t = E.applyAction(t, E.legalActions(t).find((a) => a.type === 'endTurn'))
   assert.ok(!t.units.some((u) => u.name === R.name), '9回では直接召喚されない')
 }
+{ // 10回目の召喚のその場で直接召喚される(ターン開始を待たない)。9回目まではされない
+  let t = E.createBattle([mk('ally'), R], [mk('foe')], {})
+  t.summonedCount = { A: 8, B: 0 }
+  E.summonForTest(t, { team: 'A', name: 'ally' }, mk('token1'), {})
+  assert.ok(!t.units.some((u) => u.name === R.name), '9回目では、まだ直接召喚されない')
+  E.summonForTest(t, { team: 'A', name: 'ally' }, mk('token2'), {})
+  const rumi = t.units.find((u) => u.name === R.name)
+  assert.ok(rumi && rumi.directSummoned && rumi.field === 'summon', '10回目の召喚で、その場で直接召喚される')
+  assert.equal(t.support.A.length, 0, '支援フィールドから出ている')
+  // 相手の召喚では、数えない
+  let u = E.createBattle([mk('ally'), R], [mk('foe')], {}); u.summonedCount = { A: 9, B: 9 }
+  E.summonForTest(u, { team: 'B', name: 'foe' }, mk('tokenB'), {})
+  assert.ok(!u.units.some((x) => x.name === R.name), '相手の召喚では直接召喚されない')
+}
 console.log('ルミ OK')

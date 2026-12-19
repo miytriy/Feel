@@ -17,7 +17,7 @@ export default {
   passives: [
     'noAttackChar', // これは、キャラクターを攻撃できない。
     {
-      name: '支援', trigger: 'support', condition: { summonedAtLeast: 10 },
+      name: '支援', trigger: 'support', when: 'summoned', condition: { summonedAtLeast: 10 },
       desc: '支援フィールドで働く。自分のフォロワーが召喚された回数が10回以上になったとき、これは【直接召喚】される。自分の場の生存キャラクターそれぞれのHPが50%未満なら、キャラクターすべてを120ヒール。50%以上なら、相手の場のキャラクターすべてに120確定ダメージ。',
       log: '自分の場の生存キャラクターそれぞれのHPが50%未満なら、キャラクターすべてを120ヒール。50%以上なら、相手の場のキャラクターすべてに120確定ダメージ。',
       effects: [

@@ -1183,6 +1183,7 @@ function summon(state, source, def, opts = {}) {
   state.log.push(state.casting ? `スペル【${state.casting}】で${def.name}を${u.isAmulet ? '設置' : '召喚'}した` : `${source.name}は${def.name}を${u.isAmulet ? '設置' : '召喚'}した`)
   if (opts.defer) return u // 複数を一気に召喚するとき: 全員が出てから、場に出たときの能力・付与を働かせる(afterEnter)
   afterEnter(state, u)
+  checkSupportOnSummon(state, u.team, opts) // 【支援】の「召喚されたとき」(when: 'summoned')。召喚回数がそろった、その場で直接召喚する
   return u
 }
 
@@ -2699,6 +2700,21 @@ const EVOLVE_BONUS = 200 // 進化で増える攻撃力・体力
 // 【支援】: 支援フィールドのキャラ(まだ場にいない)の、直接召喚のきっかけ。passives の trigger: 'support' に書く
 //   when: 'slowestTurnStart' = 自分の場の元の速度最小のキャラクターのターン開始時 / 'allyTurnEnd' = 味方のターン終了時 / 省略時 = 自分のキャラのターン開始時すべて
 //   condition: 通常の条件(evolveTotal など)
+// 【支援】の when: 'summoned' = 自分のフォロワーが召喚されたとき(その召喚のファンファーレなどが済んだあと)に条件を見る。直接召喚のなかでの召喚では、もう一度見ない
+function checkSupportOnSummon(state, team, opts) {
+  if (state.supportBusy || !state.support?.[team]?.length) return
+  const rep = state.units.find((x) => x.team === team && x.alive && x.field === 'main' && !x.isAmulet)
+  if (!rep) return
+  state.supportBusy = true
+  try {
+    for (const def of [...state.support[team]]) {
+      const p = (def.passives || []).find((x) => x && x.trigger === 'support')
+      if (!p || p.when !== 'summoned' || !checkCond(state, rep, p.condition || {})) continue
+      directSummon(state, team, def, opts)
+    }
+  } finally { state.supportBusy = false }
+}
+
 function checkSupport(state, unit, opts, phase = 'turnStart') {
   if (unit.isAmulet || unit.field !== 'main') return
   for (const def of [...(state.support?.[unit.team] || [])]) {
@@ -2902,5 +2918,6 @@ export { fire as fireTrigger } // テスト用: きっかけ(trigger)を直接�
 export const beginTurnForTest = (state, unit, opts = {}) => beginTurn(state, unit, opts) // テスト用: 指定のユニットのターン開始の処理を直接呼ぶ
 export const endTurnForTest = (state, actor) => endTurn(state, actor) // テスト用: 指定のユニットのターン終了の処理を直接呼ぶ
 export const noteEnteredForTest = (state, u) => noteEntered(state, u) // テスト用
+export const summonForTest = (state, source, def, opts = {}) => summon(state, source, def, opts) // テスト用: ユニットを召喚する(召喚回数・【支援】の確認)
 export const makeUnitForTest = (def, team, idx, field, uid) => makeUnit(def, team, idx, field, uid) // テスト用
 export const checkWinnerForTest = (state) => checkWinner(state) // テスト用
