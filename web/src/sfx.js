@@ -2,6 +2,7 @@
 // 使い方: sfx('hit') / sfxForEvents(events) / sfxResult(true|false)。設定の「効果音」がオフ、または音量0なら、何も鳴らさない。
 // 音の大きさ・オン/オフは settings.js の sound / volume(0〜1)。ブラウザの決まりで、最初の操作(タップ・キー)のあとから鳴る。
 import { loadSettings } from './settings.js'
+import { SUMMON_ENV } from './sfxdata.js'
 
 let ctx = null
 let master = null
@@ -127,6 +128,20 @@ function reverbBus() {
   reverbIn.connect(hp); hp.connect(cv); cv.connect(wet); wet.connect(master)
   return reverbIn
 }
+// 帯域ごとの音量の変化(env)を、そのまま雑音で鳴らす(参考音を、14の帯域・0.01秒ごとの強さに分けて写し取った表 → 雑音を帯域ごとに通して、その強さで鳴らす)
+function vocode(t, env) {
+  const { dt, edges, g } = env
+  for (let k = 0; k < g.length; k++) {
+    const lo = edges[k], hi = edges[k + 1], fc = Math.sqrt(lo * hi)
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true
+    const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = fc; fl.Q.value = Math.min(12, fc / (hi - lo))
+    const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t)
+    for (let i = 0; i < g[k].length; i++) gn.gain.linearRampToValueAtTime(Math.max(0.0001, g[k][i]), t + i * dt)
+    gn.gain.linearRampToValueAtTime(0.0001, t + g[k].length * dt)
+    s.connect(fl); fl.connect(gn); gn.connect(master)
+    s.start(t, Math.random() * 0.5); s.stop(t + g[k].length * dt + 0.03)
+  }
+}
 const arp = (t, notes, gap, o) => notes.forEach((f, i) => tone(t + i * gap, { f, ...o }))
 
 const EVO_S = 1 // 進化の音の時間の倍率(参考動画の進化音は約0.8秒。ゲームの進化は約1.05秒)
@@ -143,17 +158,9 @@ const SOUNDS = {
   buff: (t) => { tone(t, { f: 392, to: 784, type: 'triangle', dur: 0.28, vol: 0.18 }); tone(t + 0.1, { f: 784, to: 1175, dur: 0.25, vol: 0.1 }) }, // 強化: シュイン↑
   debuff: (t) => { tone(t, { f: 600, to: 220, type: 'triangle', dur: 0.28, vol: 0.18 }) },
   keyword: (t) => { tone(t, { f: 988, dur: 0.12, vol: 0.14 }); tone(t + 0.07, { f: 1319, dur: 0.16, vol: 0.1 }) }, // 能力付与: ピロン
-  // 召喚「ドォーン」: 参考動画(召喚の演出。0〜0.31秒の「しゅん」は外から来る光の音なので使わない)の、0.335〜0.85秒を分析して作った(背景の音楽を引いた)。
-  // ① 0〜0.035秒 全帯域の鋭い一撃(重心約3.5kHz)② 0.07〜0.12秒 低い大きな「ドォン」(100Hz未満が最大)③ そのあと0.3秒ほど、低い唸りが脈打って弱まる(0.15, 0.185, 0.23, 0.27秒に小さな山)④ 0〜0.37秒 1〜3kHzの金属的な響きが、重心を下げながら続く(輪が広がる音)
-  // 画面の召喚では、円盤ができて輪が広がり始める0.13秒ごろに、一撃が入る
-  summon: (t0) => {
-    const t = t0 + 0.13
-    noise(t, { dur: 0.06, vol: 0.085, type: 'bandpass', f: 2400, q: 0.5, a: 0.003 }) // ① 一撃
-    shapedTone(t, [[0, 0.01], [0.03, 0.055], [0.075, 0.12], [0.13, 0.095], [0.15, 0.07], [0.185, 0.085], [0.23, 0.07], [0.27, 0.08], [0.34, 0.05], [0.5, 0.01]], { f: 100, to: 60 }) // ② ドォン + ③ 脈打つ唸り(低音は控えめ。動画は、100Hz未満が1〜3kHzの約2倍)
-    shapedNoise(t, [[0, 0.005], [0.03, 0.5], [0.1, 0.72], [0.25, 0.55], [0.4, 0.26], [0.5, 0.005]], { type: 'bandpass', f: 200, q: 0.5 }) // ② の厚み(100〜300Hz)
-    shapedNoise(t, [[0, 0.005], [0.04, 0.26], [0.15, 0.31], [0.3, 0.25], [0.45, 0.11], [0.52, 0.005]], { type: 'bandpass', f: 650, q: 0.8 }) // 300〜1kHz
-    shapedNoise(t, [[0, 0.005], [0.04, 0.13], [0.2, 0.155], [0.37, 0.095], [0.5, 0.005]], { type: 'bandpass', f: 2600, to: 1500, q: 1.2 }) // ④ 金属的な響き(音が下がっていく)
-  },
+  // 召喚「ドォーン」: 参考動画(召喚の演出。0〜0.31秒の「しゅん」は外から来る光の音なので使わない)の0.32〜0.96秒を、14の帯域・0.01秒ごとの強さの表(sfxdata.js)に写し取り(背景の音楽を引いた)、その通りに雑音を鳴らす。表は、書き出した合成音と動画を比べて、帯域・時間ごとに音量を合わせてある
+  // 画面の召喚では、円盤ができて輪が広がり始める0.13秒ごろに、動画の0.335秒(一撃)が来るように鳴らす
+  summon: (t0) => { vocode(t0 + 0.115, SUMMON_ENV) },
   evolveReady: (t) => arp(t, [1047, 1319], 0.12, { dur: 0.4, vol: 0.12 }),
   // 進化「しゅわあーん」: 参考動画の0.8〜1.6秒(背景の音楽を引いて分析)から作った。0秒の最初の音は、別の音の余韻なので使わない。
   // ① 0〜0.05秒 低い「ドッ」(60〜100Hz)② 0.02〜0.35秒 「しゅわ」= 全帯域の風のような音。高い成分(4〜10kHz)が0.15秒にかけて強まり、そのあと先に消える ③ 0.1〜0.8秒 「あーん」= 約1.7kHzの澄んだ響きが、少し上がって落ち着き、ゆっくり消える(重心が4kHz → 1.8kHzへ下がる) ④ 0.2秒に低い「ボン」(80Hz)
