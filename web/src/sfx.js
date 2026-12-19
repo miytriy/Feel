@@ -128,18 +128,26 @@ function reverbBus() {
   reverbIn.connect(hp); hp.connect(cv); cv.connect(wet); wet.connect(master)
   return reverbIn
 }
-// 帯域ごとの音量の変化(env)を、そのまま雑音で鳴らす(参考音を、14の帯域・0.01秒ごとの強さに分けて写し取った表 → 雑音を帯域ごとに通して、その強さで鳴らす)
-function vocode(t, env) {
-  const { dt, edges, g } = env
-  for (let k = 0; k < g.length; k++) {
-    const lo = edges[k], hi = edges[k + 1], fc = Math.sqrt(lo * hi)
-    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true
-    const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = fc; fl.Q.value = Math.min(4, fc / (hi - lo)) // 低い帯域で細くしすぎると、ゆっくりした強弱(うなり)が出て、別の音に聞こえる
+// 召喚の「ドォーン」: ①音程のある響き(約210Hzを中心に、65・129・258・345Hz)がゆっくり減っていく ②1つの雑音を、低・中・高の広い3帯域に通し、帯域ごとの滑らかな音量の表(env.g)で鳴らす。
+// (以前は、14の帯域ごとに別々の雑音を鳴らしていて、帯域ごとの揺れがバラバラに重なり、ブツブツ・ゴボゴボした汚い音になっていた)
+const BOOM = [[65, 0.55], [129, 0.27], [210, 0.75], [258, 0.3], [345, 0.22]] // [Hz, 相対音量]
+function boom(t, env) {
+  const { dt, g, tone } = env
+  const n = g[0].length
+  const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true
+  const chains = [[['lowpass', 380], ['lowpass', 380]], [['highpass', 380], ['lowpass', 2300], ['lowpass', 2300]], [['highpass', 3000], ['highpass', 3000]]] // 帯域の外へ漏れないよう、フィルタを2〜3段重ねる
+  chains.forEach((chain, k) => {
+    let prev = src
+    for (const [type, f] of chain) { const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = 0.707; prev.connect(fl); prev = fl }
     const gn = ctx.createGain(); gn.gain.setValueAtTime(0.0001, t)
-    for (let i = 0; i < g[k].length; i++) gn.gain.linearRampToValueAtTime(Math.max(0.0001, g[k][i]), t + i * dt)
-    gn.gain.linearRampToValueAtTime(0.0001, t + g[k].length * dt)
-    s.connect(fl); fl.connect(gn); gn.connect(master)
-    s.start(t, Math.random() * 0.5); s.stop(t + g[k].length * dt + 0.03)
+    for (let i = 0; i < n; i++) gn.gain.linearRampToValueAtTime(Math.max(0.0001, g[k][i]), t + i * dt)
+    gn.gain.linearRampToValueAtTime(0.0001, t + n * dt)
+    prev.connect(gn); gn.connect(master)
+  })
+  src.start(t, Math.random() * 0.5); src.stop(t + n * dt + 0.03)
+  for (const [f, r] of BOOM) { // 響き: 立ち上がり 0.05秒 → ピーク約0.1秒 → ゆっくり減る。音程はわずかに下がる
+    const a = tone * r
+    shapedTone(t, [[0, 0.0001], [0.015, 0.002 * a], [0.05, 0.6 * a], [0.1, a], [0.2, 0.85 * a], [0.35, 0.5 * a], [0.5, 0.25 * a], [0.65, 0.1 * a], [0.78, 0.0001]], { f: f * 1.03, to: f * 0.98 })
   }
 }
 const arp = (t, notes, gap, o) => notes.forEach((f, i) => tone(t + i * gap, { f, ...o }))
@@ -158,9 +166,10 @@ const SOUNDS = {
   buff: (t) => { tone(t, { f: 392, to: 784, type: 'triangle', dur: 0.28, vol: 0.18 }); tone(t + 0.1, { f: 784, to: 1175, dur: 0.25, vol: 0.1 }) }, // 強化: シュイン↑
   debuff: (t) => { tone(t, { f: 600, to: 220, type: 'triangle', dur: 0.28, vol: 0.18 }) },
   keyword: (t) => { tone(t, { f: 988, dur: 0.12, vol: 0.14 }); tone(t + 0.07, { f: 1319, dur: 0.16, vol: 0.1 }) }, // 能力付与: ピロン
-  // 召喚「ドォーン」: 参考動画(召喚の演出。0〜0.31秒の「しゅん」は外から来る光の音なので使わない)の0.32〜0.96秒を、14の帯域・0.01秒ごとの強さの表(sfxdata.js)に写し取り(背景の音楽を引いた)、その通りに雑音を鳴らす。表は、書き出した合成音と動画を比べて、帯域・時間ごとに音量を合わせてある
+  // 召喚「ドォーン」: 参考動画(召喚の演出。0〜0.31秒の「しゅん」は外から来る光の音なので使わない)の0.32〜0.96秒を分析して作った(背景の音楽を引いた)。
+  // 動画の音は、広い帯域の雑音(0〜2kHzが中心)の上に、約210Hzを中心とした音程のある響き(65・129・258・345Hz)が0.42〜0.86秒まで続く。表(sfxdata.js)は、低・中・高の3帯域の滑らかな音量。合成音を書き出して動画と比べ、音量を合わせてある
   // 画面の召喚では、円盤ができて輪が広がり始める0.13秒ごろに、動画の0.335秒(一撃)が来るように鳴らす
-  summon: (t0) => { vocode(t0 + 0.115, SUMMON_ENV) },
+  summon: (t0) => { boom(t0 + 0.115, SUMMON_ENV) },
   evolveReady: (t) => arp(t, [1047, 1319], 0.12, { dur: 0.4, vol: 0.12 }),
   // 進化「しゅわあーん」: 参考動画の0.8〜1.6秒(背景の音楽を引いて分析)から作った。0秒の最初の音は、別の音の余韻なので使わない。
   // ① 0〜0.05秒 低い「ドッ」(60〜100Hz)② 0.02〜0.35秒 「しゅわ」= 全帯域の風のような音。高い成分(4〜10kHz)が0.15秒にかけて強まり、そのあと先に消える ③ 0.1〜0.8秒 「あーん」= 約1.7kHzの澄んだ響きが、少し上がって落ち着き、ゆっくり消える(重心が4kHz → 1.8kHzへ下がる) ④ 0.2秒に低い「ボン」(80Hz)
