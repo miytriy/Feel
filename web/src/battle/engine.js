@@ -1171,7 +1171,7 @@ function summon(state, source, def, opts = {}) {
   state.units.push(u)
   noteEntered(state, u)
   if (!u.isAmulet) (state.summonedCount ||= { A: 0, B: 0 })[u.team] += 1 // 自分のフォロワーが召喚された回数(【支援】の条件 summonedAtLeast)
-  emit(state, 'summon', { target: u.uid, name: def.name, team: u.team })
+  emit(state, 'summon', { target: u.uid, name: def.name, team: u.team, amulet: !!u.isAmulet }) // amulet: 効果音を、フォロワーの「ドォーン」でなくアミュレット用にするため
   if (evOlds.length) { // 新しい証拠アミュレットが出たら、古いものを消滅させ、その数をすべて新しいものにうつす
     let total = u.evidenceCount || 0
     for (const o of evOlds) { total += o.evidenceCount || 0; if (o.uid === state.active && state.activeKind !== 'accel') state.handoff = u.uid; vanishUnit(state, o) }

@@ -283,7 +283,40 @@ const SOUNDS = {
   vanish: (t) => { tone(t, { f: 2000, to: 180, type: 'sawtooth', dur: 0.4, vol: 0.1 }); noise(t, { dur: 0.45, vol: 0.18, f: 2800, to: 500, q: 3 }); arp(t + 0.12, [2093, 1568, 1175], 0.07, { dur: 0.25, vol: 0.07 }) }, // 消滅: ビリビリ・スゥッ
   countdown: (t) => { tone(t, { f: 880, dur: 0.06, vol: 0.14 }); tone(t + 0.09, { f: 660, dur: 0.1, vol: 0.12 }) }, // カウントダウン: チッ・コッ
   swap: (t) => { tone(t, { f: 480, to: 900, type: 'triangle', dur: 0.14, vol: 0.14 }); tone(t + 0.14, { f: 900, to: 480, type: 'triangle', dur: 0.16, vol: 0.14 }); noise(t, { dur: 0.3, vol: 0.08, f: 1500, q: 1 }) },
-  merge: (t) => { tone(t, { f: 120, to: 60, dur: 0.18, vol: 0.4 }); tone(t + 0.04, { f: 1175, dur: 0.3, vol: 0.12 }) },
+  // アミュレットの召喚(参考動画0.05〜0.6秒): 低い「ポッ」(20〜120Hz)のあと、中域(120〜1200Hz)から高域まで広がる柔らかい雑音のふくらみが0.3〜0.5秒に最大。フォロワーの「ドォーン」より軽く、澄んでいる
+  summonAmulet: (t) => {
+    const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
+    out = bus
+    try {
+      shapedTone(t, [[0, 0.0001], [0.012, 0.22], [0.12, 0.1], [0.3, 0.02], [0.4, 0.0001]], { f: 105, to: 58 })
+      shapedNoise(t + 0.02, [[0, 0.003], [0.18, 0.05], [0.3, 0.085], [0.42, 0.05], [0.6, 0.004]], { type: 'bandpass', f: 500, to: 2600, q: 0.7, pink: true })
+      shapedNoise(t + 0.1, [[0, 0.002], [0.15, 0.03], [0.28, 0.02], [0.45, 0.002]], { type: 'highpass', f: 3500, q: 0.6, pink: true })
+      shapedTone(t + 0.12, [[0, 0.0001], [0.04, 0.025], [0.25, 0.012], [0.5, 0.0001]], { f: 1175, to: 1250 }) // 小さな澄んだ響き
+    } finally { out = null }
+  },
+  // アミュレットが1つに集まる(参考動画1.0〜1.4秒): 0.95秒に立ち上がる中域の雑音のふくらみ(0.05〜0.2秒に最大、約0.4秒で減衰)と、低い「ウォン」(60〜120Hz)
+  merge: (t) => {
+    const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
+    out = bus
+    try {
+      shapedTone(t, [[0, 0.0001], [0.03, 0.2], [0.2, 0.11], [0.4, 0.0001]], { f: 135, to: 62 })
+      shapedNoise(t, [[0, 0.004], [0.06, 0.09], [0.16, 0.085], [0.3, 0.04], [0.5, 0.003]], { type: 'bandpass', f: 2400, to: 700, q: 0.7, pink: true }) // 外から中心へ集まる(高→低)
+      shapedNoise(t + 0.03, [[0, 0.002], [0.1, 0.035], [0.3, 0.012], [0.4, 0.001]], { type: 'highpass', f: 3500, q: 0.6, pink: true })
+      shapedTone(t + 0.04, [[0, 0.0001], [0.03, 0.03], [0.3, 0.012], [0.5, 0.0001]], { f: 1568, to: 1175 })
+    } finally { out = null }
+  },
+  // 証拠の数が変わる(参考動画1.55〜2.1秒): 1.8〜1.85秒の低い「ドッ」(60〜120Hz、最大)と、高域(3.5kHz〜)のきらめきが0.2秒かけて強まり約0.4秒続く。減るとき(amount<0)は、上がらず下がる
+  evidence: (t, amount) => {
+    const up = !(amount < 0)
+    const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
+    out = bus
+    try {
+      shapedTone(t + 0.1, [[0, 0.0001], [0.012, 0.3], [0.1, 0.14], [0.3, 0.0001]], { f: 120, to: 55 })
+      shapedNoise(t, [[0, 0.003], [0.18, 0.05], [0.3, 0.07], [0.55, 0.012], [0.7, 0.001]], { type: 'highpass', f: 3500, q: 0.6, pink: true })
+      shapedNoise(t, [[0, 0.002], [0.2, 0.04], [0.32, 0.05], [0.6, 0.004]], { type: 'bandpass', f: 1200, to: up ? 3200 : 700, q: 0.9, pink: true })
+      shapedTone(t + 0.1, [[0, 0.0001], [0.05, 0.05], [0.4, 0.02], [0.6, 0.0001]], { f: up ? 1319 : 1760, to: up ? 1760 : 988 })
+    } finally { out = null }
+  },
   spell: (t) => { noise(t, { dur: 0.32, vol: 0.12, f: 1200, to: 6000, q: 2, a: 0.04 }); tone(t, { f: 523, to: 1568, type: 'triangle', dur: 0.32, vol: 0.18 }); arp(t + 0.16, [1568, 2093, 2637], 0.06, { dur: 0.35, vol: 0.1 }) }, // スペル発動: シャララーン
   ability: (t) => { tone(t, { f: 740, dur: 0.07, vol: 0.06 }) }, // 能力の表示: ごく小さなポッ
   turn: (t) => { tone(t, { f: 440, dur: 0.08, vol: 0.07 }); tone(t + 0.06, { f: 660, dur: 0.1, vol: 0.06 }) },
@@ -317,9 +350,10 @@ export function sfxForEvents(grp) {
       case 'heal': once('heal'); break
       case 'buff': once(/-\d/.test(e.text || '') ? 'debuff' : 'buff'); break
       case 'keyword': once('keyword'); break
-      case 'summon': once('summon'); break
+      case 'summon': once(e.amulet ? 'summonAmulet' : 'summon'); break
       case 'evolve': once('evolveGather'); once('evolveCharge', 0.12); once('evolve', 0.7); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
       case 'evolveReady': once('evolveReady'); break
+      case 'evidence': once('evidence', 0, e.amount); break
       case 'destroy': once('destroy', dmg.length ? 0.08 : 0); break
       case 'vanish': once('vanish'); break
       case 'countdown': once('countdown'); break
