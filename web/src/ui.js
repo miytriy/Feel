@@ -117,6 +117,10 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-mg-spin { to { transform: rotate(360deg); } }
     @keyframes feel-mg-flash { 0% { opacity: 0; transform: scale(0.35); } 18% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
     @keyframes feel-mg-ring { 0% { opacity: 0.95; transform: scale(0.35); } 100% { opacity: 0; transform: scale(1.5); } }
+    @keyframes feel-cu-streak { 0% { opacity: 0; transform: translateY(14%) scaleY(0.15); } 22% { opacity: 0.95; } 100% { opacity: 0; transform: translateY(-34%) scaleY(1.1); } }
+    @keyframes feel-cu-swirl { 0% { opacity: 0; transform: scale(0.45); } 18% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3); } }
+    @keyframes feel-cu-shard { 0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(0.5); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(1); } }
+    @keyframes feel-cu-glow { 0% { opacity: 0; } 14% { opacity: 1; } 55% { opacity: 0.7; } 100% { opacity: 0; } }
     @keyframes feel-mg-ray { 0% { opacity: 0; transform: translateY(18%) scaleY(0.2); } 25% { opacity: 0.95; } 100% { opacity: 0; transform: translateY(-30%) scaleY(1.15); } }
     @keyframes feel-cnt-pop { 0% { transform: scale(1.55); } 55% { transform: scale(0.92); } 100% { transform: scale(1); } }
     @keyframes feel-cnt-glow { 0% { opacity: 0.95; transform: scale(0.7); } 100% { opacity: 0; transform: scale(1.9); } }

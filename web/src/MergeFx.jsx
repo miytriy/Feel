@@ -40,17 +40,37 @@ export default function MergeFx({ from, big = false }) {
   )
 }
 
-// 【証拠】の数が増えたときの演出(参考動画の「上へ登る」光): 紫白の閃光・紫の波紋・上へのびる光の筋。統合で数が増えるときも、これが流れる。
+// 【証拠】の数が増えたときの演出(参考動画のコマ送り・20コマ/秒で確認): 数字が切り替わる瞬間に ①カードの中央に白い閃光 → ②カードの下から、細い光の筋が何十本も「カーテン」のように上へ伸びる
+// ③カードの足元に、紫の渦の輪(ひらたい楕円)が回りながら広がる ④紫の結晶のかけらが舞い上がる ⑤全体が青紫に染まり、約0.9秒でゆっくり消える。統合で数が増えるときも、これが流れる。
+// 動かすのは transform と opacity だけ(EFFECTS.md)。
+const rnd = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x) } // 毎回同じになる擬似乱数
+const STREAKS = Array.from({ length: 28 }, (_, i) => ({ x: 5 + (i / 27) * 90 + (rnd(i) - 0.5) * 5, h: 70 + rnd(i + 40) * 150, w: 2 + rnd(i + 80) * 2.8, d: rnd(i + 120) * 0.26, dur: 0.5 + rnd(i + 160) * 0.3 }))
+const SHARDS = Array.from({ length: 12 }, (_, i) => ({ x: 14 + rnd(i + 200) * 72, y: 50 + rnd(i + 240) * 42, s: 5 + rnd(i + 280) * 7, dx: Math.round((rnd(i + 320) - 0.5) * 70), dy: -Math.round(50 + rnd(i + 360) * 90), r: Math.round((rnd(i + 400) - 0.5) * 300), d: 0.12 + rnd(i + 440) * 0.3, c: i % 3 ? 'rgba(196,160,255,0.95)' : 'rgba(255,255,255,0.95)' }))
 export function CountUpFx() {
+  // 渦の輪: 外側でひらたい楕円にしておき(固定)、中の円だけを回す。広がる動き(scale)は真ん中の層
+  const swirl = (d, w, delay, spin) => (
+    <span style={{ position: 'absolute', left: '50%', bottom: `${-w * 0.2 + 6}%`, width: `${w}%`, aspectRatio: '1', marginLeft: `${-w / 2}%`, transform: 'scaleY(0.42)' }}>
+      <span style={{ position: 'absolute', inset: 0, opacity: 0, animation: `feel-cu-swirl 0.7s cubic-bezier(0.1, 0.7, 0.3, 1) ${delay}s both`, willChange: 'transform, opacity' }}>
+        <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'conic-gradient(from 0deg, rgba(255,255,255,0.95), rgba(170,130,255,0.15) 22%, rgba(210,185,255,0.9) 46%, rgba(150,110,255,0.1) 70%, rgba(255,255,255,0.95))', WebkitMask: 'radial-gradient(closest-side, transparent 78%, #000 85%, #000 94%, transparent 100%)', mask: 'radial-gradient(closest-side, transparent 78%, #000 85%, #000 94%, transparent 100%)', animation: `feel-mg-spin ${spin} linear both`, willChange: 'transform' }} />
+      </span>
+    </span>
+  )
   return (
     <span aria-hidden="true" data-testid="fx-countup" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 9 }}>
-      {/* 着いた瞬間: 紫がかった光が、カードを包む */}
-      <span style={{ position: 'absolute', inset: '-14%', borderRadius: '30%', background: 'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(214,190,255,0.75) 34%, rgba(150,110,255,0.35) 62%, rgba(120,80,255,0) 80%)', opacity: 0, animation: `feel-mg-flash 0.46s ease-out 0s both`, willChange: 'transform, opacity' }} />
-      {/* 紫の波紋 */}
-      <span style={{ position: 'absolute', left: '50%', top: '50%', width: '120%', aspectRatio: '1', marginLeft: '-60%', marginTop: '-60%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(0,0,0,0) 52%, rgba(190,150,255,0.85) 60%, rgba(150,110,255,0.4) 68%, rgba(0,0,0,0) 76%)', opacity: 0, animation: `feel-mg-ring 0.55s cubic-bezier(0.1, 0.7, 0.3, 1) 0.03s both`, willChange: 'transform, opacity' }} />
-      {/* 上へのびる光の筋 */}
-      {RAYS.map(([x, h, dl], i) => (
-        <span key={i} style={{ position: 'absolute', left: `${x}%`, bottom: '8%', width: i % 2 ? 3 : 5, height: `${h}%`, marginLeft: -2, borderRadius: 3, background: 'linear-gradient(to top, rgba(235,215,255,0.95), rgba(190,150,255,0.55) 55%, rgba(255,255,255,0))', transformOrigin: '50% 100%', opacity: 0, animation: `feel-mg-ray 0.5s ease-out ${dl / 1000}s both`, willChange: 'transform, opacity' }} />
+      {/* 全体が青紫に染まる */}
+      <span style={{ position: 'absolute', inset: '-20%', borderRadius: '40%', background: 'radial-gradient(circle at 50% 62%, rgba(176,140,255,0.55) 0%, rgba(120,110,255,0.32) 45%, rgba(100,90,255,0) 75%)', opacity: 0, animation: 'feel-cu-glow 0.9s ease-out 0s both', willChange: 'opacity' }} />
+      {/* 中央の白い閃光 */}
+      <span style={{ position: 'absolute', inset: '-10%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(235,222,255,0.85) 28%, rgba(180,150,255,0.35) 56%, rgba(150,110,255,0) 78%)', opacity: 0, animation: 'feel-mg-flash 0.42s ease-out 0s both', willChange: 'transform, opacity' }} />
+      {/* 足元の渦の輪(2つ) */}
+      {swirl(0, 150, 0.03, '0.9s')}
+      {swirl(1, 112, 0.14, '0.8s')}
+      {/* 光の筋のカーテン */}
+      {STREAKS.map((q, i) => (
+        <span key={i} style={{ position: 'absolute', left: `${q.x}%`, bottom: '6%', width: q.w, height: `${q.h}%`, marginLeft: -q.w / 2, borderRadius: 3, background: 'linear-gradient(to top, rgba(240,228,255,0.95), rgba(190,155,255,0.6) 50%, rgba(255,255,255,0))', transformOrigin: '50% 100%', opacity: 0, animation: `feel-cu-streak ${q.dur}s ease-out ${q.d}s both`, willChange: 'transform, opacity' }} />
+      ))}
+      {/* 舞い上がる結晶のかけら */}
+      {SHARDS.map((q, i) => (
+        <span key={i} style={{ position: 'absolute', left: `${q.x}%`, top: `${q.y}%`, width: q.s, height: q.s * 1.6, marginLeft: -q.s / 2, background: q.c, clipPath: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)', boxShadow: '0 0 6px rgba(190,150,255,0.9)', opacity: 0, '--dx': `${q.dx}px`, '--dy': `${q.dy}px`, '--r': `${q.r}deg`, animation: `feel-cu-shard 0.7s ease-out ${q.d}s both`, willChange: 'transform, opacity' }} />
       ))}
     </span>
   )
