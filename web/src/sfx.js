@@ -374,6 +374,20 @@ const SOUNDS = {
   },
   spell: (t) => { noise(t, { dur: 0.32, vol: 0.12, f: 1200, to: 6000, q: 2, a: 0.04 }); tone(t, { f: 523, to: 1568, type: 'triangle', dur: 0.32, vol: 0.18 }); arp(t + 0.16, [1568, 2093, 2637], 0.06, { dur: 0.35, vol: 0.1 }) }, // スペル発動: シャララーン
   ability: (t) => { tone(t, { f: 740, dur: 0.07, vol: 0.06 }) }, // 能力の表示: ごく小さなポッ
+  // 緑旗が光る音(参考動画「緑旗発動時」の最初の音だけ。そのあとの大きな音は攻撃なので使わない)。
+  // 動画の0.40〜0.67秒: 中低域(120〜1200Hz)の柔らかい雑音が0.05秒で立ち上がり、0.3秒弱ふくらんで消える。重心は約1.5〜2.5kHz、音程成分は約215・624・818Hz。低域(120〜400Hz)が終わり際(約0.63秒)にいちばん強く、高域(3.5kHz〜)はほぼ無い。画面では旗が光り出してから、約0.1〜0.2秒あとに鳴る(未試聴・数値から設計)
+  flagGlow: (t) => {
+    const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
+    out = bus
+    try {
+      shapedNoise(t, [[0, 0.003], [0.06, 0.05], [0.14, 0.06], [0.24, 0.085], [0.28, 0.045], [0.33, 0.003]], { type: 'bandpass', f: 520, to: 780, q: 0.6, pink: true }) // 中域の「ふわっ」
+      shapedNoise(t, [[0, 0.002], [0.08, 0.035], [0.2, 0.05], [0.24, 0.075], [0.3, 0.004]], { type: 'lowpass', f: 380, q: 0.5, pink: true }) // 低域(終わり際に強まる)
+      shapedNoise(t + 0.1, [[0, 0.002], [0.1, 0.022], [0.17, 0.02], [0.23, 0.002]], { type: 'bandpass', f: 2000, q: 0.7, pink: true }) // 光のきらめき(1.2〜3.5kHz)
+      shapedTone(t, [[0, 0.0001], [0.07, 0.03], [0.22, 0.022], [0.32, 0.0001]], { f: 215 })
+      shapedTone(t + 0.04, [[0, 0.0001], [0.07, 0.018], [0.2, 0.012], [0.3, 0.0001]], { f: 624, to: 640 })
+      shapedTone(t + 0.04, [[0, 0.0001], [0.07, 0.015], [0.2, 0.01], [0.3, 0.0001]], { f: 818, to: 830 })
+    } finally { out = null }
+  },
   turn: (t) => { tone(t, { f: 440, dur: 0.08, vol: 0.07 }); tone(t + 0.06, { f: 660, dur: 0.1, vol: 0.06 }) },
   win: (t) => arp(t, [523, 659, 784, 1047, 1319], 0.11, { dur: 0.5, vol: 0.18, type: 'triangle' }),
   lose: (t) => arp(t, [392, 349, 311, 262], 0.2, { dur: 0.6, vol: 0.16, type: 'triangle' }),
@@ -415,7 +429,7 @@ export function sfxForEvents(grp) {
       case 'countdown': once('countdown'); break
       case 'swap': once('swap'); break
       case 'merge': once('merge'); break
-      case 'ability': once(e.kind === 'スペル' ? 'spell' : 'ability'); break
+      case 'ability': if (e.kind === 'スペル') once('spell'); else if (e.flag) once('flagGlow', 0.12); else once('ability'); break // 緑旗が光るとき(flag)は、旗の光の音
       case 'turn': once('turn'); break
       default: break
     }

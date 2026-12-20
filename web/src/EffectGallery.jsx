@@ -80,7 +80,7 @@ function Demo({ title, note, ms, make, tick }) {
   )
 }
 
-const SOUNDS_TEST = [['summon', '召喚 A(いま)'], ['summonB', '召喚 B つながる'], ['summonC', '召喚 C 登場感・余韻'], ['summonD', '召喚 D 低い太鼓'], ['summonAmulet', 'アミュレット召喚'], ['merge', 'アミュレットが集まる'], ['evidence', '証拠 増加'], ['evolve', '進化'], ['spell', 'スペル'], ['hit', '物理'], ['hitMagic', '魔法'], ['heal', '回復'], ['destroy', '破壊']]
+const SOUNDS_TEST = [['summon', '召喚 A(いま)'], ['summonB', '召喚 B つながる'], ['summonC', '召喚 C 登場感・余韻'], ['summonD', '召喚 D 低い太鼓'], ['summonAmulet', 'アミュレット召喚'], ['merge', 'アミュレットが集まる'], ['evidence', '証拠 増加'], ['flagGlow', '緑旗が光る'], ['evolve', '進化'], ['spell', 'スペル'], ['hit', '物理'], ['hitMagic', '魔法'], ['heal', '回復'], ['destroy', '破壊']]
 
 export default function EffectGallery() {
   const [tick, setTick] = useState(0)
