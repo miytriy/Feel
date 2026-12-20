@@ -1706,6 +1706,8 @@ const HIT_RATIO = 0.5 // 攻撃・被弾(ダメージだけのまとまり)は�
 const ABILITY_LIGHT_RATIO = 0.3 // 能力の表示のすぐあとの強化(動画のルミナスナイト → ギルダリアの間 約0.42秒)
 const ABILITY_DMG_RATIO = 0.55 // 能力の表示のすぐあとのダメージ(動画: 旗の光 → 次の周まで約0.65秒)
 // 演出の長さが決まっている(参考動画の再現で、動きの長さが固定の)ものは、待ち時間で短く・長くしない。短くすると、演出が途中で切れる
+// アミュレットの召喚は、動画では0.4秒で終わり、約0.47秒から古い証拠の消滅(集まる)が始まり、約1.0秒に証拠の数が増える。普通の召喚(0.8秒)のままだと、約0.33秒遅れる
+const AMULET_SUMMON_MS = 470
 const FIXED_MS = new Set(['act', 'swap', 'merge', 'vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
 const EVENT_MS = { act: 520, turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 1000, merge: 1000, block: 800, buff: 900, keyword: 900, evolve: 1250, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300, evidence: 450 }
 
@@ -2022,7 +2024,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (!play || logOpen || intro || startFx) return // 戦闘実況を開いている間と、ステージ説明・戦闘開始の画面を出している間は、再生を止める
     if (play.i >= play.events.length) { setPlay(null); return }
     const grp = play.events.slice(play.i, groupEnd(play.events, play.i) + 1)
-    const full = Math.max(...grp.map((x) => (FIXED_MS.has(x.type) ? EVENT_MS[x.type] : (EVENT_MS[x.type] ?? 500) * mult)))
+    const full = Math.max(...grp.map((x) => (x.type === 'summon' && x.amulet ? AMULET_SUMMON_MS : FIXED_MS.has(x.type) ? EVENT_MS[x.type] : (EVENT_MS[x.type] ?? 500) * mult)))
     const light = overlapOn && grp.every((x) => LIGHT_FX.has(x.type)) // 軽い演出だけのまとまりは、全部が終わるのを待たず、4割ほど進んだら次へ(演出は、そのまま最後まで続く)
     // 能力(常時・攻撃時など)の表示のすぐあとに続く強化・ダメージは、動画のテンポに合わせて早めに次へ進む(旗の光 → 約0.42秒後に次の旗 / 約0.65秒後に次の周)
     const dmgOnly = grp.every((x) => x.type === 'damage') // ダメージだけのまとまり(破壊・消滅・必殺をふくむものは、全部の長さを見せる)
