@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useId } from
 import { seasonOpts } from './seasonOverride.js'
 import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
-import { sfxForEvents, sfxResult } from './sfx.js'
+import { sfxForEvents, sfxResult, isHeavyHit, HEAVY_DAMAGE } from './sfx.js'
 import { bgmPlay, bgmStop } from './bgm.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
@@ -765,7 +765,8 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         <span key={`hit-${tick}`} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8 }}>
           {role === 'target' ? (
             <>
-              <span style={{ position: 'absolute', inset: -10, borderRadius: 14, background: 'radial-gradient(circle at 50% 50%, #fff 0%, rgba(255,120,110,0.85) 35%, rgba(255,60,60,0) 72%)', animation: 'feel-flash 0.55s ease-out forwards' }} />
+              <span style={{ position: 'absolute', inset: fx && fx.heavy ? -26 : -10, borderRadius: 14, background: 'radial-gradient(circle at 50% 50%, #fff 0%, rgba(255,120,110,0.85) 35%, rgba(255,60,60,0) 72%)', animation: 'feel-flash 0.55s ease-out forwards' }} />
+              {fx && fx.heavy && <span style={{ position: 'absolute', left: '50%', top: '50%', width: '105%', aspectRatio: '1', borderRadius: '50%', border: '3px solid rgba(255,255,255,0.9)', boxShadow: '0 0 16px 3px rgba(255,170,150,0.85)', animation: 'feel-guard 0.62s ease-out 0.06s both' }} />}
               <span style={{ position: 'absolute', left: '-20%', top: '50%', width: '140%', height: 7, marginTop: -3, borderRadius: 4, background: '#fff', boxShadow: '0 0 10px 3px rgba(255,255,255,0.95), 0 0 18px 6px rgba(255,90,90,0.8)', transformOrigin: 'center', animation: 'feel-slash 0.5s ease-out forwards' }} />
               <span style={{ position: 'absolute', left: '-20%', top: '50%', width: '140%', height: 7, marginTop: -3, borderRadius: 4, background: '#fff', boxShadow: '0 0 10px 3px rgba(255,255,255,0.95), 0 0 18px 6px rgba(255,90,90,0.8)', transformOrigin: 'center', animation: 'feel-slash2 0.5s ease-out 0.06s both' }} />
               <span style={{ position: 'absolute', left: '50%', top: '50%', width: '70%', aspectRatio: '1', borderRadius: '50%', border: '4px solid #fff', boxShadow: '0 0 12px 2px rgba(255,110,110,0.9)', animation: 'feel-guard 0.5s ease-out forwards' }} />
@@ -2007,13 +2008,24 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const t = setTimeout(() => setBuffReady({ events, i }), grpEv.some((x) => x.type === 'swap') ? SWAP_APPLY_MS : BUFF_APPLY_MS)
     return () => clearTimeout(t)
   }, [play && play.events, play && play.i]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 画面の揺れ(参考動画の「500ダメージ以上」。動画を1コマずつ測った値): 当たった瞬間に縦へ強く(幅の約2.3%)動き、減衰しながら約0.45秒で止まる。縦が主、横は約半分。
+  // 個別の `translate` 変更で動かすので、盤面を縮める処理(zoom)や transform と混ざらない。動きを減らす設定の人には動かさない
+  const shakeBoard = () => {
+    const el = boardRef.current
+    if (!el || !el.animate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return
+    const A = el.clientWidth * 0.0017 // 動画の1単位(縮小画像のpx)ぶん
+    const P = [[0, 0, 0], [0.03, 0, 13.8], [0.05, 7.3, 6.3], [0.08, 1.9, -11.9], [0.1, -4.4, -4.2], [0.11, -6.6, 7.4], [0.13, -4.1, 9.9], [0.15, 0.8, 3.6], [0.16, 4.5, -5.3], [0.18, 5, -8.1], [0.2, 2.4, -4.4], [0.21, -1, 1.8], [0.23, -3.2, 5.5], [0.26, -2.9, 3.1], [0.3, 1, -3.5], [0.33, 2.4, -3.5], [0.36, 1.8, -0.3], [0.4, -0.2, 2.1], [0.45, 0, 0]]
+    try { el.animate(P.map(([t, x, y]) => ({ offset: t / 0.45, translate: `${(x * A).toFixed(2)}px ${(y * A).toFixed(2)}px` })), { duration: 450, easing: 'linear' }) } catch { /* 古いブラウザでは揺らさない */ }
+  }
   // 効果音: 再生のまとまりが始まるたびに1回だけ鳴らす(演出と同じ区切り)。設定でオフにできる
   const sfxRef = useRef(null)
   useEffect(() => {
     if (!play || logOpen || intro || startFx || play.i >= play.events.length) return
     if (sfxRef.current && sfxRef.current.events === play.events && sfxRef.current.i === play.i) return // 設定画面や実況の開閉で、同じまとまりを2度鳴らさない
     sfxRef.current = { events: play.events, i: play.i }
-    sfxForEvents(play.events.slice(play.i, groupEnd(play.events, play.i) + 1))
+    const grp = play.events.slice(play.i, groupEnd(play.events, play.i) + 1)
+    sfxForEvents(grp)
+    if (grp.some(isHeavyHit)) shakeBoard() // 500以上の物理ダメージ: 画面が揺れる(参考動画)
   }, [play, logOpen, intro, startFx]) // eslint-disable-line react-hooks/exhaustive-deps
   const resultSfx = useRef(false)
   useEffect(() => {
@@ -2471,7 +2483,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       const parts = []
       if (fin.length) parts.push({ text: `${fin.reduce((a, x) => a + x.amount, 0)}`, dmgType: 'finisher' }) // 必殺の数字: 「必殺」の文字は付けない(紫で分かる)
       if (main.length) parts.push({ text: `${main.reduce((a, x) => a + x.amount, 0)}${crit ? '!!' : ''}`, dmgType: main[0].dmgType || 'physical' })
-      return { kind: 'damage', text: parts.map((x) => x.text).join(' '), crit, parts, seq: allDmg.some((x) => x.seq), finisher: fin.length > 0 || allDmg.some((x) => x.means === '必殺'), hasMain: main.length > 0 || allDmg.some((x) => x.means !== '必殺') } // 数字を出さないときも、演出(鎌・光)は出す
+      const heavy = main.filter((x) => (x.dmgType || 'physical') === 'physical').reduce((a, x) => a + x.amount, 0) >= HEAVY_DAMAGE // 【物理】500以上: 閃光と輪を大きくする(参考動画)
+      return { kind: 'damage', heavy, text: parts.map((x) => x.text).join(' '), crit, parts, seq: allDmg.some((x) => x.seq), finisher: fin.length > 0 || allDmg.some((x) => x.means === '必殺'), hasMain: main.length > 0 || allDmg.some((x) => x.means !== '必殺') } // 数字を出さないときも、演出(鎌・光)は出す
     }
     if (ev.type === 'buff' || (ev.type === 'swap' && mine.some((x) => x.type === 'buff'))) { // 強化: ステータスは文字ではなくアイコンで見せる(アイコンがないステータスだけ、文字のまま)
       const bs = mine.filter((x) => x.type === 'buff')

@@ -231,6 +231,13 @@ function playBuf(t, name, gain, fallback) {
 const SOUNDS = {
   swing: (t) => { noise(t, { dur: 0.16, vol: 0.22, f: 500, to: 3200, q: 0.8, a: 0.02 }); tone(t, { f: 300, to: 700, type: 'triangle', dur: 0.14, vol: 0.05 }) }, // 攻撃の宣言: ヒュッ
   hit: (t, p = 1) => { tone(t, { f: 190, to: 55, dur: 0.14, vol: 0.5 * p }); noise(t, { dur: 0.07, vol: 0.32 * p, type: 'highpass', f: 1600, q: 0.7 }); noise(t, { dur: 0.1, vol: 0.2 * p, f: 700, q: 0.9 }) }, // 物理: ドスッ
+  // 500以上の物理ダメージ(参考動画の音声: 500以上は、低音域(120Hz以下)が未満の約1.5〜2倍で、約0.3秒長く残る。高音側はほぼ同じ)。ふつうの「ドン」に、重い低音の響きを重ねる
+  hitHeavy: (t, p = 1) => {
+    SOUNDS.hit(t, p)
+    tone(t, { f: 72, to: 38, dur: 0.55, vol: 0.36 * p })
+    tone(t + 0.02, { f: 50, to: 32, dur: 0.7, vol: 0.2 * p })
+    noise(t, { dur: 0.4, vol: 0.12 * p, type: 'lowpass', f: 240, q: 0.7 })
+  },
   hitMagic: (t, p = 1) => { tone(t, { f: 700, to: 1500, type: 'triangle', dur: 0.14, vol: 0.28 * p }); tone(t + 0.02, { f: 1760, to: 1100, dur: 0.22, vol: 0.16 * p }); noise(t, { dur: 0.12, vol: 0.12 * p, f: 3000, to: 900, q: 2 }) }, // 魔法: ビシュッ
   hitTrue: (t, p = 1) => { tone(t, { f: 1318, type: 'square', dur: 0.1, vol: 0.12 * p }); tone(t, { f: 880, dur: 0.3, vol: 0.22 * p }); tone(t, { f: 160, to: 70, dur: 0.12, vol: 0.35 * p }); noise(t, { dur: 0.08, vol: 0.2 * p, type: 'highpass', f: 2500 }) }, // 確定: キィン
   hitFinisher: (t) => { tone(t, { f: 95, to: 32, dur: 0.6, vol: 0.7 }); tone(t, { f: 220, to: 70, type: 'sawtooth', dur: 0.35, vol: 0.18 }); noise(t, { dur: 0.45, vol: 0.4, type: 'lowpass', f: 4000, to: 150, q: 0.6 }); tone(t + 0.02, { f: 2200, to: 400, dur: 0.2, vol: 0.12 }) }, // 必殺: ドォン
@@ -432,6 +439,9 @@ export function sfx(name, delay = 0, arg) {
 }
 
 // 再生の1つのまとまり(同時に流れる出来事)に合う音を鳴らす。同じ音は1回にまとめ、攻撃が複数なら少しずらして重ねる(最大4つ)
+// 【物理】ダメージが、この値(500)以上のとき、演出(画面の揺れ・大きい閃光)と音(低音が重くなる)が少し変わる。参考動画「500ダメージ未満/以上」
+export const HEAVY_DAMAGE = 500
+export const isHeavyHit = (e) => e.type === 'damage' && !e.noNum && e.means !== '必殺' && e.dmgType !== 'finisher' && (e.dmgType || 'physical') === 'physical' && e.amount >= HEAVY_DAMAGE
 export function sfxForEvents(grp) {
   if (!grp || !grp.length) return
   const dmg = grp.filter((e) => e.type === 'damage' && !e.noNum)
@@ -440,7 +450,7 @@ export function sfxForEvents(grp) {
   dmg.slice(0, 4).forEach((e, i) => {
     const d = i * 0.05; const p = 1 - i * 0.12
     if (e.means === '必殺' || e.dmgType === 'finisher') { sfx('hitFinisher', d); return }
-    sfx(e.dmgType === 'magic' ? 'hitMagic' : e.dmgType === 'true' ? 'hitTrue' : 'hit', d, p)
+    sfx(e.dmgType === 'magic' ? 'hitMagic' : e.dmgType === 'true' ? 'hitTrue' : isHeavyHit(e) ? 'hitHeavy' : 'hit', d, p)
     if (e.crit && i === 0) sfx('crit', d + 0.02)
   })
   for (const e of grp) {
