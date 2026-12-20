@@ -21,6 +21,7 @@ import SwapFx from './SwapFx.jsx'
 import SummonFx from './SummonFx.jsx'
 import AmuletSummonFx from './AmuletSummonFx.jsx'
 import ActFx from './ActFx.jsx'
+import EvidenceBreakFx from './EvidenceBreakFx.jsx'
 import RarityFrame from './RarityFrame.jsx'
 import { CountdownFx } from './CountdownFx.jsx'
 import EvolveReadyFx from './EvolveReadyFx.jsx'
@@ -670,8 +671,9 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       {!gone && unit.rarity && (vanishing ? <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none', animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' }}><RarityFrame rarity={unit.rarity} big={big} /></span> : <RarityFrame rarity={unit.rarity} big={big} />)} {/* 消滅: カードの枠(feel-d-frame)と同じ速さで、レア度の枠も消す(枠だけ残らない) */}
       {checked && !gone && <span aria-hidden="true" data-testid="picked-check" style={{ position: 'absolute', top: -9, right: -9, width: big ? 30 : 26, height: big ? 30 : 26, borderRadius: '50%', background: C.active, color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: big ? 18 : 16, fontWeight: 900, lineHeight: 1, boxShadow: '0 1px 6px rgba(0,0,0,0.55)', border: '2px solid #fff', pointerEvents: 'none', zIndex: 4 }}>✓</span>}
       {((selectable && lift) || active) && !gone && !vanishing && <span aria-hidden="true" data-testid={active ? 'active-glow' : 'sel-glow'} style={{ position: 'absolute', inset: -5, borderRadius: big ? 12 : 10, border: `3px solid rgba(${glowRgb},0.8)`, boxShadow: `0 0 7px 3px rgba(${glowRgb},0.55), 0 0 16px 7px rgba(${glowRgb},0.28), inset 0 0 0 1px rgba(${glowRgb},0.9)`, pointerEvents: 'none', zIndex: 3, willChange: 'opacity', animation: 'feel-sel-glow 1.1s ease-in-out infinite' }} />}
-      {fx && fx.die === 'destroy' && <span key={`dg-${tick}`} aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', background: '#fff', pointerEvents: 'none', zIndex: 4, opacity: 0, animation: 'feel-d-glow 0.27s ease-in forwards', willChange: 'opacity' }} />}
-      {fx && fx.die === 'destroy' && (
+      {fx && fx.die === 'destroy' && fx.evid && <EvidenceBreakFx key={`evb-${tick}`} big={big} />}
+      {fx && fx.die === 'destroy' && !fx.evid && <span key={`dg-${tick}`} aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', background: '#fff', pointerEvents: 'none', zIndex: 4, opacity: 0, animation: 'feel-d-glow 0.27s ease-in forwards', willChange: 'opacity' }} />}
+      {fx && fx.die === 'destroy' && !fx.evid && (
         // 破壊の演出: 白熱のフラッシュ → 赤い円(縁は桃色の輪、外側に暗い赤のにじみ。墓場が増えるときは、黒いドクロ入り)→ 透ける白い破片が散り、ドクロが溶け、円が赤いもやになって、火の粉と暗いかけらを散らして消える
         <span key={`des-${tick}`} aria-hidden="true" data-testid="fx-destroy" style={{ position: 'absolute', left: '50%', top: '50%', height: '120%', aspectRatio: '1', transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 9 }}>
           <span style={{ position: 'absolute', inset: '8%', borderRadius: '24%', background: 'radial-gradient(circle, #fff 0%, #ffe2b0 45%, rgba(255,150,70,0.8) 75%, rgba(255,120,60,0) 100%)', boxShadow: '0 0 20px 6px rgba(255,170,90,0.8)', opacity: 0, animation: 'feel-d-flash 0.12s ease-out 0.12s forwards' }} />
@@ -2487,7 +2489,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const dieEv = mine.find((x) => x.type === 'destroy' || x.type === 'vanish')
     const f = fxFor0(uid)
     if (f && f.finisher) return f // 必殺を受けた相手は、動画のとおり、白い閃光と破片で消える(ふつうの破壊の演出は重ねない)
-    return dieEv ? { ...(f && f.kind !== 'destroy' && f.kind !== 'vanish' ? f : { kind: 'none', text: '' }), die: dieEv.type, grave: !!dieEv.grave, lw: !!dieEv.lw } : f
+    return dieEv ? { ...(f && f.kind !== 'destroy' && f.kind !== 'vanish' ? f : { kind: 'none', text: '' }), die: dieEv.type, grave: !!dieEv.grave, lw: !!dieEv.lw, evid: !!dieEv.evid } : f
   }
   // 攻撃した側・受けた側の印(まとまった出来事の全員ぶん)。全体攻撃なら、攻撃側1体と、受ける側が全員
   const attackerIds = new Set(); const targetIds = new Map()

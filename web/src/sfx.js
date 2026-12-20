@@ -299,6 +299,19 @@ const SOUNDS = {
       }
     } finally { out = null }
   },
+  // 【証拠】アミュレットの破壊(参考動画 12/19 222628_1)。動画の0.26秒に、全帯域がいっせいに立ち上がる衝撃(約40msで+20dB)。
+  // 低音(20〜150Hz)は約0.6秒、強いまま残って0.9秒で消える。中音は0.8秒までかけて下がり、高音は0.3秒でほぼ消える。9k以上に0.36秒ごろ、ガラスの破片のようなきらめきの山がある。
+  evidenceBreak: (t) => {
+    const bus = ctx.createGain(); bus.gain.value = 0.75; bus.connect(master); bus.connect(reverbBus())
+    out = bus
+    try {
+      shapedNoise(t, [[0, 0.002], [0.025, 0.26], [0.16, 0.24], [0.4, 0.2], [0.62, 0.12], [0.9, 0.003]], { type: 'lowpass', f: 140, q: 0.6, pink: true }) // 土台(低音のうなり)
+      shapedTone(t, [[0, 0.002], [0.03, 0.2], [0.3, 0.12], [0.8, 0.003]], { f: 70, to: 46 }) // 衝撃の沈み込み
+      shapedNoise(t, [[0, 0.002], [0.025, 0.17], [0.12, 0.11], [0.35, 0.04], [0.65, 0.016], [0.9, 0.002]], { type: 'bandpass', f: 600, q: 0.5, pink: true }) // 中音
+      shapedNoise(t, [[0, 0.002], [0.025, 0.12], [0.1, 0.08], [0.26, 0.03], [0.5, 0.012], [0.75, 0.002]], { type: 'bandpass', f: 2800, q: 0.5, pink: true }) // 割れる音
+      shapedNoise(t, [[0, 0.002], [0.025, 0.07], [0.09, 0.045], [0.2, 0.04], [0.3, 0.05], [0.4, 0.014], [0.6, 0.002]], { type: 'highpass', f: 8500, q: 0.5, pink: true }) // ガラスのきらめき
+    } finally { out = null }
+  },
   // アミュレットの【アクト】(参考動画12/19 222628。「ピコン」がアクト音。0.38〜0.56秒の縦スジ=「ピラっ」は別の音なので入れない)。
   // 動画の0.10秒に一瞬の広帯域の立ち上がり(「ピ」)。1.16kHzの澄んだ音が約0.7秒のこり、2.4k・5.9k・8.7k・12.4kの高い線が0.35秒ほどで消える。低音は0.45秒まで。
   act: (t) => {
@@ -387,7 +400,7 @@ export function sfxForEvents(grp) {
       case 'evolveReady': once('evolveReady'); break
       case 'evidence': once('evidence', 0, e.amount); break
       case 'act': once('act'); break
-      case 'destroy': once('destroy', dmg.length ? 0.08 : 0); break
+      case 'destroy': e.evid ? once('evidenceBreak', 0.1) : once('destroy', dmg.length ? 0.08 : 0); break // 【証拠】アミュレットの破壊は、動画(12/19 222628_1)の専用の音。映像より少しおくれて衝撃が来る
       case 'vanish': once('vanish'); break
       case 'countdown': once('countdown'); break
       case 'swap': once('swap'); break

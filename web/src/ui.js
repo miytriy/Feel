@@ -90,6 +90,13 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-act-edge { 0% { opacity: 0; } 14% { opacity: 1; } 58% { opacity: 0.8; } 100% { opacity: 0; } }
     @keyframes feel-act-cross { 0% { opacity: 0; transform: scale(0.5); } 14% { opacity: 1; transform: scale(1); } 46% { opacity: 0.85; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1.08); } }
     @keyframes feel-act-glint { 0% { opacity: 0; transform: scale(0.3); } 25% { opacity: 1; transform: scale(1.2); } 60% { opacity: 0.9; transform: scale(0.9); } 100% { opacity: 0; transform: scale(0.4); } }
+    @keyframes feel-evb-burst { 0% { opacity: 0; transform: scale(0.45); } 22% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.25); } }
+    @keyframes feel-evb-ray { 0% { opacity: 0; transform: rotate(var(--a)) scaleX(0.2); } 25% { opacity: 1; transform: rotate(var(--a)) scaleX(1); } 100% { opacity: 0; transform: rotate(var(--a)) scaleX(1.2); } }
+    @keyframes feel-evb-ring { 0% { opacity: 0; transform: scale(0.55); } 26% { opacity: 1; transform: scale(0.96); } 62% { opacity: 0.8; transform: scale(1.08); } 100% { opacity: 0; transform: scale(1.18); } }
+    @keyframes feel-evb-ring2 { 0% { opacity: 0; transform: scale(0.95); } 28% { opacity: 0.95; transform: scale(1.02); } 100% { opacity: 0; transform: scale(1.22); } }
+    @keyframes feel-evb-shard { 0% { opacity: 0; transform: rotate(var(--a)) translateX(8%); } 18% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)); } }
+    @keyframes feel-evb-spin { 0% { transform: rotate(0deg) scale(0.6); } 100% { transform: rotate(260deg) scale(1); } }
+    @keyframes feel-evb-smudge { 0% { opacity: 0; transform: scale(0.7); } 40% { opacity: 0.85; transform: scale(1); } 100% { opacity: 0; transform: scale(1.12); } }
     @keyframes feel-am-bubble { 0% { opacity: 0; transform: scale(0.55); } 20% { opacity: 1; transform: scale(1); } 62% { opacity: 0.95; transform: scale(1.04); } 100% { opacity: 0; transform: scale(1.14); } }
     @keyframes feel-am-rim { 0% { opacity: 0; transform: scale(0.55) rotate(0deg); } 20% { opacity: 0.95; } 62% { opacity: 0.85; } 100% { opacity: 0; transform: scale(1.14) rotate(50deg); } }
     @keyframes feel-am-core { 0% { opacity: 0; transform: scale(0.5); } 28% { opacity: 1; transform: scale(1); } 68% { opacity: 0.8; transform: scale(1.06); } 100% { opacity: 0; transform: scale(1.2); } }

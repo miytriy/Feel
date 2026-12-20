@@ -2050,7 +2050,7 @@ function resolveDeaths(state, opts) {
       u.barrier = 0
       u.stealth = false
       state.log.push(`${u.name}は倒れた`)
-      emit(state, 'destroy', { target: u.uid, grave: true, lw: (u.passiveObjs || []).some((p) => p.trigger === 'lastWord') }) // lw: ラストワードを持っている(ドクロの演出)。持っていないと、金色の粒になって散る
+      emit(state, 'destroy', { target: u.uid, grave: true, evid: !!u.isAmulet && u.keywords.includes('evidence'), lw: (u.passiveObjs || []).some((p) => p.trigger === 'lastWord') }) // lw: ラストワードを持っている(ドクロの演出)。持っていないと、金色の粒になって散る
       // このターン中に倒されたキャラの記録(元の攻撃力・体力つき)。【場に出たとき】の growByDead が使う。前のターンの記録は捨てる
       state.deaths = (state.deaths || []).filter((d) => d.turn === state.turns)
       state.deaths.push({ turn: state.turns, team: u.team, type: u.type, atk: u.charDef?.stats?.atk ?? u.base.atk, hp: u.charDef?.stats?.hp ?? u.baseMaxHp })
