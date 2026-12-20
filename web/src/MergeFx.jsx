@@ -75,3 +75,34 @@ export function CountUpFx() {
     </span>
   )
 }
+
+// 【物理】被弾のエフェクト(参考動画「500ダメージ未満/以上」の再現): ①当たった所に白い閃光 → ②白い円盤が広がり(細かい放射の模様つき)、細い輪が重なる
+// → ③虹色がかった細い放射線が外へ伸びて消える。500以上(heavy)は、円盤が約1.3倍で明るく、線が増え、輪が1本増える。動かすのは transform と opacity だけ
+const HB_HUES = [0, 40, 120, 190, 260, 310]
+export function HitBurstFx({ heavy = false }) {
+  const n = heavy ? 30 : 22
+  const k = heavy ? 1.3 : 1
+  const spokes = Array.from({ length: n }, (_, i) => ({ a: (360 / n) * i + (i % 2 ? 3 : 0), len: 150 + ((i * 37) % 50), h: i % 3 === 0 ? 1.8 : 1.1, hue: HB_HUES[i % HB_HUES.length], d: 0.17 + (i % 4) * 0.012 }))
+  const disc = (size, delay) => (
+    <span style={{ position: 'absolute', left: '50%', top: '50%', width: `${size}%`, aspectRatio: '1', marginLeft: `${-size / 2}%`, marginTop: `${-size / 2}%`, opacity: 0 }}>
+      <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', opacity: 0, background: 'radial-gradient(circle, #fff 0%, #fff 52%, rgba(255,252,236,0.9) 66%, rgba(255,236,190,0.45) 80%, rgba(255,230,170,0) 100%)', animation: `feel-hb-disc 0.5s cubic-bezier(0.1, 0.7, 0.3, 1) ${delay}s both`, willChange: 'transform, opacity' }} />
+    </span>
+  )
+  return (
+    <span aria-hidden="true" data-testid="fx-hitburst" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8 }}>
+      {/* ①当たった瞬間の小さな閃光 */}
+      <span style={{ position: 'absolute', left: '50%', top: '50%', width: `${70 * k}%`, aspectRatio: '1', marginLeft: `${-35 * k}%`, marginTop: `${-35 * k}%`, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, rgba(255,255,255,0.95) 22%, rgba(190,225,255,0.5) 52%, rgba(190,225,255,0) 74%)', opacity: 0, animation: 'feel-hb-core 0.3s ease-out both', willChange: 'transform, opacity' }} />
+      {/* ②白い円盤(放射の細かい模様つき)と、細い輪 */}
+      {disc(118 * k, 0.1)}
+      <span style={{ position: 'absolute', left: '50%', top: '50%', width: `${118 * k}%`, aspectRatio: '1', marginLeft: `${-59 * k}%`, marginTop: `${-59 * k}%`, opacity: 0 }}>
+        <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', opacity: 0, background: 'repeating-conic-gradient(rgba(255,236,190,0.7) 0deg 1.4deg, rgba(255,255,255,0) 1.4deg 5deg)', WebkitMaskImage: 'radial-gradient(circle, transparent 52%, #000 66%, #000 90%, transparent 100%)', maskImage: 'radial-gradient(circle, transparent 52%, #000 66%, #000 90%, transparent 100%)', animation: 'feel-hb-disc 0.5s ease-out 0.1s both', willChange: 'transform, opacity' }} />
+      </span>
+      <span style={{ position: 'absolute', left: '50%', top: '50%', width: `${122 * k}%`, aspectRatio: '1', marginLeft: `${-61 * k}%`, marginTop: `${-61 * k}%`, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.95)', boxShadow: '0 0 10px 2px rgba(255,248,220,0.8)', opacity: 0, animation: 'feel-hb-ring 0.5s ease-out 0.13s both', willChange: 'transform, opacity' }} />
+      {heavy && <span style={{ position: 'absolute', left: '50%', top: '50%', width: `${150 * k}%`, aspectRatio: '1', marginLeft: `${-75 * k}%`, marginTop: `${-75 * k}%`, borderRadius: '50%', border: '3px solid rgba(255,255,255,0.85)', boxShadow: '0 0 14px 3px rgba(255,236,190,0.7)', opacity: 0, animation: 'feel-hb-ring 0.55s ease-out 0.19s both', willChange: 'transform, opacity' }} />}
+      {/* ③虹色がかった放射線 */}
+      {spokes.map((q, i) => (
+        <span key={i} style={{ position: 'absolute', left: '50%', top: '50%', width: `${q.len * k}%`, height: q.h, marginTop: -q.h / 2, '--a': `${q.a}deg`, transformOrigin: '0 50%', opacity: 0, background: `linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,0) 26%, rgba(255,255,255,0.8) 44%, hsla(${q.hue},90%,78%,0.65) 72%, hsla(${q.hue},90%,75%,0) 100%)`, animation: `feel-hb-spoke 0.5s ease-out ${q.d}s both`, willChange: 'transform, opacity' }} />
+      ))}
+    </span>
+  )
+}

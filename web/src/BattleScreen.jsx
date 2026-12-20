@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useId } from 'react'
 import { seasonOpts } from './seasonOverride.js'
-import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
+import MergeFx, { CountUpFx, HitBurstFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
 import { sfxForEvents, sfxResult, isHeavyHit, HEAVY_DAMAGE } from './sfx.js'
 import { bgmPlay, bgmStop } from './bgm.js'
@@ -763,7 +763,9 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       {(role === 'target' || role === 'guard') && (
         // 共通の攻撃エフェクト: 当たった瞬間に、白い閃光・×の切り筋・広がる輪が出る(ガードのときは、黄色い輪が広がる)。カードの外にも少しはみ出して、目立たせる
         <span key={`hit-${tick}`} aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8 }}>
-          {role === 'target' ? (
+          {role === 'target' && fx && fx.kind === 'damage' && fx.physical ? (
+            <HitBurstFx heavy={!!fx.heavy} />
+          ) : role === 'target' ? (
             <>
               <span style={{ position: 'absolute', inset: fx && fx.heavy ? -26 : -10, borderRadius: 14, background: 'radial-gradient(circle at 50% 50%, #fff 0%, rgba(255,120,110,0.85) 35%, rgba(255,60,60,0) 72%)', animation: 'feel-flash 0.55s ease-out forwards' }} />
               {fx && fx.heavy && <span style={{ position: 'absolute', left: '50%', top: '50%', width: '105%', aspectRatio: '1', borderRadius: '50%', border: '3px solid rgba(255,255,255,0.9)', boxShadow: '0 0 16px 3px rgba(255,170,150,0.85)', animation: 'feel-guard 0.62s ease-out 0.06s both' }} />}
@@ -2484,7 +2486,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       if (fin.length) parts.push({ text: `${fin.reduce((a, x) => a + x.amount, 0)}`, dmgType: 'finisher' }) // 必殺の数字: 「必殺」の文字は付けない(紫で分かる)
       if (main.length) parts.push({ text: `${main.reduce((a, x) => a + x.amount, 0)}${crit ? '!!' : ''}`, dmgType: main[0].dmgType || 'physical' })
       const heavy = main.filter((x) => (x.dmgType || 'physical') === 'physical').reduce((a, x) => a + x.amount, 0) >= HEAVY_DAMAGE // 【物理】500以上: 閃光と輪を大きくする(参考動画)
-      return { kind: 'damage', heavy, text: parts.map((x) => x.text).join(' '), crit, parts, seq: allDmg.some((x) => x.seq), finisher: fin.length > 0 || allDmg.some((x) => x.means === '必殺'), hasMain: main.length > 0 || allDmg.some((x) => x.means !== '必殺') } // 数字を出さないときも、演出(鎌・光)は出す
+      const physical = main.length > 0 && fin.length === 0 && main.every((x) => (x.dmgType || 'physical') === 'physical') // 白い円盤の被弾演出は、物理だけ(魔法・確定は従来のまま)
+      return { kind: 'damage', heavy, physical, text: parts.map((x) => x.text).join(' '), crit, parts, seq: allDmg.some((x) => x.seq), finisher: fin.length > 0 || allDmg.some((x) => x.means === '必殺'), hasMain: main.length > 0 || allDmg.some((x) => x.means !== '必殺') } // 数字を出さないときも、演出(鎌・光)は出す
     }
     if (ev.type === 'buff' || (ev.type === 'swap' && mine.some((x) => x.type === 'buff'))) { // 強化: ステータスは文字ではなくアイコンで見せる(アイコンがないステータスだけ、文字のまま)
       const bs = mine.filter((x) => x.type === 'buff')
