@@ -77,7 +77,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      for (const n of ['amulet_summon', 'evidence_break', 'summon', 'act', 'evolve', 'flag_glow', 'countdown', 'vanish']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
+      for (const n of ['amulet_summon', 'evidence_break', 'summon', 'act', 'evolve', 'flag_glow', 'countdown', 'vanish', 'hit', 'hit_heavy']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -230,14 +230,16 @@ function playBuf(t, name, gain, fallback) {
 }
 const SOUNDS = {
   swing: (t) => { noise(t, { dur: 0.16, vol: 0.22, f: 500, to: 3200, q: 0.8, a: 0.02 }); tone(t, { f: 300, to: 700, type: 'triangle', dur: 0.14, vol: 0.05 }) }, // 攻撃の宣言: ヒュッ
-  hit: (t, p = 1) => { tone(t, { f: 190, to: 55, dur: 0.14, vol: 0.5 * p }); noise(t, { dur: 0.07, vol: 0.32 * p, type: 'highpass', f: 1600, q: 0.7 }); noise(t, { dur: 0.1, vol: 0.2 * p, f: 700, q: 0.9 }) }, // 物理: ドスッ
+  hitSynth: (t, p = 1) => { tone(t, { f: 190, to: 55, dur: 0.14, vol: 0.5 * p }); noise(t, { dur: 0.07, vol: 0.32 * p, type: 'highpass', f: 1600, q: 0.7 }); noise(t, { dur: 0.1, vol: 0.2 * p, f: 700, q: 0.9 }) }, // 物理: ドスッ(録音が読めないときの合成)
+  hit: (t, p = 1) => playBuf(t, 'hit', 0.7 * p, (u) => SOUNDS.hitSynth(u, p)), // 物理: 参考動画「500ダメージ未満」の最初の命中音を、録音のまま切り出したもの(本体は削っていない)
   // 500以上の物理ダメージ(参考動画の音声: 500以上は、低音域(120Hz以下)が未満の約1.5〜2倍で、約0.3秒長く残る。高音側はほぼ同じ)。ふつうの「ドン」に、重い低音の響きを重ねる
-  hitHeavy: (t, p = 1) => {
-    SOUNDS.hit(t, p)
+  hitHeavySynth: (t, p = 1) => {
+    SOUNDS.hitSynth(t, p)
     tone(t, { f: 72, to: 38, dur: 0.55, vol: 0.36 * p })
     tone(t + 0.02, { f: 50, to: 32, dur: 0.7, vol: 0.2 * p })
     noise(t, { dur: 0.4, vol: 0.12 * p, type: 'lowpass', f: 240, q: 0.7 })
   },
+  hitHeavy: (t, p = 1) => playBuf(t, 'hit_heavy', 0.7 * p, (u) => SOUNDS.hitHeavySynth(u, p)), // 参考動画「500ダメージ以上」の最初の命中音を録音のまま切り出したもの
   hitMagic: (t, p = 1) => { tone(t, { f: 700, to: 1500, type: 'triangle', dur: 0.14, vol: 0.28 * p }); tone(t + 0.02, { f: 1760, to: 1100, dur: 0.22, vol: 0.16 * p }); noise(t, { dur: 0.12, vol: 0.12 * p, f: 3000, to: 900, q: 2 }) }, // 魔法: ビシュッ
   hitTrue: (t, p = 1) => { tone(t, { f: 1318, type: 'square', dur: 0.1, vol: 0.12 * p }); tone(t, { f: 880, dur: 0.3, vol: 0.22 * p }); tone(t, { f: 160, to: 70, dur: 0.12, vol: 0.35 * p }); noise(t, { dur: 0.08, vol: 0.2 * p, type: 'highpass', f: 2500 }) }, // 確定: キィン
   hitFinisher: (t) => { tone(t, { f: 95, to: 32, dur: 0.6, vol: 0.7 }); tone(t, { f: 220, to: 70, type: 'sawtooth', dur: 0.35, vol: 0.18 }); noise(t, { dur: 0.45, vol: 0.4, type: 'lowpass', f: 4000, to: 150, q: 0.6 }); tone(t + 0.02, { f: 2200, to: 400, dur: 0.2, vol: 0.12 }) }, // 必殺: ドォン
