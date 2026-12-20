@@ -376,7 +376,8 @@ const SOUNDS = {
   ability: (t) => { tone(t, { f: 740, dur: 0.07, vol: 0.06 }) }, // 能力の表示: ごく小さなポッ
   // 緑旗が光る音(参考動画「緑旗発動時」の最初の音だけ。そのあとの大きな音は攻撃なので使わない)。
   // 動画の0.40〜0.67秒: 中低域(120〜1200Hz)の柔らかい雑音が0.05秒で立ち上がり、0.3秒弱ふくらんで消える。重心は約1.5〜2.5kHz、音程成分は約215・624・818Hz。低域(120〜400Hz)が終わり際(約0.63秒)にいちばん強く、高域(3.5kHz〜)はほぼ無い。画面では旗が光り出してから、約0.1〜0.2秒あとに鳴る(未試聴・数値から設計)
-  flagGlow: (t) => {
+  flagGlow: (t) => playBuf(t, 'flag_glow', 0.25, (u) => SOUNDS.flagGlowSynth(u)), // 動画の音そのものを、背景の音楽を引いてきれいにし、余韻をつけた録音(public/sfx/flag_glow.mp3)。読み込めないときは合成音
+  flagGlowSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
     out = bus
     try {
@@ -429,7 +430,7 @@ export function sfxForEvents(grp) {
       case 'countdown': once('countdown'); break
       case 'swap': once('swap'); break
       case 'merge': once('merge'); break
-      case 'ability': if (e.kind === 'スペル') once('spell'); else if (e.flag) once('flagGlow', 0.12); else once('ability'); break // 緑旗が光るとき(flag)は、旗の光の音
+      case 'ability': if (e.kind === 'スペル') once('spell'); else if (e.flag) once('flagGlow', 0.2); else once('ability'); break // 緑旗が光るとき(flag)は、旗の光の音
       case 'turn': once('turn'); break
       default: break
     }
