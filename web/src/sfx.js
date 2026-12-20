@@ -53,7 +53,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      for (const n of ['amulet_summon', 'evidence_break', 'summon', 'act', 'evolve']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
+      for (const n of ['amulet_summon', 'evidence_break', 'summon', 'act', 'evolve', 'flag_glow', 'countdown']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -279,7 +279,8 @@ const SOUNDS = {
   },
   destroy: (t) => { noise(t, { dur: 0.55, vol: 0.38, type: 'lowpass', f: 2400, to: 160, q: 0.7 }); tone(t, { f: 130, to: 38, dur: 0.5, vol: 0.5 }); noise(t + 0.12, { dur: 0.25, vol: 0.14, type: 'highpass', f: 2000 }) }, // 破壊: ガラガラッ
   vanish: (t) => { tone(t, { f: 2000, to: 180, type: 'sawtooth', dur: 0.4, vol: 0.1 }); noise(t, { dur: 0.45, vol: 0.18, f: 2800, to: 500, q: 3 }); arp(t + 0.12, [2093, 1568, 1175], 0.07, { dur: 0.25, vol: 0.07 }) }, // 消滅: ビリビリ・スゥッ
-  countdown: (t) => { tone(t, { f: 880, dur: 0.06, vol: 0.14 }); tone(t + 0.09, { f: 660, dur: 0.1, vol: 0.12 }) }, // カウントダウン: チッ・コッ
+  countdown: (t) => playBuf(t, 'countdown', 0.4, (u) => SOUNDS.countdownSynth(u)), // 参考動画「カウントダウン2」の0.41〜0.90秒(最初の0.4秒はアクトの音なので使わない)。背景の音楽を引いて、余韻をつけた録音
+  countdownSynth: (t) => { tone(t, { f: 880, dur: 0.06, vol: 0.14 }); tone(t + 0.09, { f: 660, dur: 0.1, vol: 0.12 }) }, // 録音が読み込めないときの、カウントダウン: チッ・コッ
   swap: (t) => { tone(t, { f: 480, to: 900, type: 'triangle', dur: 0.14, vol: 0.14 }); tone(t + 0.14, { f: 900, to: 480, type: 'triangle', dur: 0.16, vol: 0.14 }); noise(t, { dur: 0.3, vol: 0.08, f: 1500, q: 1 }) },
   // アミュレットの召喚: 参考動画(12/19 162050)の0.03〜0.45秒を、帯域ごとの音量の時間変化(7帯域)に合わせて作った(差は、おおむね±5dB)。
   // ガラスの玉がふくらんで、金の粒がきらめく音。低〜中音(150〜1500Hz)が土台で、0.1〜0.2秒に高音がいったん引き、0.25〜0.45秒に明るくふくらむ(2回の山)。
