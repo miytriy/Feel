@@ -1155,6 +1155,17 @@ function reanimate(state, source, speed, opts) {
   return u
 }
 
+// 新しい【証拠】アミュレット(last)が出たとき: 場にある、ほかの【証拠】アミュレットを消滅させ、その証拠の数をすべて last にうつす(消滅 → 証拠が増える、の順)
+function consolidateEvidence(state, last) {
+  const evOlds = evidenceAmulets(state, last.team).filter((x) => x.uid !== last.uid)
+  if (!evOlds.length) return
+  let total = last.evidenceCount || 0
+  for (const o of evOlds) { total += o.evidenceCount || 0; if (o.uid === state.active && state.activeKind !== 'accel') state.handoff = last.uid; vanishUnit(state, o) }
+  last.evidenceCount = total
+  for (const o of evOlds) emit(state, 'merge', { target: last.uid, from: o.uid, kind: 'evidence', count: total }) // 数が増える演出
+  state.log.push(`証拠アミュレットが1つにまとまった(証拠 ${total})`)
+  syncEvidence(state)
+}
 // 召喚: 召喚物フィールド(最大5体)に出す。満員なら出せない(opts.overflow があるときだけ、上限を超えて出られる)
 // コピーの召喚: 元のカードの数値ではなく、召喚親(コピー元)の「現在のステータス」(攻撃力・防御力・速度・体力)を引き継ぐ
 const inheritStats = (src, def) => ({ ...def, stats: { ...def.stats, atk: Math.max(0, Math.round(src.atk)), def: Math.max(0, Math.round(src.def)), spd: Math.max(1, Math.round(src.spd)), hp: Math.max(1, Math.round(src.hp)) } })
@@ -1172,13 +1183,9 @@ function summon(state, source, def, opts = {}) {
   noteEntered(state, u)
   if (!u.isAmulet) (state.summonedCount ||= { A: 0, B: 0 })[u.team] += 1 // 自分のフォロワーが召喚された回数(【支援】の条件 summonedAtLeast)
   emit(state, 'summon', { target: u.uid, name: def.name, team: u.team, amulet: !!u.isAmulet }) // amulet: 効果音を、フォロワーの「ドォーン」でなくアミュレット用にするため
-  if (evOlds.length) { // 新しい証拠アミュレットが出たら、古いものを消滅させ、その数をすべて新しいものにうつす
-    let total = u.evidenceCount || 0
-    for (const o of evOlds) { total += o.evidenceCount || 0; if (o.uid === state.active && state.activeKind !== 'accel') state.handoff = u.uid; vanishUnit(state, o) }
-    u.evidenceCount = total
-    for (const o of evOlds) emit(state, 'merge', { target: u.uid, from: o.uid, kind: 'evidence', count: total }) // 古い証拠の光が、新しいほうへ飛ぶ演出
-    state.log.push(`証拠アミュレットが1つにまとまった(証拠 ${total})`)
-    syncEvidence(state)
+  if (evOlds.length) {
+    if (opts.defer) state.evidencePending = u // 複数を一気に召喚するとき: 全員が出てから(afterEnter の頭で)、最後に出たもの以外を消滅させ、最後に出たものの証拠を増やす
+    else consolidateEvidence(state, u)
   }
   state.log.push(state.casting ? `スペル【${state.casting}】で${def.name}を${u.isAmulet ? '設置' : '召喚'}した` : `${source.name}は${def.name}を${u.isAmulet ? '設置' : '召喚'}した`)
   if (opts.defer) return u // 複数を一気に召喚するとき: 全員が出てから、場に出たときの能力・付与を働かせる(afterEnter)
@@ -1189,6 +1196,7 @@ function summon(state, source, def, opts = {}) {
 
 // 場に出たあとの処理: クレストによる付与・味方の【場に出たとき】・自分の【場に出たとき】
 function afterEnter(state, u) {
+  if (state.evidencePending) { const l = state.evidencePending; state.evidencePending = null; if (l.alive) consolidateEvidence(state, l) } // 一気に出た【証拠】アミュレット: 最後に出たもの以外を消滅させ、最後に出たものの証拠を増やす
   // クレストの onEnter: 自分のチームの(指定のタイプの)キャラが場に出たとき、キーワード能力(疾走など)を持つ
   for (const crest of state.crests[u.team]) {
     const oe = crest.onEnter

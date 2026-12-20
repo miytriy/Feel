@@ -429,7 +429,7 @@ export function sfxForEvents(grp) {
       case 'vanish': once('vanish'); break
       case 'countdown': once('countdown'); break
       case 'swap': once('swap'); break
-      case 'merge': once('merge'); break
+      case 'merge': if (e.kind === 'evidence') once('evidence', 0.56); else once('merge'); break // 証拠: 古いものの消滅(vanishの音)と同時に始まり、約0.56秒で数が増える閃光(動画の1.0秒)。玉が飛ぶ演出がないので「集まる」音は鳴らさない
       case 'ability': if (e.kind === 'スペル') once('spell'); else if (e.flag) once('flagGlow', 0.2); else once('ability'); break // 緑旗が光るとき(flag)は、旗の光の音
       case 'turn': once('turn'); break
       default: break

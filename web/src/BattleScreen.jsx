@@ -841,7 +841,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       )}
       {unit.isAmulet && unit.alive && (unit.earthCount > 0 || unit.evidenceCount > 0) && <CountBadge kind={unit.earthCount > 0 ? 'earth' : 'evidence'} value={unit.earthCount > 0 ? unit.earthCount : unit.evidenceCount} big={big} hold={fx && fx.kind === 'merge' ? MERGE_HIT_MS : 0} />}
       {fx && fx.kind === 'act' && <ActFx key={`act-${tick}`} big={big} />}
-      {fx && fx.kind === 'merge' && <MergeFx key={`mg-${tick}`} from={fx.from} big={big} />}
+      {fx && fx.kind === 'merge' && fx.mk !== 'evidence' && <MergeFx key={`mg-${tick}`} from={fx.from} big={big} />}
       {cdShown != null && unit.alive && cdShown > 0 && (
         <span key={`cdn-${cdShown}`} aria-hidden="true" data-testid="cd-num" style={{ position: 'absolute', right: big ? -8 : -6, bottom: big ? 2 : 0, zIndex: 8, pointerEvents: 'none', fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 700, lineHeight: 1, fontSize: big ? 56 : 40, color: '#9ff5d0', textShadow: '0 0 6px rgba(80,230,190,0.85), 0 0 14px rgba(60,200,170,0.6), 0 2px 3px rgba(0,30,40,0.9)', WebkitTextStroke: '1px rgba(0,60,60,0.55)', animation: cdFx && !cdOld ? 'feel-cd-num 0.3s ease-out' : undefined }}>{cdShown}</span>
       )}
@@ -1548,7 +1548,7 @@ const buttonStyle = (primary, disabled) => ({
 // ---- 再生(起きたことを、1つずつ順番に見せる。速さは、設定の「CPUの行動の待ち時間」に合わせる) ----
 // 連続する同じ種類の出来事(複数の召喚・複数への攻撃・複数のヒール)は、1つにまとめて一気に見せる。
 // 返す値は、まとめの最後の番号(まとまらなければ i のまま)。攻撃は、同じ攻撃元・同じ手段のものだけ。同じ相手が2回出たら、そこで区切る
-const GROUP_TYPES = ['damage', 'block', 'heal', 'summon', 'swap', 'buff', 'keyword', 'destroy', 'vanish', 'av', 'finisher', 'countdown']
+const GROUP_TYPES = ['damage', 'block', 'heal', 'summon', 'swap', 'buff', 'keyword', 'destroy', 'vanish', 'merge', 'av', 'finisher', 'countdown']
 let MIX_LIGHT = true // 軽い演出(回復・強化・能力付与・カウントダウン)は、種類がちがっても、続いていれば1つのまとまりにして、いっせいに流す(設定で切り替え)
 function groupEnd(events, i) {
   const e = events[i]
@@ -1561,6 +1561,8 @@ function groupEnd(events, i) {
     if (dying(n.type) && (e.type === 'damage' || dying(e.type) || seen.has(n.target))) { seen.add(n.target); j += 1; continue } // HPが0になった瞬間に、破壊・消滅の演出を、ダメージと一緒に出す
     const swapBuff = (e.type === 'swap' && n.type === 'buff') || (e.type === 'buff' && n.type === 'swap') // 入れ替え + 強化は、1つのまとまりにして、同時に流す(強化が下・入れ替えが上)
     const hitPair = (e.type === 'damage' || e.type === 'block') && (n.type === 'damage' || n.type === 'block') // 全体攻撃で、バリアが防いだ相手がいても、ダメージと同じまとまりで流す(テンポを切らない)
+    // 新しい【証拠】アミュレットが出て、古いものが消えるとき: 古いものの消滅(全ユニット共通の消滅の演出)と、証拠の数が増える演出は、動画のとおり同時に始める(消滅の途中の約0.56秒で数が増える)
+    if (n.type === 'merge' && n.kind === 'evidence' && (dying(e.type) || (e.type === 'merge' && e.kind === 'evidence'))) { seen.add(n.target); j += 1; continue }
     if (n.type !== e.type && !swapBuff && !hitPair && !(MIX_LIGHT && LIGHT_FX.has(e.type) && LIGHT_FX.has(n.type))) break
     const finisher = e.type === 'damage' && (n.means === '必殺' || e.means === '必殺') && n.src === e.src // 必殺は、スキルのダメージより先に入る。 【必殺】の追加ダメージは、スキルのダメージと合わせて1回で見せる(同じ相手でもよい)
     const boostT = n.type === 'buff' || n.type === 'keyword' || n.type === 'av' || swapBuff // 強化・能力付与は、同じ相手に重なってもひとまとめ
@@ -2481,7 +2483,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (ev.type === 'heal') return { kind: 'heal', text: `+${ev.amount}` }
     if (ev.type === 'summon') return { kind: 'summon', text: '登場!' }
     if (ev.type === 'act') return { kind: 'act', text: '' } // アミュレットの【アクト】: だいだい色の光の輪と十字の光
-    if (ev.type === 'merge') return { kind: 'merge', text: '', from: ev.from }
+    if (ev.type === 'merge') return { kind: 'merge', text: '', from: ev.from, mk: ev.kind } // mk: 証拠のときは、玉が飛ぶ演出は出さない(古いものは、全ユニット共通の消滅の演出で消える)
     if (ev.type === 'swap') return { kind: 'swap', text: '', atk: ev.atk, hp: ev.hp } // 攻撃力・体力の入れ替え(エンジンはこれから。イベント { type: 'swap', target } を出せば、この演出が流れる)
     if (ev.type === 'block') return { kind: 'block', text: '' }
     return null
