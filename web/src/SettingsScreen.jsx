@@ -1,4 +1,5 @@
 import { sfx, refreshSfxConfig } from './sfx.js'
+import { bgmRefresh } from './bgm.js'
 import { getGrowthMode, setGrowthMode } from './growthStore.js'
 import { getAllCharsToken, enableAllChars, clearAllChars } from './api.js'
 import { loadSeasonOverride, saveSeasonOverride, seasonAllowed, SEASON_CLASSES } from './seasonOverride.js'
@@ -155,11 +156,11 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
       key: 'sound', label: '音量', Icon: IconSound, head: '音量',
       rows: [
         // 「音量」のチェックを外すと、BGMもSEもすべて無音。もう一度つけると、外す前の大きさに戻る(大きさは消さずに残す)
-        { type: 'check', label: '音量', checked: settings.sound !== false, onToggle: (on) => { onChange({ ...settings, sound: on }); refreshSfxConfig(); if (on) setTimeout(() => sfx('hit'), 250) } },
-        { type: 'slider', label: 'BGM', value: settings.bgmVolume ?? 0.5, disabled: settings.sound === false, onSet: (v) => onChange({ ...settings, bgmVolume: v }) },
+        { type: 'check', label: '音量', checked: settings.sound !== false, onToggle: (on) => { onChange({ ...settings, sound: on }); refreshSfxConfig(); bgmRefresh(); if (on) setTimeout(() => sfx('hit'), 250) } },
+        { type: 'slider', label: 'BGM', value: settings.bgmVolume ?? 0.5, disabled: settings.sound === false, onSet: (v) => { onChange({ ...settings, bgmVolume: v }); bgmRefresh() } },
         { type: 'slider', label: 'SE(効果音)', value: settings.volume ?? 0.6, disabled: settings.sound === false, onSet: (v) => { onChange({ ...settings, volume: v }); refreshSfxConfig() }, onDone: () => sfx('hit') },
       ],
-      note: 'チェックを外すと、すべての音が消えます。もう一度つけると、BGMとSEの大きさは外す前のままです。BGMの曲は、まだありません(大きさだけ先に保存されます)。この端末のブラウザに保存されます。',
+      note: 'チェックを外すと、すべての音が消えます。もう一度つけると、BGMとSEの大きさは外す前のままです。BGMは、対戦の中で流れます。この端末のブラウザに保存されます。',
     },
     {
       key: 'account', label: 'アカウント', Icon: IconAgents, head: 'アカウント',

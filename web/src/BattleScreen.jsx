@@ -3,6 +3,7 @@ import { seasonOpts } from './seasonOverride.js'
 import MergeFx, { CountUpFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
 import { sfxForEvents, sfxResult } from './sfx.js'
+import { bgmStart, bgmStop } from './bgm.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
 import { actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, isActiveTrait, activeText, fusionFor, spellCostOf } from './battle/engine.js'
@@ -1739,6 +1740,7 @@ function DptLive({ stats, round, onReset }) {
 }
 
 export default function BattleScreen({ format = 'rotation', settingsView = null, onExit, cpuDelay = 700, rewardApi: rewardApiProp = null, partyApi = null, levelInit = null, teamInit = null, spellsInit = null, onBackLevel = null, onBackTeam = null, online = null, testInit = null, dptMode = null }) {
+  useEffect(() => { bgmStart(); return () => bgmStop() }, []) // 対戦のBGM: 入ると流れ、出ると止まる
   // online(対人戦): { client, side, opp, init(サーバーが決めた最初の状態), left, turnMs }。サーバーが審判で、行動はサーバーに送り、返ってきた状態を再生する
   if (online) setMe(online.side); else setMe('A')
   const rewardApi = testInit ? null : rewardApiProp // テスト戦(検証用): 報酬も戦績も、記録しない
