@@ -40,6 +40,26 @@ function config() {
   return cfg
 }
 
+// 全効果音に共通の「部屋の響き」(薄く)。無音の中に音だけが浮いて聞こえないよう、すべての音を同じ小さな空間に置く。
+// 最初の反射(8〜38msに6つ)+なめらかに減衰する響き(約0.5秒、高い音ほど早く減る)。録音にも合成音にも同じようにかかる
+function roomSetup(src, dest) {
+  const sr = ctx.sampleRate; const len = Math.floor(sr * 0.7)
+  const ir = ctx.createBuffer(2, len, sr)
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c)
+    for (const [ms, a] of [[8, 0.5], [13, 0.4], [19, 0.35], [26, 0.28], [32, 0.22], [38, 0.18]]) d[Math.floor(sr * (ms + c * 2.7) / 1000)] += (c ? -1 : 1) * a
+    let y = 0; const pre = Math.floor(sr * 0.02)
+    for (let i = pre; i < len; i++) {
+      const k = i / len
+      y += (0.55 * (1 - k) + 0.06) * ((Math.random() * 2 - 1) - y) // 時間がたつほど高い音が落ちる
+      d[i] += y * Math.pow(10, -3 * (i / sr) / 0.5) * 0.9
+    }
+  }
+  const cv = ctx.createConvolver(); cv.buffer = ir
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180
+  const wet = ctx.createGain(); wet.gain.value = 0.16
+  src.connect(hp); hp.connect(cv); cv.connect(wet); wet.connect(dest)
+}
 function ensure() {
   if (typeof window === 'undefined') return null
   if (!ctx) {
@@ -50,6 +70,7 @@ function ensure() {
       master = ctx.createGain()
       const comp = ctx.createDynamicsCompressor() // 重なっても音割れしないように
       master.connect(comp); comp.connect(ctx.destination)
+      roomSetup(master, comp)
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
@@ -198,6 +219,10 @@ function playBuf(t, name, gain, fallback) {
   if (!buf) { fallback(t); return }
   const s = ctx.createBufferSource(); s.buffer = buf
   const g = ctx.createGain(); g.gain.value = gain
+  // 終わりは必ず音量0までなだらかに消す(ぷつっと切れない)。最後の「短い方: 0.3秒 / 全体の4割」を、半周期のコサインで
+  const dur = buf.duration; const fd = Math.min(0.3, dur * 0.4)
+  const N = 64; const curve = new Float32Array(N); for (let i = 0; i < N; i++) curve[i] = gain * (0.5 + 0.5 * Math.cos(Math.PI * (i / (N - 1))))
+  g.gain.setValueAtTime(gain, t); g.gain.setValueCurveAtTime(curve, t + dur - fd, fd)
   s.connect(g); g.connect(master); s.start(t)
 }
 const SOUNDS = {
