@@ -1,4 +1,4 @@
-import { sfx } from './sfx.js'
+import { sfx, refreshSfxConfig } from './sfx.js'
 import { getGrowthMode, setGrowthMode } from './growthStore.js'
 import { getAllCharsToken, enableAllChars, clearAllChars } from './api.js'
 import { loadSeasonOverride, saveSeasonOverride, seasonAllowed, SEASON_CLASSES } from './seasonOverride.js'
@@ -16,6 +16,12 @@ import { KeyConfig } from './KeysUI.jsx'
 const IconSliders = (p) => (
   <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" {...p}>
     <path d="M3 7h10M17 7h4M3 17h4M11 17h10" /><circle cx="15" cy="7" r="2.2" /><circle cx="9" cy="17" r="2.2" />
+  </svg>
+)
+
+const IconSound = (p) => (
+  <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}>
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11" />
   </svg>
 )
 
@@ -61,6 +67,22 @@ const CSS = `
 .st-seg button { border: 0; background: transparent; color: #8d8d95; font-family: ${DISPLAY}; font-weight: 600; font-size: 13px; letter-spacing: 0.06em; padding: 7px 16px; cursor: pointer; min-height: 0; transition: background 0.15s, color 0.15s; }
 .st-seg button:hover { color: #fff; }
 .st-seg button.on { background: #f2f2f3; color: #111; }
+.st-check { display: inline-flex; align-items: center; gap: 10px; flex: none; border: 0; background: transparent; color: #f1f1f2; font-family: ${DISPLAY}; font-weight: 600; font-size: 13px; letter-spacing: 0.06em; cursor: pointer; padding: 4px 2px; min-height: 0; }
+.st-box { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: #141417; border: 1px solid rgba(255,255,255,0.22); color: #111; transition: background 0.15s, border-color 0.15s; }
+.st-check.on .st-box { background: #f2f2f3; border-color: #f2f2f3; }
+.st-check:hover .st-box, .st-check:focus-visible .st-box { border-color: ${C.player}; }
+.st-check:focus-visible { outline: none; }
+.st-slider { display: flex; align-items: center; gap: 12px; flex: none; }
+.st-slider.dis { opacity: 0.4; }
+.st-slider input[type=range] { -webkit-appearance: none; appearance: none; width: 200px; height: 22px; margin: 0; padding: 0; background: transparent; cursor: pointer; min-height: 0; }
+.st-slider input[type=range]:disabled { cursor: not-allowed; }
+.st-slider input[type=range]::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, #f2f2f3 var(--p), #3a3a3f var(--p)); }
+.st-slider input[type=range]::-moz-range-track { height: 4px; background: #3a3a3f; }
+.st-slider input[type=range]::-moz-range-progress { height: 4px; background: #f2f2f3; }
+.st-slider input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 0; background: #f2f2f3; border: 0; transform: rotate(45deg) scale(0.9); }
+.st-slider input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 0; background: #f2f2f3; border: 0; transform: rotate(45deg); }
+.st-slider input[type=range]:focus-visible::-webkit-slider-thumb { background: ${C.player}; }
+.st-pct { min-width: 32px; text-align: right; font-family: ${DISPLAY}; font-weight: 600; font-size: 13px; color: #cfcfd4; }
 .st-go { flex: none; display: inline-flex; align-items: center; gap: 14px; padding: 7px 14px 7px 18px; border: 0; background: #f2f2f3; color: #111; font-family: ${FONT}; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 0; transition: background 0.15s; }
 .st-go:hover, .st-go:focus-visible { background: ${C.player}; outline: none; }
 .st-go.dark { background: #3a3a3f; color: #f1f1f2; }
@@ -120,8 +142,6 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
         { type: 'choice', label: '操作パネルで盤面が隠れるとき、フィールドのユニットを小さくして画面に収める(スマホ・小さいPC)', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.fitField === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, fitField: k === 'on' }) },
         { type: 'choice', label: 'ユニットの行動手段がひとつも無いとき、自動でターンを終了する', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.autoEnd === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, autoEnd: k === 'on' }) },
         { type: 'choice', label: '軽い演出(回復・強化・カウントダウンなど)は、終わるのを待たずに次の演出を流す(試験)', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.overlap === false ? 'off' : 'on', onPick: (k) => onChange({ ...settings, overlap: k === 'on' }) },
-        { type: 'choice', label: '効果音(攻撃・スペル・回復・破壊など)', options: [{ key: 'on', label: 'オン' }, { key: 'off', label: 'オフ' }], value: settings.sound === false ? 'off' : 'on', onPick: (k) => { onChange({ ...settings, sound: k === 'on' }); if (k === 'on') setTimeout(() => sfx('hit'), 250) } },
-        { type: 'choice', label: '効果音の大きさ', options: [{ key: '0.3', label: '小' }, { key: '0.6', label: '中' }, { key: '1', label: '大' }], value: String(settings.volume ?? 0.6) === '1' ? '1' : (settings.volume ?? 0.6) <= 0.3 ? '0.3' : '0.6', onPick: (k) => { onChange({ ...settings, volume: Number(k) }); setTimeout(() => sfx('hit'), 250) } },
         { type: 'allchars', label: 'カジュアルで全キャラを使う(マスターパスワード)' },
         ...(unlockLevel >= 2 ? [
           { type: 'choice', label: '自分のユニットのレベル(最高権限)', options: [{ key: 'normal', label: '育てたレベル' }, { key: 'max', label: '最高レベル(Lv50)に合わせる' }], value: gmode.maxMine ? 'max' : 'normal', onPick: (k) => pickGmode({ ...gmode, maxMine: k === 'max' }) },
@@ -130,6 +150,16 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
         ...(unlockLevel >= 1 || allOn || seasonAllowed() ? [{ type: 'season', who: 'mine', label: 'シーズン補正の付け替え: 自分(マスターパスワード)' }, { type: 'season', who: 'enemy', label: 'シーズン補正の付け替え: 相手(CPU戦・テスト戦のみ)' }] : []),
       ],
       note: 'この端末のブラウザに保存されます。',
+    },
+    {
+      key: 'sound', label: '音量', Icon: IconSound, head: '音量',
+      rows: [
+        // 「音量」のチェックを外すと、BGMもSEもすべて無音。もう一度つけると、外す前の大きさに戻る(大きさは消さずに残す)
+        { type: 'check', label: '音量', checked: settings.sound !== false, onToggle: (on) => { onChange({ ...settings, sound: on }); refreshSfxConfig(); if (on) setTimeout(() => sfx('hit'), 250) } },
+        { type: 'slider', label: 'BGM', value: settings.bgmVolume ?? 0.5, disabled: settings.sound === false, onSet: (v) => onChange({ ...settings, bgmVolume: v }) },
+        { type: 'slider', label: 'SE(効果音)', value: settings.volume ?? 0.6, disabled: settings.sound === false, onSet: (v) => { onChange({ ...settings, volume: v }); refreshSfxConfig() }, onDone: () => sfx('hit') },
+      ],
+      note: 'チェックを外すと、すべての音が消えます。もう一度つけると、BGMとSEの大きさは外す前のままです。BGMの曲は、まだありません(大きさだけ先に保存されます)。この端末のブラウザに保存されます。',
     },
     {
       key: 'account', label: 'アカウント', Icon: IconAgents, head: 'アカウント',
@@ -215,6 +245,19 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
                     {r.options.map((o) => (
                       <button key={o.key} type="button" role="radio" aria-checked={r.value === o.key} className={r.value === o.key ? 'on' : ''} onClick={() => r.onPick(o.key)}>{o.label}</button>
                     ))}
+                  </span>
+                )}
+                {r.type === 'check' && (
+                  <button type="button" role="checkbox" aria-checked={r.checked} aria-label={r.label} className={`st-check${r.checked ? ' on' : ''}`} onClick={() => r.onToggle(!r.checked)}>
+                    <span className="st-box" aria-hidden="true">{r.checked && <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
+                    <span className="st-checktxt">{r.checked ? 'オン' : 'オフ'}</span>
+                  </button>
+                )}
+                {r.type === 'slider' && (
+                  <span className={`st-slider${r.disabled ? ' dis' : ''}`}>
+                    <input type="range" min="0" max="100" step="1" value={Math.round(r.value * 100)} disabled={r.disabled} aria-label={r.label} style={{ '--p': `${Math.round(r.value * 100)}%` }}
+                      onChange={(e) => r.onSet(Number(e.target.value) / 100)} onPointerUp={() => r.onDone && r.onDone()} onKeyUp={() => r.onDone && r.onDone()} />
+                    <span className="st-pct">{Math.round(r.value * 100)}</span>
                   </span>
                 )}
                 {r.type === 'action' && (

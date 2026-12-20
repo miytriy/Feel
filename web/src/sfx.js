@@ -32,6 +32,9 @@ function getPink() {
   return pinkBuf
 }
 
+// 設定を変えたとき、すぐに音量へ反映する(ふだんは0.8秒おきに読み直す)
+export function refreshSfxConfig() { cfg = { ...cfg, at: 0 } }
+
 function config() {
   const now = Date.now()
   if (now - cfg.at > 800) {
