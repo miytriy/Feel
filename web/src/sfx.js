@@ -53,6 +53,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+      loadBuf('amulet_summon'); loadBuf('evidence_break') // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -181,6 +182,24 @@ const arp = (t, notes, gap, o) => notes.forEach((f, i) => tone(t + i * gap, { f,
 
 const EVO_S = 1 // 進化の音の時間の倍率(参考動画の進化音は約0.8秒。ゲームの進化は約1.05秒)
 // ---- 音の一覧(名前 → 鳴らし方) ----
+// 動画の音の細かい形(周波数×時間のスペクトログラム)を写して作り直した音(public/sfx。位相は作り直しているので、元の録音そのものではない)。
+// 合成だけでは質感が出なかった音に使う。読み込みが終わる前や、読み込めないときは、合成の音(…Synth)を鳴らす。
+const BUFS = {}
+function loadBuf(name) {
+  const b = BUFS[name]; if (b) return b.buf
+  BUFS[name] = { buf: null }
+  try {
+    fetch(`/sfx/${name}.mp3`).then((r) => r.arrayBuffer()).then((ab) => ctx.decodeAudioData(ab)).then((buf) => { BUFS[name].buf = buf }).catch(() => { BUFS[name].failed = true })
+  } catch { BUFS[name].failed = true }
+  return null
+}
+function playBuf(t, name, gain, fallback) {
+  const buf = loadBuf(name)
+  if (!buf) { fallback(t); return }
+  const s = ctx.createBufferSource(); s.buffer = buf
+  const g = ctx.createGain(); g.gain.value = gain
+  s.connect(g); g.connect(master); s.start(t)
+}
 const SOUNDS = {
   swing: (t) => { noise(t, { dur: 0.16, vol: 0.22, f: 500, to: 3200, q: 0.8, a: 0.02 }); tone(t, { f: 300, to: 700, type: 'triangle', dur: 0.14, vol: 0.05 }) }, // 攻撃の宣言: ヒュッ
   hit: (t, p = 1) => { tone(t, { f: 190, to: 55, dur: 0.14, vol: 0.5 * p }); noise(t, { dur: 0.07, vol: 0.32 * p, type: 'highpass', f: 1600, q: 0.7 }); noise(t, { dur: 0.1, vol: 0.2 * p, f: 700, q: 0.9 }) }, // 物理: ドスッ
@@ -288,7 +307,8 @@ const SOUNDS = {
   // 1.1〜1.7kHzに、ガラスのような響きの線がある。0.47秒からは消滅の音が始まるので、ここでは0.55秒でなめらかに消す(消滅の音とは分ける)
   // アミュレットの召喚(参考動画 12/19 222424_1 の音だけを素材に作り直した。映像は触っていない)。動画の0.05〜1.1秒の、7つの帯域の音量を0.05秒ごとにそのまま追わせた(平均差3dB)。
   // 低〜中音(150〜1500Hz)が0.3〜0.4秒でふくらみ、約1秒かけて、つながったまま消える。高音は弱く、0.55秒以降に落ちる。
-  summonAmulet: (t) => {
+  summonAmulet: (t) => playBuf(t, 'amulet_summon', 0.9, (u) => SOUNDS.summonAmuletSynth(u)),
+  summonAmuletSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 0.55; bus.connect(master); bus.connect(reverbBus())
     out = bus
     try {
@@ -303,7 +323,8 @@ const SOUNDS = {
   },
   // 【証拠】アミュレットの破壊(参考動画 12/19 222628_1)。動画の0.26秒に、全帯域がいっせいに立ち上がる衝撃(約40msで+20dB)。
   // 低音(20〜150Hz)は約0.6秒、強いまま残って0.9秒で消える。中音は0.8秒までかけて下がり、高音は0.3秒でほぼ消える。9k以上に0.36秒ごろ、ガラスの破片のようなきらめきの山がある。
-  evidenceBreak: (t) => {
+  evidenceBreak: (t) => playBuf(t, 'evidence_break', 1.2, (u) => SOUNDS.evidenceBreakSynth(u)),
+  evidenceBreakSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 0.75; bus.connect(master); bus.connect(reverbBus())
     out = bus
     try {
