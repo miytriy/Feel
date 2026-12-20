@@ -1,7 +1,6 @@
 // Feel - BGM。場面(scene)ごとに曲を決める。
-//   'home'   ホーム画面 … public/bgm/home.mp3 を1曲ぐるぐる(くり返し。最初と最後の無音は切ってある)
-//   'battle' 対戦      … public/bgm/battle1.mp3 → battle2.mp3 の順にくり返す
-// 場面に入ると bgmPlay(scene)、出ると bgmStop(scene)。別の場面が始まっているときの bgmStop は何もしない(入れ替わりの順番が前後してもよい)。
+//   'home'   対戦以外の、すべての画面 … public/bgm/home.mp3 を1曲ぐるぐる(くり返し。最初と最後の無音は切ってある)。bgmBase('home') で、ずっと流す。
+//   'battle' 対戦                      … public/bgm/battle1.mp3 → battle2.mp3 の順にくり返す。対戦の画面が bgmPlay('battle')、出るとき bgmStop('battle')。出ると、ホームの曲に戻る。
 // 場面が変わるときは、いまの曲を短く小さくしてから、次の曲を大きくしていく。
 // 大きさ: 設定の「音量」のチェックがオフなら無音。オンなら「BGM」のスライダー(0〜1)× BGM_BASE。
 // 曲は長いので <audio> でストリーミングする(全部をメモリに読み込まない)。タブが隠れたら止め、戻ったら続きから流す。
@@ -54,25 +53,29 @@ function loadScene(sc) {
   a.play().then(() => { if (scene === sc) fadeTo(targetVolume(), FADE_MS) }).catch(() => { /* 自動再生が止められた。次にタップしたときに、もう一度ためす */ })
 }
 
-export function bgmPlay(sc) {
-  if (!SCENES[sc]) return
-  const same = scene === sc
-  scene = sc
-  const a = ensure(); if (!a) return
+// 曲の決め方: 上に重ねる場面(overlay=対戦)があればそれ、なければ土台の場面(base=ホームの曲。対戦以外の画面ではずっと流す)。どちらも無ければ止める。
+let base = null
+let overlay = null
+let cur = null // いま <audio> に入っている場面
+
+function apply() {
+  const want = overlay || base
+  scene = want
   const my = ++token
-  if (same && !a.paused) { fadeTo(targetVolume(), 150); return }
-  if (a.paused || !a.src) { loadScene(sc); return }
+  const a = ensure()
+  if (!want) { if (!a) return; fadeTo(0, FADE_MS, () => { if (token === my && !scene && audio) audio.pause() }); return }
+  if (!a) return
+  if (cur === want && !a.paused) { fadeTo(targetVolume(), 150); return }
+  if (a.paused || !a.src) { cur = want; loadScene(want); return }
   // 別の場面の曲が流れている → 小さくしてから、切り替える
-  fadeTo(0, 250, () => { if (token === my && scene === sc) loadScene(sc) })
+  fadeTo(0, 250, () => { if (token === my && scene === want) { cur = want; loadScene(want) } })
 }
 
-export function bgmStop(sc) {
-  if (sc && scene !== sc) return // もう別の場面が始まっている
-  scene = null
-  const my = ++token
-  if (!audio) return
-  fadeTo(0, FADE_MS, () => { if (token === my && !scene && audio) audio.pause() })
-}
+// 土台の場面(ホーム)。対戦以外の画面にいる間、ずっと流す
+export function bgmBase(sc) { base = sc && SCENES[sc] ? sc : null; apply() }
+// 上に重ねる場面(対戦)。出ると、土台の場面に戻る
+export function bgmPlay(sc) { if (!SCENES[sc]) return; overlay = sc; apply() }
+export function bgmStop(sc) { if (sc && overlay !== sc) return; overlay = null; apply() }
 
 // 設定を変えたとき(音量のチェック・BGMのスライダー)に、すぐ反映する
 export function bgmRefresh() {

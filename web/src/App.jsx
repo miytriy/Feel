@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { bgmPlay, bgmStop } from './bgm.js'
+import { bgmBase } from './bgm.js'
 const RulesScreen = lazy(() => import('./RulesScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
 import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { auth } from './firebase.js'
@@ -376,9 +376,9 @@ function App() {
   // 周回ステージの対戦では、対戦券に「どのステージか」を付ける(勝つと、そのステージの素材がもらえる)
   const farmRewardApi = rewardApi && cpuRun && cpuRun.stage ? { ...rewardApi, start: async (lv) => { const r = await startBattleTicket(lv, cpuRun.stage); fetchMe().then(setMe).catch(() => {}); return r } } : rewardApi
 
-  // ホームのBGM: 準備が済んでいて(ロード画面ではなく)、ホーム画面にいる間だけ流れる。早めに戻る処理より前に置く(フックの数を変えないため)
-  const onHome = booted && gate !== 'checking' && gate !== 'offline' && gate !== 'locked' && screen === 'home'
-  useEffect(() => { if (!onHome) return undefined; bgmPlay('home'); return () => bgmStop('home') }, [onHome])
+  // ホームの曲は、対戦以外のすべての画面でずっと流す(対戦に入ると対戦の曲になり、出ると戻る)。準備が済んでいる(ロード画面・入室制限・オフライン画面ではない)ときだけ。早めに戻る処理より前に置く(フックの数を変えないため)
+  const bgmOn = booted && gate === 'open'
+  useEffect(() => { if (!bgmOn) return undefined; bgmBase('home'); return () => bgmBase(null) }, [bgmOn])
 
   // 起動中は、ロード画面を出しつづける(準備が全部できてから、いちどだけ開ける)
   if (!booted && gate !== 'locked') { // 入室制限で入れない人には、ロード画面を出さない
