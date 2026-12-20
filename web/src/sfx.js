@@ -53,7 +53,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      loadBuf('amulet_summon'); loadBuf('evidence_break') // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
+      for (const n of ['amulet_summon', 'evidence_break', 'summon', 'act', 'evolve']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -215,7 +215,8 @@ const SOUNDS = {
   // 召喚「ドォーン」: 参考動画(召喚の演出。0〜0.31秒の「しゅん」は外から来る光の音なので使わない)の0.32〜0.96秒を分析して作った(背景の音楽を引いた)。
   // 動画の音は、広い帯域の雑音(0〜2kHzが中心)の上に、約210Hzを中心とした音程のある響き(65・129・258・345Hz)が0.42〜0.86秒まで続く。表(sfxdata.js)は、低・中・高の3帯域の滑らかな音量。合成音を書き出して動画と比べ、音量を合わせてある
   // 画面の召喚では、円盤ができて輪が広がり始める0.13秒ごろに、動画の0.335秒(一撃)が来るように鳴らす
-  summon: (t0) => { boom(t0 + 0.115, SUMMON_ENV) },
+  summon: (t) => playBuf(t + 0.065, 'summon', 0.5, (u) => SOUNDS.summonSynth(u - 0.065)), // 録音は動画の0.05秒から始まる。音の立ち上がり(動画の0.1秒)が、合成と同じ +0.115秒になるようにずらす
+  summonSynth: (t0) => { boom(t0 + 0.115, SUMMON_ENV) },
   // ---- 召喚音の試聴用(設定 → ルール → エフェクト一覧の「効果音の試聴」。どれが動画に近いかを選んで、採用する) ----
   summonB: (t0) => { // つながる: 雑音がふくらんで、そのままドォーンへ(無音の立ち上がりを作らない)
     noise(t0, { dur: 0.24, vol: 0.09, type: 'lowpass', f: 2600, to: 1400, q: 0.5, a: 0.2 })
@@ -250,6 +251,7 @@ const SOUNDS = {
   // 画面の進化(約1.05秒)に合わせて、時間を EVO_S 倍にして鳴らす
   // 進化の最初の「シュッ」(何かが集まる演出の音)。参考動画の0.03〜0.5秒: いきなり立ち上がる広い帯域の雑音。
   // 2.5〜5kHzがいちばん強く、約0.3秒そのまま続いて消える。後の「しゅわあーん」より約1.4倍大きい
+  evolveFull: (t) => playBuf(t, 'evolve', 0.5, (u) => { SOUNDS.evolveGather(u); SOUNDS.evolveCharge(u + 0.12); SOUNDS.evolve(u + 0.7) }), // 進化の音ぜんぶ(シュッ→低いフィン→しゅわあーん)。録音は動画の0秒から2.56秒まで
   evolveGather: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
     out = bus
@@ -307,7 +309,7 @@ const SOUNDS = {
   // 1.1〜1.7kHzに、ガラスのような響きの線がある。0.47秒からは消滅の音が始まるので、ここでは0.55秒でなめらかに消す(消滅の音とは分ける)
   // アミュレットの召喚(参考動画 12/19 222424_1 の音だけを素材に作り直した。映像は触っていない)。動画の0.05〜1.1秒の、7つの帯域の音量を0.05秒ごとにそのまま追わせた(平均差3dB)。
   // 低〜中音(150〜1500Hz)が0.3〜0.4秒でふくらみ、約1秒かけて、つながったまま消える。高音は弱く、0.55秒以降に落ちる。
-  summonAmulet: (t) => playBuf(t, 'amulet_summon', 0.9, (u) => SOUNDS.summonAmuletSynth(u)),
+  summonAmulet: (t) => playBuf(t, 'amulet_summon', 0.4, (u) => SOUNDS.summonAmuletSynth(u)),
   summonAmuletSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 0.55; bus.connect(master); bus.connect(reverbBus())
     out = bus
@@ -323,7 +325,7 @@ const SOUNDS = {
   },
   // 【証拠】アミュレットの破壊(参考動画 12/19 222628_1)。動画の0.26秒に、全帯域がいっせいに立ち上がる衝撃(約40msで+20dB)。
   // 低音(20〜150Hz)は約0.6秒、強いまま残って0.9秒で消える。中音は0.8秒までかけて下がり、高音は0.3秒でほぼ消える。9k以上に0.36秒ごろ、ガラスの破片のようなきらめきの山がある。
-  evidenceBreak: (t) => playBuf(t, 'evidence_break', 1.2, (u) => SOUNDS.evidenceBreakSynth(u)),
+  evidenceBreak: (t) => playBuf(t, 'evidence_break', 0.45, (u) => SOUNDS.evidenceBreakSynth(u)),
   evidenceBreakSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 0.75; bus.connect(master); bus.connect(reverbBus())
     out = bus
@@ -344,7 +346,8 @@ const SOUNDS = {
   },
   // アミュレットの【アクト】(参考動画12/19 222628。「ピコン」がアクト音。0.38〜0.56秒の縦スジ=「ピラっ」は別の音なので入れない)。
   // 動画の0.10秒に一瞬の広帯域の立ち上がり(「ピ」)。1.16kHzの澄んだ音が約0.7秒のこり、2.4k・5.9k・8.7k・12.4kの高い線が0.35秒ほどで消える。低音は0.45秒まで。
-  act: (t) => {
+  act: (t) => playBuf(t, 'act', 0.3, (u) => SOUNDS.actSynth(u)),
+  actSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 1.9; bus.connect(master); bus.connect(reverbBus())
     out = bus
     try {
@@ -426,7 +429,7 @@ export function sfxForEvents(grp) {
       case 'buff': once(/-\d/.test(e.text || '') ? 'debuff' : 'buff'); break
       case 'keyword': once('keyword'); break
       case 'summon': once(e.amulet ? 'summonAmulet' : 'summon'); break
-      case 'evolve': once('evolveGather'); once('evolveCharge', 0.12); once('evolve', 0.7); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
+      case 'evolve': once('evolveFull'); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
       case 'evolveReady': once('evolveReady'); break
       case 'evidence': once('evidence', 0, e.amount); break
       case 'act': once('act'); break
