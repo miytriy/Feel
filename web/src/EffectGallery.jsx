@@ -21,7 +21,8 @@ const dmg = (text, dmgType, crit = false) => ({ kind: 'damage', text, crit, part
 // [題, 説明, 演出の長さ(ms), (再生中か) => { unit, fx }]
 const LIST = [
   ['ダメージ(物理)', '白い数字。', 900, (p) => ({ unit: { ...baseUnit, hp: p ? 70 : 100 }, fx: p ? dmg('30', 'physical') : null })],
-  ['ダメージ(魔法)', '青い数字。', 900, (p) => ({ unit: { ...baseUnit, hp: p ? 70 : 100 }, fx: p ? dmg('30', 'magic') : null })],
+  ['ダメージ(魔法)', '発動側に紫の魔法陣と光の玉 → 光の柱が相手へ伸びる → 星形の光条の爆発(数字はここで出る) → 紫のもやと回る弧。', 900, (p) => ({ unit: { ...baseUnit, hp: p ? 70 : 100 }, fx: p ? { ...dmg('30', 'magic'), magic: true } : null })],
+  ['ダメージ(魔法・500以上)', '爆発・もや・弧が約1.25倍、光条の層が1つ増える。', 900, (p) => ({ unit: { ...baseUnit, hp: p ? 70 : 100 }, fx: p ? { ...dmg('600', 'magic'), magic: true, heavy: true } : null })],
   ['ダメージ(確定)', '虹色の数字。', 900, (p) => ({ unit: { ...baseUnit, hp: p ? 70 : 100 }, fx: p ? dmg('30', 'true') : null })],
   ['クリティカル', '数字の後ろに「!!」が付く。', 900, (p) => ({ unit: { ...baseUnit, hp: p ? 40 : 100 }, fx: p ? dmg('60!!', 'physical', true) : null })],
   ['名前の縮小', '名前が枠に入り切らないときは、2行にせず、1行に収まるまで文字が小さくなる(動かない)。', 600, () => ({ unit: { ...baseUnit, name: 'アドベンチャーエルフ・メイ' }, fx: null })],

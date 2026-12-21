@@ -314,10 +314,106 @@ def fin_mist():
         L += (np.exp(-((X - px) ** 2 + (Y - py) ** 2) / sz ** 2) * rng.uniform(0.5, 1.2))[..., None] * col(235, 225, 255)
     save('fn_mist', L)
 
+
+# ---- 【魔法】被弾(参考動画「魔法500以上/未満」): ①発動側に紫の魔法陣と光の玉 → ②光の柱が相手へ伸びる → ③相手に星形の光条の爆発 → ④紫のもやと回る弧が残って薄れる ----
+mrng = np.random.default_rng(20261222)  # 魔法用の乱数(ほかの画像が変わらないように、別に持つ)
+VIO = col(150, 96, 255); LAV = col(205, 178, 255); WHT = col(250, 244, 255); DEEP = col(88, 40, 190)
+
+def save_rect(name, L, w, h):
+    L = np.clip(L, 0, None); a = np.clip(L.max(axis=2), 0, 1)
+    rgb = np.clip(L / np.maximum(a[..., None], 1e-4), 0, 1)
+    im = Image.fromarray((np.dstack([rgb, a]) * 255).astype(np.uint8), 'RGBA').resize((w, h), Image.LANCZOS)
+    im.save(os.path.join(OUT, name + '.webp'), 'WEBP', quality=92, method=6, exact=True); print(name, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
+
+def mg_ring():  # 魔法陣(上から見た円。表示のとき、縦に潰して楕円にする): 二重の輪・細かい目盛り・放射線・中央の光
+    L = np.zeros((N, N, 3), np.float32)
+    for rad, wd, br in [(0.93, 0.010, 1.0), (0.86, 0.006, 0.7), (0.70, 0.008, 0.9), (0.46, 0.005, 0.6)]:
+        L += (np.exp(-((R - rad) / wd) ** 2) * br)[..., None] * LAV
+    L += (np.exp(-((R - 0.93) / 0.05) ** 2) * 0.35)[..., None] * VIO
+    tick = (0.5 + 0.5 * np.cos(TH * 72)) ** 6 * smooth(0.70, 0.71, R) * smooth(0.86, 0.85, R)  # 輪の間の目盛り
+    L += (tick * 0.8)[..., None] * LAV
+    rune = (0.5 + 0.5 * np.cos(TH * 9 + 3 * np.cos(TH * 5))) ** 3 * smooth(0.46, 0.47, R) * smooth(0.69, 0.68, R) * (0.5 + 0.5 * fbm(10, 3, 301))
+    L += (rune * 0.55)[..., None] * LAV
+    spoke = (0.5 + 0.5 * np.cos(TH * 12)) ** 40 * smooth(0.0, 0.1, R) * smooth(0.7, 0.62, R)
+    L += (spoke * 0.5)[..., None] * VIO
+    L += (np.exp(-(R / 0.2) ** 2) * 0.9 + np.exp(-(R / 0.5) ** 2) * 0.22)[..., None] * WHT
+    save('mg_ring', L)
+
+def mg_orb():  # 発動側の光の玉(白い芯・紫の暈・短い光条)
+    fib = polar_noise(360, 40, 40, (0.7, 2.5), 311)
+    L = (np.exp(-(R / 0.1) ** 2) * 1.6 + np.exp(-(R / 0.26) ** 2) * 0.7)[..., None] * WHT
+    L += (np.exp(-(R / 0.5) ** 2) * 0.55)[..., None] * VIO
+    L += ((0.25 + 0.9 * fib) * np.exp(-(R / 0.4) ** 2) * (R > 0.03))[..., None] * LAV * 0.8
+    save('mg_orb', L)
+
+def mg_beam():  # 光の柱(縦長。太い芯とやわらかい暈、縦の細い筋)。表示は 横=太さ・縦=長さ に引き伸ばす
+    W, H = 256, 1024
+    gx = (np.mgrid[0:H, 0:W][1].astype(np.float32) - (W - 1) / 2) / (W / 2)
+    gy = np.mgrid[0:H, 0:W][0].astype(np.float32) / (H - 1)
+    stripe = zoom(mrng.random((1, 40)).astype(np.float32), (H, W / 40), order=1)[:H, :W]; stripe = gaussian_filter(stripe, (60, 1.2)); stripe = (stripe - stripe.min()) / (stripe.max() - stripe.min())
+    core = np.exp(-(gx / 0.13) ** 2); halo = np.exp(-(gx / 0.45) ** 2)
+    L = core[..., None] * WHT * (0.9 + 0.2 * stripe[..., None]) + halo[..., None] * VIO * 0.55 + (np.exp(-(gx / 0.8) ** 2) * 0.18)[..., None] * DEEP
+    L *= (0.55 + 0.45 * smooth(0, 0.25, gy))[..., None]  # 発動側のほうが明るい(y=0が発動側)
+    L *= (smooth(0.0, 0.03, gy) * smooth(1.0, 0.94, gy))[..., None]
+    save_rect('mg_beam', L, 128, 512)
+
+def mg_glint():  # 当たる直前: 相手の上に、濃い紫の暈と四方へ伸びる白い星
+    n = fbm(8, 4, 321)
+    halo = smooth(1.0, 0.1, R / 0.8) * (0.55 + 0.7 * n)
+    L = halo[..., None] * DEEP * 0.95 + (np.exp(-(R / 0.4) ** 2) * 0.5)[..., None] * VIO
+    cross = np.exp(-(np.abs(X) / 0.012) ** 2) * np.exp(-np.abs(Y) / 0.4) + np.exp(-(np.abs(Y) / 0.012) ** 2) * np.exp(-np.abs(X) / 0.4)
+    d1 = np.exp(-(np.abs(X - Y) / 0.02) ** 2) * np.exp(-R / 0.25) * 0.6 + np.exp(-(np.abs(X + Y) / 0.02) ** 2) * np.exp(-R / 0.25) * 0.6
+    L += ((np.exp(-(R / 0.07) ** 2) * 1.8 + cross * 0.9 + d1)[..., None]) * WHT
+    save('mg_glint', L)
+
+def mg_burst():  # 爆発: 白い芯・数十本の細長い光条(長短)・十字の光・淡い紫の暈
+    L = np.zeros((N, N, 3), np.float32)
+    for i in range(96):
+        a0 = mrng.uniform(-np.pi, np.pi); wd = mrng.uniform(0.0025, 0.012); ln = mrng.uniform(0.35, 1.0); br = mrng.uniform(0.45, 1.0)
+        d = np.angle(np.exp(1j * (TH - a0)))
+        line = np.exp(-(d / wd) ** 2) * smooth(ln, ln * 0.35, R) * smooth(0.03, 0.14, R)
+        L += (line * br)[..., None] * (WHT if i % 3 == 0 else LAV)
+    cross = np.exp(-(np.abs(X) / 0.01) ** 2) * np.exp(-np.abs(Y) / 0.55) + np.exp(-(np.abs(Y) / 0.01) ** 2) * np.exp(-np.abs(X) / 0.55)
+    L += (cross * 0.9)[..., None] * WHT
+    L += (np.exp(-(R / 0.13) ** 2) * 2.0 + np.exp(-(R / 0.32) ** 2) * 0.8)[..., None] * WHT
+    L += (np.exp(-(R / 0.6) ** 2) * 0.5)[..., None] * VIO
+    ring = np.exp(-((R - 0.3) / 0.012) ** 2) * 0.7
+    L += ring[..., None] * LAV
+    save('mg_burst', L)
+
+def mg_smoke():  # 紫のもや: ふくらむ球の形。中は濃い紫・縁に明るい紫の筋・小さな光の粒
+    n1 = fbm(6, 5, 331); n2 = fbm(16, 4, 332)
+    m = smooth(1.0, 0.25, R / 0.88) * (0.35 + 0.85 * n1)
+    tint = n2[..., None] * VIO + (1 - n2[..., None]) * DEEP
+    m = np.clip(m * 1.7, 0, 1)  # 動画のもやは濃くて、ほぼ不透明に近い
+    L = m[..., None] * tint * 1.1 * (0.55 + 0.45 * smooth(0.0, 0.6, R))[..., None]  # 中心はやや暗い紫
+    vein = np.maximum(n2 - 0.62, 0) * 2.2 * smooth(0.9, 0.3, R)  # 明るい紫の細い筋
+    L += vein[..., None] * LAV * 0.7
+    for i in range(160):
+        px, py = mrng.normal(0, 0.3, 2); sz = mrng.uniform(0.003, 0.009)
+        L += (np.exp(-((X - px) ** 2 + (Y - py) ** 2) / sz ** 2) * mrng.uniform(0.5, 1.3))[..., None] * WHT
+    save('mg_smoke', L)
+
+def mg_arcs():  # 回る弧: 細い輪の一部(太さは先へ向けて細く)を、半径をずらして重ねる
+    L = np.zeros((N, N, 3), np.float32)
+    for i in range(9):
+        rad = mrng.uniform(0.38, 0.9); a0 = mrng.uniform(-np.pi, np.pi); span = mrng.uniform(0.9, 2.6); wd = mrng.uniform(0.004, 0.012)
+        d = np.angle(np.exp(1j * (TH - a0))) / span
+        taper = np.clip(1 - np.abs(d) ** 1.6, 0, 1) * (np.abs(d) < 1)
+        L += (np.exp(-((R - rad) / wd) ** 2) * taper * mrng.uniform(0.5, 1.0))[..., None] * (LAV if i % 2 else VIO) * 1.1
+    save('mg_arcs', L)
+
+def magic():
+    mg_ring(); mg_orb(); mg_beam(); mg_glint(); mg_burst(); mg_smoke(); mg_arcs()
+
 if __name__ == '__main__':
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == 'magic':
+        os.makedirs(OUT, exist_ok=True); magic(); raise SystemExit
     os.makedirs(OUT, exist_ok=True)
     orb()
     disc('sg_disc_cream', col(255, 250, 222), col(255, 240, 175), col(235, 235, 120), petals=0, seed=3)
     disc('sg_disc_green', col(210, 255, 222), col(140, 235, 175), col(235, 228, 110), petals=36, seed=7)
     burst(); core(); bubble(); arcs(); haze(); spark(); hit_splat(); hit_disc(); hit_prism(); hit_haze()
     fin_orb('fn_orb_dark', False); fin_orb('fn_orb_hot', True); fin_pale(); fin_burst(); fin_shards(); fin_mist()
+    magic()

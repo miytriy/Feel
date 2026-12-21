@@ -123,6 +123,8 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-hb-ring { 0% { opacity: 0; transform: scale(0.8); } 20% { opacity: 1; } 100% { opacity: 0; transform: scale(1.22); } }
     @keyframes feel-hb-spoke { 0% { opacity: 0; transform: rotate(var(--a)) scaleX(0.25); } 22% { opacity: 0.8; } 100% { opacity: 0; transform: rotate(var(--a)) scaleX(1); } }
     @keyframes feel-hb-spoke2 { 0% { opacity: 0; transform: scale(0.35); } 22% { opacity: 0.95; } 100% { opacity: 0; transform: scale(1); } }
+    @keyframes feel-mg { 0% { opacity: 0; transform: translate(-50%, -50%) translate(var(--x), var(--y)) rotate(var(--r0, 0deg)) scale(var(--s0), calc(var(--s0) * var(--ky, 1))); } 22% { opacity: var(--o); } 100% { opacity: 0; transform: translate(-50%, -50%) translate(var(--x), var(--y)) rotate(var(--r1, 0deg)) scale(var(--s1), calc(var(--s1) * var(--ky, 1))); } }
+    @keyframes feel-mg-beam { 0% { opacity: 0; transform: translate(-50%, 0) translate(var(--x), var(--y)) rotate(var(--rot)) scaleY(0.02); } 30% { opacity: 1; transform: translate(-50%, 0) translate(var(--x), var(--y)) rotate(var(--rot)) scaleY(1); } 62% { opacity: 0.85; transform: translate(-50%, 0) translate(var(--x), var(--y)) rotate(var(--rot)) scale(0.8, 1); } 100% { opacity: 0; transform: translate(-50%, 0) translate(var(--x), var(--y)) rotate(var(--rot)) scale(0.3, 1); } }
     @keyframes feel-sg { 0% { opacity: 0; transform: scale(var(--s0)) rotate(var(--r0, 0deg)); } 25% { opacity: var(--o); } 100% { opacity: 0; transform: scale(var(--s1)) rotate(var(--r1, 0deg)); } }
     @keyframes feel-sg-late { 0% { opacity: 0; transform: scale(var(--s0)) rotate(var(--r0, 0deg)); } 45% { opacity: var(--o); } 100% { opacity: 0; transform: scale(var(--s1)) rotate(var(--r1, 0deg)); } }
     @keyframes feel-cu-swirl { 0% { opacity: 0; transform: scale(0.45); } 18% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3); } }
@@ -174,8 +176,8 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-d-frame { 0% { } 100% { background: transparent; border-color: transparent; box-shadow: none; } }
     @keyframes feel-d-fade2m { 0% { opacity: 1; } 100% { opacity: 0.4; } }
     @keyframes feel-d-fade2 { 0% { opacity: 1; } 100% { opacity: 0; } }
-    @keyframes feel-d-unmelt { 0% { scale: 1 1; transform-origin: 50% 0; } 100% { scale: 0.9615 0.8772; transform-origin: 50% 0; } } /* feel-d-melt(1.04 × 1.14)の逆: 中の演出を伸ばさない */
-    @keyframes feel-d-melt { 0% { opacity: 1; scale: 1 1; transform-origin: 50% 0; } 100% { opacity: 0.35; scale: 1.04 1.14; transform-origin: 50% 0; } }
+    @keyframes feel-d-unmelt { 0% { scale: 1 1; } 100% { scale: 0.9615 0.8772; } } /* feel-d-melt(1.04 × 1.14)の逆: 中の演出を伸ばさない */
+    @keyframes feel-d-melt { 0% { opacity: 1; scale: 1 1; } 100% { opacity: 0.35; scale: 1.04 1.14; } }
     @keyframes feel-stl-xf { 0%, 100% { opacity: 0; } 25%, 45% { opacity: 1; } 70% { opacity: 0; } }
     @keyframes feel-stl-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.82; } }
     @keyframes feel-stl-drift1 { from { transform: translate(-5px, 4px) scale(1.02); } to { transform: translate(5px, -5px) scale(1.06); } }

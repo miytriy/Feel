@@ -78,7 +78,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      for (const n of ['amulet_summon', 'evidence_break', 'finisher', 'summon', 'act', 'evolve', 'flag_glow', 'countdown', 'vanish', 'hit', 'hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
+      for (const n of ['amulet_summon', 'evidence_break', 'finisher', 'summon', 'act', 'evolve', 'flag_glow', 'countdown', 'vanish', 'hit', 'hit_heavy', 'magic_hit', 'magic_hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -238,6 +238,8 @@ const HIT_HEAVY_DELAY = Math.max(0, 0.570 - VIDEO_AUDIO_LAG - 0.06)
 const SUMMON_GENERIC_DELAY = Math.max(0, 0.345 - VIDEO_AUDIO_LAG - 0.03)
 let lastFin = 0
 const FIN_LEAD = 0.30 // 前半の長さ0.44秒 − ドゥンの山までの0.14秒(録音は、山の約0.14秒前から始まる)
+const MAGIC_DELAY = 0 // 魔法の録音の山(約0.21秒)と、爆発(約0.2秒)
+const MAGIC_HEAVY_DELAY = 0.02 // 500以上の録音の山は約0.19秒
 const SOUNDS = {
   swing: (t) => { noise(t, { dur: 0.16, vol: 0.22, f: 500, to: 3200, q: 0.8, a: 0.02 }); tone(t, { f: 300, to: 700, type: 'triangle', dur: 0.14, vol: 0.05 }) }, // 攻撃の宣言: ヒュッ
   hitSynth: (t, p = 1) => { tone(t, { f: 190, to: 55, dur: 0.14, vol: 0.5 * p }); noise(t, { dur: 0.07, vol: 0.32 * p, type: 'highpass', f: 1600, q: 0.7 }); noise(t, { dur: 0.1, vol: 0.2 * p, f: 700, q: 0.9 }) }, // 物理: ドスッ(録音が読めないときの合成)
@@ -250,7 +252,10 @@ const SOUNDS = {
     noise(t, { dur: 0.4, vol: 0.12 * p, type: 'lowpass', f: 240, q: 0.7 })
   },
   hitHeavy: (t, p = 1) => playBuf(t + HIT_HEAVY_DELAY, 'hit_heavy', 0.7 * p, (u) => SOUNDS.hitHeavySynth(u, p)), // 参考動画「500ダメージ以上」の最初の命中音を録音のまま切り出したもの
-  hitMagic: (t, p = 1) => { tone(t, { f: 700, to: 1500, type: 'triangle', dur: 0.14, vol: 0.28 * p }); tone(t + 0.02, { f: 1760, to: 1100, dur: 0.22, vol: 0.16 * p }); noise(t, { dur: 0.12, vol: 0.12 * p, f: 3000, to: 900, q: 2 }) }, // 魔法: ビシュッ
+  hitMagicSynth: (t, p = 1) => { tone(t, { f: 700, to: 1500, type: 'triangle', dur: 0.14, vol: 0.28 * p }); tone(t + 0.02, { f: 1760, to: 1100, dur: 0.22, vol: 0.16 * p }); noise(t, { dur: 0.12, vol: 0.12 * p, f: 3000, to: 900, q: 2 }) }, // 魔法: ビシュッ
+  // 魔法: 参考動画「魔法500未満/以上」の音を、周波数の細かい形ごと写して再合成したもの(最初に混ざる別の音は外した)。録音の山が、画面の爆発(始まりから約0.2秒)に合う
+  hitMagic: (t, p = 1) => playBuf(t + MAGIC_DELAY, 'magic_hit', 0.44 * p, (u) => SOUNDS.hitMagicSynth(u + 0.2, p)),
+  hitMagicHeavy: (t, p = 1) => playBuf(t + MAGIC_HEAVY_DELAY, 'magic_hit_heavy', 0.7 * p, (u) => SOUNDS.hitMagicSynth(u + 0.2, p)),
   hitTrue: (t, p = 1) => { tone(t, { f: 1318, type: 'square', dur: 0.1, vol: 0.12 * p }); tone(t, { f: 880, dur: 0.3, vol: 0.22 * p }); tone(t, { f: 160, to: 70, dur: 0.12, vol: 0.35 * p }); noise(t, { dur: 0.08, vol: 0.2 * p, type: 'highpass', f: 2500 }) }, // 確定: キィン
   hitFinisherSynth: (t) => { tone(t, { f: 95, to: 32, dur: 0.6, vol: 0.7 }); tone(t, { f: 220, to: 70, type: 'sawtooth', dur: 0.35, vol: 0.18 }); noise(t, { dur: 0.45, vol: 0.4, type: 'lowpass', f: 4000, to: 150, q: 0.6 }); tone(t + 0.02, { f: 2200, to: 400, dur: 0.2, vol: 0.12 }) }, // 必殺: ドォン
   // 必殺の音: 参考動画(12/21 必殺.mp4)の0.38〜0.98秒を録音のまま使う(最初の高い音は別の音なので外した)。録音の始まりから、ドゥンの山までは約0.16秒。
@@ -461,6 +466,7 @@ export function sfx(name, delay = 0, arg) {
 // 再生の1つのまとまり(同時に流れる出来事)に合う音を鳴らす。同じ音は1回にまとめ、攻撃が複数なら少しずらして重ねる(最大4つ)
 // 【物理】ダメージが、この値(500)以上のとき、演出(画面の揺れ・大きい閃光)と音(低音が重くなる)が少し変わる。参考動画「500ダメージ未満/以上」
 export const HEAVY_DAMAGE = 500
+export const isHeavyMagic = (e) => e.type === 'damage' && !e.noNum && e.means !== '必殺' && e.dmgType === 'magic' && e.amount >= HEAVY_DAMAGE
 export const isHeavyHit = (e) => e.type === 'damage' && !e.noNum && e.means !== '必殺' && e.dmgType !== 'finisher' && (e.dmgType || 'physical') === 'physical' && e.amount >= HEAVY_DAMAGE
 export function sfxForEvents(grp) {
   if (!grp || !grp.length) return
@@ -470,7 +476,7 @@ export function sfxForEvents(grp) {
   dmg.slice(0, 4).forEach((e, i) => {
     const d = i * 0.05; const p = 1 - i * 0.12
     if (e.means === '必殺' || e.dmgType === 'finisher') { sfx('hitFinisher', d); return }
-    sfx(e.dmgType === 'magic' ? 'hitMagic' : e.dmgType === 'true' ? 'hitTrue' : isHeavyHit(e) ? 'hitHeavy' : 'hit', d, p)
+    sfx(e.dmgType === 'magic' ? (isHeavyMagic(e) ? 'hitMagicHeavy' : 'hitMagic') : e.dmgType === 'true' ? 'hitTrue' : isHeavyHit(e) ? 'hitHeavy' : 'hit', d, p)
     if (e.crit && i === 0) sfx('crit', d + 0.02)
   })
   for (const e of grp) {
