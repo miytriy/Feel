@@ -2,6 +2,7 @@
 // 使い方: sfx('hit') / sfxForEvents(events) / sfxResult(true|false)。設定の「効果音」がオフ、または音量0なら、何も鳴らさない。
 // 音の大きさ・オン/オフは settings.js の sound / volume(0〜1)。ブラウザの決まりで、最初の操作(タップ・キー)のあとから鳴る。
 import { loadSettings } from './settings.js'
+import { SUMMON_STYLE } from './summonStyle.js'
 import { SUMMON_ENV } from './sfxdata.js'
 
 let ctx = null
@@ -77,7 +78,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      for (const n of ['amulet_summon', 'evidence_break', 'summon', 'act', 'evolve', 'flag_glow', 'countdown', 'vanish', 'hit', 'hit_heavy']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
+      for (const n of ['amulet_summon', 'evidence_break', 'summon', 'act', 'evolve', 'flag_glow', 'countdown', 'vanish', 'hit', 'hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -252,7 +253,11 @@ const SOUNDS = {
   // 召喚「ドォーン」: 参考動画(召喚の演出。0〜0.31秒の「しゅん」は外から来る光の音なので使わない)の0.32〜0.96秒を分析して作った(背景の音楽を引いた)。
   // 動画の音は、広い帯域の雑音(0〜2kHzが中心)の上に、約210Hzを中心とした音程のある響き(65・129・258・345Hz)が0.42〜0.86秒まで続く。表(sfxdata.js)は、低・中・高の3帯域の滑らかな音量。合成音を書き出して動画と比べ、音量を合わせてある
   // 画面の召喚では、円盤ができて輪が広がり始める0.13秒ごろに、動画の0.335秒(一撃)が来るように鳴らす
-  summon: (t) => playBuf(t + 0.095, 'summon', 0.5, (u) => SOUNDS.summonSynth(u - 0.095)), // 録音は動画の0.18秒から始まる(それより前の「しゅん」は別の音なので外した)。ドォーンの立ち上がり(動画の0.2秒)が、合成と同じ +0.115秒になるようにずらす
+  // 汎用の召喚音: 参考動画「召喚汎用」の0.345〜0.82秒を、背景を引いて録音のまま切り出し、後ろへ本人の音から作った余韻を足したもの(本体は削っていない)。
+  // 動画では、光の演出が始まって約0.31秒後(中心に青緑の点が出るころ)に鳴り出すので、そのとおりに遅らせる。以前の音は summonClassic として残してある
+  summon: (t) => (SUMMON_STYLE === 'generic' ? SOUNDS.summonGeneric(t) : SOUNDS.summonClassic(t)),
+  summonGeneric: (t) => playBuf(t + 0.31, 'summon_generic', 0.5, (u) => SOUNDS.summonClassic(u - 0.31)),
+  summonClassic: (t) => playBuf(t + 0.095, 'summon', 0.5, (u) => SOUNDS.summonSynth(u - 0.095)), // 録音は動画の0.18秒から始まる(それより前の「しゅん」は別の音なので外した)。ドォーンの立ち上がり(動画の0.2秒)が、合成と同じ +0.115秒になるようにずらす
   summonSynth: (t0) => { boom(t0 + 0.115, SUMMON_ENV) },
   // ---- 召喚音の試聴用(設定 → ルール → エフェクト一覧の「効果音の試聴」。どれが動画に近いかを選んで、採用する) ----
   summonB: (t0) => { // つながる: 雑音がふくらんで、そのままドォーンへ(無音の立ち上がりを作らない)
