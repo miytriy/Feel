@@ -76,25 +76,22 @@ export function CountUpFx() {
   )
 }
 
-// 【物理】被弾のエフェクト(参考動画「500ダメージ未満/以上」の再現): ①当たった所に白い閃光 → ②白い円盤(縁に細かい放射の模様)が広がり、細い輪が重なる
-// → ③虹色がかった細い放射線が外へ伸びて消える。500以上(heavy)は、円盤が約1.3倍で明るく、線が増え、輪が1本増える。
-// 質感(円盤の縁・放射線)は画像に焼き込んである(tools/bake_summon_fx.py → public/fx/hb_*.webp)。動かすのは transform と opacity だけ
-const HBImg = ({ src, w, style }) => <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `${-w / 2}%`, marginTop: `${-w / 2}%`, pointerEvents: 'none', opacity: 0, willChange: 'transform, opacity', ...style }} />
-if (typeof Image !== 'undefined') ['hb_disc', 'hb_spokes'].forEach((n) => { const i = new Image(); i.src = `/fx/${n}.webp` })
+// 【物理】被弾のエフェクト(参考動画「500ダメージ未満/以上」をコマ送りで見て作成):
+// ①0〜0.17秒: ぎざぎざの白い爆発(外へ飛ぶ細かい光条つき) → ②0.11〜0.45秒: 太い放射の光条がある円盤(縁は橙がかったクリーム色・外へ細い光条)。数字はここで出る
+// → ③0.19〜0.6秒: 虹色の細長い光条が外へ伸びて消える → ④0.23〜0.75秒: 緑金のもやと小さな光の粒が残って薄れる。
+// 500以上(heavy): 全体が約1.3倍、光条の層が1つ増える。質感は画像に焼き込んである(tools/bake_summon_fx.py → public/fx/hb_*.webp)。動かすのは transform と opacity だけ
+const HBImg = ({ src, w, anim, style }) => <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `${-w / 2}%`, marginTop: `${-w / 2}%`, pointerEvents: 'none', opacity: 0, willChange: 'transform, opacity', animation: anim, ...style }} />
+if (typeof Image !== 'undefined') ['hb_splat', 'hb_disc', 'hb_prism', 'hb_haze'].forEach((n) => { const i = new Image(); i.src = `/fx/${n}.webp` })
+const hb = (name, ms, delay, s0, s1, o = 1, extra = {}) => ({ '--s0': s0, '--s1': s1, '--o': o, animation: `${name} ${ms}ms cubic-bezier(0.15, 0.7, 0.3, 1) ${delay}ms both`, ...extra })
 export function HitBurstFx({ heavy = false }) {
   const k = heavy ? 1.3 : 1
-  const an = (name, ms, delay, ease = 'ease-out') => ({ animation: `${name} ${ms}ms ${ease} ${delay}ms both` })
   return (
     <span aria-hidden="true" data-testid="fx-hitburst" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8 }}>
-      {/* ①当たった瞬間の小さな閃光 */}
-      <span style={{ position: 'absolute', left: '50%', top: '50%', width: `${70 * k}%`, aspectRatio: '1', marginLeft: `${-35 * k}%`, marginTop: `${-35 * k}%`, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, rgba(255,255,255,0.95) 22%, rgba(190,225,255,0.5) 52%, rgba(190,225,255,0) 74%)', opacity: 0, animation: 'feel-hb-core 0.3s ease-out both', willChange: 'transform, opacity' }} />
-      {/* ②白い円盤(縁の細かい放射つき) */}
-      <HBImg src="hb_disc" w={140 * k} style={an('feel-hb-disc', 500, 100, 'cubic-bezier(0.1, 0.7, 0.3, 1)')} />
-      <span style={{ position: 'absolute', left: '50%', top: '50%', width: `${122 * k}%`, aspectRatio: '1', marginLeft: `${-61 * k}%`, marginTop: `${-61 * k}%`, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.95)', boxShadow: '0 0 10px 2px rgba(255,248,220,0.8)', opacity: 0, animation: 'feel-hb-ring 0.5s ease-out 0.13s both', willChange: 'transform, opacity' }} />
-      {heavy && <span style={{ position: 'absolute', left: '50%', top: '50%', width: `${150 * k}%`, aspectRatio: '1', marginLeft: `${-75 * k}%`, marginTop: `${-75 * k}%`, borderRadius: '50%', border: '3px solid rgba(255,255,255,0.85)', boxShadow: '0 0 14px 3px rgba(255,236,190,0.7)', opacity: 0, animation: 'feel-hb-ring 0.55s ease-out 0.19s both', willChange: 'transform, opacity' }} />}
-      {/* ③虹色がかった放射線 */}
-      <HBImg src="hb_spokes" w={320 * k} style={an('feel-hb-spoke2', 500, 170)} />
-      {heavy && <HBImg src="hb_spokes" w={380 * k} style={{ ...an('feel-hb-spoke2', 520, 200), transform: 'rotate(11deg)' }} />}
+      <HBImg src="hb_splat" w={190 * k} style={hb('feel-sg', 280, 0, 0.7, 1.18, 1)} />
+      <HBImg src="hb_disc" w={250 * k} style={hb('feel-sg', 380, 110, 0.62, 1.12, 1)} />
+      <HBImg src="hb_prism" w={300 * k} style={hb('feel-sg-late', 430, 190, 0.5, 1.1, 0.95)} />
+      {heavy && <HBImg src="hb_prism" w={380 * k} style={hb('feel-sg-late', 450, 220, 0.5, 1.1, 0.85, { '--r0': '11deg', '--r1': '16deg' })} />}
+      <HBImg src="hb_haze" w={200 * k} style={hb('feel-sg-late', 520, 230, 0.85, 1.12, 0.9)} />
     </span>
   )
 }

@@ -229,10 +229,17 @@ function playBuf(t, name, gain, fallback) {
   g.gain.setValueAtTime(gain, t); g.gain.setValueCurveAtTime(curve, t + dur - fd, fd)
   s.connect(g); g.connect(master); s.start(t)
 }
+// 参考動画(スマホの画面録画)は、音が映像より約0.36秒おくれている(召喚・被弾の3本で、光の始まりと音の始まりの差を測ると 0.33〜0.40秒)。
+// 動画の音を使うときは、この差を引いて、光に合わせて鳴らす
+const VIDEO_AUDIO_LAG = 0.36
+// 録音を切り出した位置(動画の秒)から、光の始まりに合わせた遅れを出す。被弾: 爆発の始まりは動画の約0.06秒、召喚: 光の玉は約0.03秒
+const HIT_DELAY = Math.max(0, 0.605 - VIDEO_AUDIO_LAG - 0.06)
+const HIT_HEAVY_DELAY = Math.max(0, 0.570 - VIDEO_AUDIO_LAG - 0.06)
+const SUMMON_GENERIC_DELAY = Math.max(0, 0.345 - VIDEO_AUDIO_LAG - 0.03)
 const SOUNDS = {
   swing: (t) => { noise(t, { dur: 0.16, vol: 0.22, f: 500, to: 3200, q: 0.8, a: 0.02 }); tone(t, { f: 300, to: 700, type: 'triangle', dur: 0.14, vol: 0.05 }) }, // 攻撃の宣言: ヒュッ
   hitSynth: (t, p = 1) => { tone(t, { f: 190, to: 55, dur: 0.14, vol: 0.5 * p }); noise(t, { dur: 0.07, vol: 0.32 * p, type: 'highpass', f: 1600, q: 0.7 }); noise(t, { dur: 0.1, vol: 0.2 * p, f: 700, q: 0.9 }) }, // 物理: ドスッ(録音が読めないときの合成)
-  hit: (t, p = 1) => playBuf(t, 'hit', 0.7 * p, (u) => SOUNDS.hitSynth(u, p)), // 物理: 参考動画「500ダメージ未満」の最初の命中音を、録音のまま切り出したもの(本体は削っていない)
+  hit: (t, p = 1) => playBuf(t + HIT_DELAY, 'hit', 0.7 * p, (u) => SOUNDS.hitSynth(u, p)), // 物理: 参考動画「500ダメージ未満」の最初の命中音を、録音のまま切り出したもの(本体は削っていない)
   // 500以上の物理ダメージ(参考動画の音声: 500以上は、低音域(120Hz以下)が未満の約1.5〜2倍で、約0.3秒長く残る。高音側はほぼ同じ)。ふつうの「ドン」に、重い低音の響きを重ねる
   hitHeavySynth: (t, p = 1) => {
     SOUNDS.hitSynth(t, p)
@@ -240,7 +247,7 @@ const SOUNDS = {
     tone(t + 0.02, { f: 50, to: 32, dur: 0.7, vol: 0.2 * p })
     noise(t, { dur: 0.4, vol: 0.12 * p, type: 'lowpass', f: 240, q: 0.7 })
   },
-  hitHeavy: (t, p = 1) => playBuf(t, 'hit_heavy', 0.7 * p, (u) => SOUNDS.hitHeavySynth(u, p)), // 参考動画「500ダメージ以上」の最初の命中音を録音のまま切り出したもの
+  hitHeavy: (t, p = 1) => playBuf(t + HIT_HEAVY_DELAY, 'hit_heavy', 0.7 * p, (u) => SOUNDS.hitHeavySynth(u, p)), // 参考動画「500ダメージ以上」の最初の命中音を録音のまま切り出したもの
   hitMagic: (t, p = 1) => { tone(t, { f: 700, to: 1500, type: 'triangle', dur: 0.14, vol: 0.28 * p }); tone(t + 0.02, { f: 1760, to: 1100, dur: 0.22, vol: 0.16 * p }); noise(t, { dur: 0.12, vol: 0.12 * p, f: 3000, to: 900, q: 2 }) }, // 魔法: ビシュッ
   hitTrue: (t, p = 1) => { tone(t, { f: 1318, type: 'square', dur: 0.1, vol: 0.12 * p }); tone(t, { f: 880, dur: 0.3, vol: 0.22 * p }); tone(t, { f: 160, to: 70, dur: 0.12, vol: 0.35 * p }); noise(t, { dur: 0.08, vol: 0.2 * p, type: 'highpass', f: 2500 }) }, // 確定: キィン
   hitFinisher: (t) => { tone(t, { f: 95, to: 32, dur: 0.6, vol: 0.7 }); tone(t, { f: 220, to: 70, type: 'sawtooth', dur: 0.35, vol: 0.18 }); noise(t, { dur: 0.45, vol: 0.4, type: 'lowpass', f: 4000, to: 150, q: 0.6 }); tone(t + 0.02, { f: 2200, to: 400, dur: 0.2, vol: 0.12 }) }, // 必殺: ドォン
@@ -256,7 +263,7 @@ const SOUNDS = {
   // 汎用の召喚音: 参考動画「召喚汎用」の0.345〜0.82秒を、背景を引いて録音のまま切り出し、後ろへ本人の音から作った余韻を足したもの(本体は削っていない)。
   // 動画では、光の演出が始まって約0.31秒後(中心に青緑の点が出るころ)に鳴り出すので、そのとおりに遅らせる。以前の音は summonClassic として残してある
   summon: (t) => (SUMMON_STYLE === 'generic' ? SOUNDS.summonGeneric(t) : SOUNDS.summonClassic(t)),
-  summonGeneric: (t) => playBuf(t + 0.31, 'summon_generic', 0.5, (u) => SOUNDS.summonClassic(u - 0.31)),
+  summonGeneric: (t) => playBuf(t + SUMMON_GENERIC_DELAY, 'summon_generic', 0.5, (u) => SOUNDS.summonClassic(u - SUMMON_GENERIC_DELAY)),
   summonClassic: (t) => playBuf(t + 0.095, 'summon', 0.5, (u) => SOUNDS.summonSynth(u - 0.095)), // 録音は動画の0.18秒から始まる(それより前の「しゅん」は別の音なので外した)。ドォーンの立ち上がり(動画の0.2秒)が、合成と同じ +0.115秒になるようにずらす
   summonSynth: (t0) => { boom(t0 + 0.115, SUMMON_ENV) },
   // ---- 召喚音の試聴用(設定 → ルール → エフェクト一覧の「効果音の試聴」。どれが動画に近いかを選んで、採用する) ----

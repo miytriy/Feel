@@ -146,31 +146,80 @@ def spark():
     L = c[..., None] * col(255, 244, 200)
     save('sg_spark', L, 128)
 
-# ---- 【物理】被弾: 白い円盤(縁の細かい放射) / 虹色の放射線 ----
+# ---- 【物理】被弾(参考動画のコマ送りから): ①ぎざぎざの白い爆発 → ②太い放射の光条のある円盤 → ③虹色の細長い光条 → ④緑金のもや ----
+def ang_noise(nth, seed, sig):
+    g = np.random.default_rng(seed).random(nth).astype(np.float32)
+    g = gaussian_filter(g, sig, mode='wrap'); g = (g - g.min()) / (g.max() - g.min())
+    return g
+
+def hit_splat():
+    th = ((TH / (2 * np.pi)) % 1.0) * 1440
+    def n1(seed, sig): return np.interp(th, np.arange(1441), np.append(ang_noise(1440, seed, sig), ang_noise(1440, seed, sig)[0]))
+    rad = 0.3 + 0.11 * n1(1, 40) + 0.07 * n1(2, 9) + 0.05 * n1(3, 2.5)
+    for k in range(26):  # ところどころ長いとげ
+        a0 = rng.uniform(0, 2 * np.pi); wd = rng.uniform(0.012, 0.03); ln = rng.uniform(0.06, 0.2)
+        d = np.angle(np.exp(1j * (TH - a0))); rad = rad + ln * np.exp(-(d / wd) ** 2)
+    inside = smooth(rad + 0.012, rad - 0.012, R)
+    mott = fbm(30, 3, 41)
+    white = inside * (0.9 + 0.1 * mott)
+    edge = np.exp(-((R - rad) / 0.03) ** 2) * 0.5
+    glow = np.exp(-np.maximum(R - rad, 0) / 0.05) * smooth(0, 0.01, R - rad + 0.02) * 0.5
+    L = white[..., None] * col(255, 255, 255) + (edge + glow)[..., None] * col(190, 220, 255)
+    L += (inside * np.maximum(mott - 0.62, 0) * 1.2)[..., None] * col(200, 215, 255) * 0.6  # 白の中の、わずかな青みの斑
+    for i in range(70):  # 外へ飛ぶ細かい光の筋
+        a0 = rng.uniform(-np.pi, np.pi); w = rng.uniform(0.002, 0.006); ln = rng.uniform(0.4, 0.95)
+        d = np.angle(np.exp(1j * (TH - a0)))
+        L += (np.exp(-(d / w) ** 2) * smooth(ln, ln * 0.6, R) * smooth(0.3, 0.5, R) * rng.uniform(0.3, 0.9))[..., None] * col(255, 250, 240)
+    save('hb_splat', L)
+
 def hit_disc():
-    r = R / 0.8
+    r = R / 0.62  # 円盤の半径は画像の62%(外に細かい光条を出すため)
     fib = polar_noise(540, 50, 70, (0.6, 2.5), 21)
-    base = smooth(1.0, 0.96, r) * (0.95 + 0.1 * fib) * (1 - 0.14 * smooth(0.78, 0.97, r) * (0.5 + 0.5 * np.cos(TH * 72)))
-    dots = (0.5 + 0.5 * np.cos(TH * 72 + 1.5)) * smooth(0.86, 0.97, r) * smooth(1.0, 0.97, r)
-    rimm = np.exp(-((r - 1.0) / 0.03) ** 2)
-    L = base[..., None] * col(255, 252, 240) + (dots * 0.6)[..., None] * col(255, 224, 160) + rimm[..., None] * col(255, 244, 214)
-    L += (np.exp(-((r - 1.12) / 0.05) ** 2) * 0.35)[..., None] * col(255, 236, 190)
+    n = 40  # 太い三角の光条(長短を交互に)
+    w = np.abs(np.cos(TH * n / 2))
+    wedge = smooth(0.15, 0.85, w ** 0.8)
+    longr = 0.55 + 0.45 * (0.5 + 0.5 * np.cos(TH * n / 2 * 0.5 * 2 + 0.7))
+    spike = smooth(1.0, 0.0, np.clip(R / (0.62 * (0.82 + 0.3 * wedge)), 0, 1)) 
+    inside = smooth(1.0, 0.94, r)
+    body = (0.6 + 0.4 * wedge)[..., None] * col(255, 244, 214) * (0.85 + 0.2 * fib[..., None])
+    L = inside[..., None] * body * (0.65 + 0.7 * np.exp(-(r / 0.5) ** 2))[..., None]
+    L += (np.exp(-(r / 0.22) ** 2) * 1.2)[..., None] * col(255, 255, 255) * inside[..., None]
+    rimm = np.exp(-((r - 1.0) / 0.045) ** 2) * (0.75 + 0.25 * fib)
+    L += rimm[..., None] * col(255, 214, 150)
+    L += (np.exp(-((r - 1.08) / 0.09) ** 2) * 0.5)[..., None] * col(255, 200, 130)
+    for i in range(150):  # 円盤の外へ伸びる細かい光条
+        a0 = rng.uniform(-np.pi, np.pi); wd = rng.uniform(0.002, 0.005); ln = rng.uniform(0.7, 1.0)
+        d = np.angle(np.exp(1j * (TH - a0)))
+        L += (np.exp(-(d / wd) ** 2) * smooth(ln, 0.64, R) * smooth(0.5, 0.64, R) * rng.uniform(0.3, 0.9))[..., None] * col(255, 244, 220)
     save('hb_disc', L)
 
-def hit_spokes():
+def hit_prism():
     L = np.zeros((N, N, 3), np.float32)
-    for i in range(96):
-        a0 = rng.uniform(-np.pi, np.pi); w = rng.uniform(0.0012, 0.0045); ln = rng.uniform(0.3, 1.0); br = rng.uniform(0.3, 1.0)
+    pal = [col(255, 170, 215), col(150, 230, 255), col(170, 255, 190), col(210, 170, 255), col(255, 240, 150), col(255, 255, 255)]
+    for i in range(46):
+        a0 = rng.uniform(-np.pi, np.pi); wd = rng.uniform(0.003, 0.011); ln = rng.uniform(0.35, 1.0); br = rng.uniform(0.5, 1.0)
         d = np.angle(np.exp(1j * (TH - a0)))
-        line = np.exp(-(d / w) ** 2) * smooth(ln, ln * 0.5, R) * smooth(0.18, 0.36, R)
-        hue = rng.uniform(0, 1)
-        tint = 0.55 + 0.45 * np.array([np.cos(2 * np.pi * (hue + k / 3)) for k in range(3)], np.float32)
-        L += (line * br)[..., None] * (0.5 * tint + 0.5)
-    save('hb_spokes', L)
+        tint = pal[i % len(pal)] * 0.8 + 0.2
+        line = np.exp(-(d / wd) ** 2) * smooth(ln, ln * 0.45, R) * smooth(0.06, 0.2, R)
+        L += (line * br)[..., None] * tint
+        L += (np.exp(-(d / (wd * 0.35)) ** 2) * smooth(ln, ln * 0.45, R) * smooth(0.06, 0.2, R) * br * 0.7)[..., None]
+    halo = np.exp(-((R - 0.42) / 0.14) ** 2) * 0.22
+    L += halo[..., None] * col(255, 200, 225)
+    save('hb_prism', L)
+
+def hit_haze():
+    n1 = fbm(7, 4, 51); n2 = fbm(20, 3, 52)
+    m = smooth(1.0, 0.2, R / 0.85) * (0.3 + 0.8 * n1)
+    tint = (n2[..., None] * col(210, 235, 110) + (1 - n2[..., None]) * col(120, 200, 150))
+    L = m[..., None] * tint * 0.75
+    for i in range(140):  # 小さな光の粒
+        px, py = rng.normal(0, 0.28, 2); sz = rng.uniform(0.004, 0.011)
+        L += (np.exp(-((X - px) ** 2 + (Y - py) ** 2) / sz ** 2) * rng.uniform(0.5, 1.2))[..., None] * col(235, 255, 190)
+    save('hb_haze', L)
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     orb()
     disc('sg_disc_cream', col(255, 250, 222), col(255, 240, 175), col(235, 235, 120), petals=0, seed=3)
     disc('sg_disc_green', col(210, 255, 222), col(140, 235, 175), col(235, 228, 110), petals=36, seed=7)
-    burst(); core(); bubble(); arcs(); haze(); spark(); hit_disc(); hit_spokes()
+    burst(); core(); bubble(); arcs(); haze(); spark(); hit_splat(); hit_disc(); hit_prism(); hit_haze()
