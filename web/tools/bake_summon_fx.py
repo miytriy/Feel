@@ -69,12 +69,13 @@ def disc(name, center, mid, rim, petals=0, seed=3):
     fib = polar_noise(540, 60, 90, (0.6, 3.5), seed)           # 放射状の繊維
     cell = fbm(48, 3, seed + 1)                                  # 細かいまだら
     base = center * (1 - smooth(0, 0.8, r))[..., None] + mid * smooth(0, 0.8, r)[..., None]
-    k = 0.28 if not petals else 0.55
+    k = 0.22 if not petals else 0.3
     tex = (1 - k / 2 + k * fib) * (0.9 + 0.2 * cell)
     L = base * (tex * (1.3 - 0.3 * r))[..., None]
     if petals:  # 花びら状に明暗(外へ行くほど、花びらの間が暗く抜ける)
-        w = np.abs(np.cos(TH * petals / 2)) ** 0.8
-        gap = 1 - smooth(0.25, 0.95, r) * (1 - w) * 0.75
+        w = 0.5 + 0.5 * np.cos(TH * petals / 2 * 2)
+        w = gaussian_filter(w, 1.2)
+        gap = 1 - smooth(0.45, 1.0, r) * (1 - w) * 0.28
         L *= gap[..., None]
     rimm = np.exp(-((r - 0.97) / 0.035) ** 2)
     L += rimm[..., None] * rim * (0.7 + 0.5 * fib[..., None])
