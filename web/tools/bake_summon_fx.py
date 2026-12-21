@@ -65,7 +65,7 @@ def orb():
 # ---- ②③円形の盤(クリーム / 緑) ----
 def disc(name, center, mid, rim, petals=0, seed=3):
     r = R / 0.84  # 盤の半径 = 画像の84%
-    inside = smooth(1.0, 0.9, r)
+    inside = smooth(1.04, 0.7, r)  # 縁は輪郭線にせず、外へなだらかにとける
     fib = polar_noise(540, 60, 90, (0.6, 3.5), seed)           # 放射状の繊維
     cell = fbm(48, 3, seed + 1)                                  # 細かいまだら
     base = center * (1 - smooth(0, 0.8, r))[..., None] + mid * smooth(0, 0.8, r)[..., None]
@@ -77,8 +77,8 @@ def disc(name, center, mid, rim, petals=0, seed=3):
         w = gaussian_filter(w, 1.2)
         gap = 1 - smooth(0.45, 1.0, r) * (1 - w) * 0.28
         L *= gap[..., None]
-    rimm = np.exp(-((r - 0.97) / 0.035) ** 2)
-    L += rimm[..., None] * rim * (0.7 + 0.5 * fib[..., None])
+    rimm = np.exp(-((r - 0.9) / 0.14) ** 2)
+    L += rimm[..., None] * rim * (0.22 + 0.2 * fib[..., None])
     core = np.exp(-(r / 0.12) ** 2)[..., None] * col(255, 255, 255) * 0.9
     L = L * inside[..., None] + core * inside[..., None]
     save(name, L)
@@ -109,20 +109,20 @@ def core():
 # ---- ガラス球の輪(虹色のふち・内側のやわらかい光・ハイライトの弧) ----
 def bubble():
     r = R / 0.92
-    rim = np.exp(-((r - 0.97) / 0.018) ** 2)
-    glow_in = smooth(0.7, 1.0, r) * smooth(1.02, 0.98, r) * 0.35
+    rim = np.exp(-((r - 0.96) / 0.05) ** 2) * 0.4
+    glow_in = smooth(0.55, 1.0, r) * smooth(1.08, 0.98, r) * 0.3
     hue = 0.5 + 0.5 * np.cos(TH * 2 + 0.6)
     tint = hue[..., None] * col(190, 235, 255) + (1 - hue[..., None]) * col(255, 236, 190)
     L = (rim * 1.0 + glow_in)[..., None] * tint
     for a0, span, rr, wd, br in [(-2.2, 1.1, 0.88, 0.012, 1.0), (0.7, 0.8, 0.86, 0.01, 0.8), (2.5, 0.6, 0.9, 0.008, 0.9)]:
         d = np.angle(np.exp(1j * (TH - a0)))
-        L += (np.exp(-((r - rr) / wd) ** 2) * smooth(span, span * 0.3, np.abs(d)) * br)[..., None] * col(255, 255, 255)
+        L += (np.exp(-((r - rr) / (wd * 2.2)) ** 2) * smooth(span, span * 0.3, np.abs(d)) * br * 0.5)[..., None] * col(255, 255, 255)
     save('sg_bubble', L)
 
 # ---- 長い細い弧(先が細くなる白い筋。ところどころ虹色) ----
 def arcs():
     L = np.zeros((N, N, 3), np.float32)
-    for i in range(9):
+    for i in range(5):
         rad = rng.uniform(0.35, 0.95); ctr = rng.uniform(-0.25, 0.25, 2)
         a0 = rng.uniform(-np.pi, np.pi); span = rng.uniform(0.8, 2.4)
         rr = np.hypot(X - ctr[0], Y - ctr[1]); th = np.arctan2(Y - ctr[1], X - ctr[0])
@@ -185,9 +185,9 @@ def hit_disc():
     body = (0.6 + 0.4 * wedge)[..., None] * col(255, 244, 214) * (0.85 + 0.2 * fib[..., None])
     L = inside[..., None] * body * (0.65 + 0.7 * np.exp(-(r / 0.5) ** 2))[..., None]
     L += (np.exp(-(r / 0.22) ** 2) * 1.2)[..., None] * col(255, 255, 255) * inside[..., None]
-    rimm = np.exp(-((r - 1.0) / 0.045) ** 2) * (0.75 + 0.25 * fib)
-    L += rimm[..., None] * col(255, 214, 150)
-    L += (np.exp(-((r - 1.08) / 0.09) ** 2) * 0.5)[..., None] * col(255, 200, 130)
+    rimm = np.exp(-((r - 0.98) / 0.09) ** 2) * (0.7 + 0.3 * fib)
+    L += (rimm * 0.18)[..., None] * col(255, 214, 150)
+    L += (np.exp(-((r - 1.05) / 0.25) ** 2) * 0.16)[..., None] * col(255, 200, 130)
     for i in range(150):  # 円盤の外へ伸びる細かい光条
         a0 = rng.uniform(-np.pi, np.pi); wd = rng.uniform(0.002, 0.005); ln = rng.uniform(0.7, 1.0)
         d = np.angle(np.exp(1j * (TH - a0)))

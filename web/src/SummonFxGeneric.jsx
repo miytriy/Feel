@@ -17,13 +17,16 @@ if (typeof Image !== 'undefined') ['sg_orb', 'sg_disc_cream', 'sg_disc_green', '
 export default function SummonFxGeneric({ big = false }) {
   return (
     <span aria-hidden="true" data-testid="fx-summon-generic" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8, overflow: 'visible' }}>
+      {/* 主役: 輪郭のない大きなやわらかい光(クリーム→淡い緑→青灰)。輪や弧は、この上に薄く乗せるだけ */}
+      <span style={{ ...abs, left: '50%', top: '50%', width: '210%', aspectRatio: '1', marginLeft: '-105%', marginTop: '-105%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,250,215,0.85) 0%, rgba(255,240,180,0.45) 30%, rgba(255,235,170,0) 62%)', ...L(360, 60, 0.5, 1.1, 1) }} />
+      <span style={{ ...abs, left: '50%', top: '50%', width: '230%', aspectRatio: '1', marginLeft: '-115%', marginTop: '-115%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(200,255,215,0.8) 0%, rgba(150,240,185,0.4) 32%, rgba(150,240,185,0) 62%)', ...L(420, 170, 0.6, 1.1, 0.9, true) }} />
       {/* ①光の玉 */}
       <Img src="sg_orb" w={120} style={L(280, 0, 0.35, 1.4, 1)} />
       {/* ②クリーム白の盤 */}
       <Img src="sg_disc_cream" w={142} style={L(340, 70, 0.7, 1.1, 1)} />
       {/* ガラス球の輪(少しずらして2つ) */}
-      <Img src="sg_bubble" w={150} style={L(430, 90, 0.78, 1.16, 0.95)} />
-      <Img src="sg_bubble" w={158} dx={9} style={L(450, 130, 0.76, 1.22, 0.85, false, { '--r0': '40deg', '--r1': '70deg' })} />
+      <Img src="sg_bubble" w={150} style={L(430, 90, 0.78, 1.16, 0.45)} />
+      <Img src="sg_bubble" w={158} dx={9} style={L(450, 130, 0.76, 1.22, 0.3, false, { '--r0': '40deg', '--r1': '70deg' })} />
       {/* ③淡い緑の花びら状の盤 */}
       <Img src="sg_disc_green" w={146} style={L(400, 170, 0.86, 1.14, 1, true, { '--r0': '0deg', '--r1': '16deg' })} />
       {/* ③④放射線 */}
@@ -32,8 +35,8 @@ export default function SummonFxGeneric({ big = false }) {
       <Img src="sg_core" w={230} style={L(340, 225, 0.5, 1.2, 1, true)} />
       <span style={{ ...abs, left: '-100%', top: '50%', width: '300%', height: 2, marginTop: -1, background: 'linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.85) 40%, rgba(255,255,255,0.95) 50%, rgba(255,255,255,0.85) 60%, rgba(255,255,255,0))', ...L(290, 250, 0.2, 1, 0.9, true) }} />
       {/* 長い細い弧(回る) */}
-      <Img src="sg_arcs" w={190} style={L(470, 250, 0.75, 1.08, 0.7, true, { '--r0': '-30deg', '--r1': '40deg' })} />
-      <Img src="sg_arcs" w={225} style={L(470, 300, 0.75, 1.08, 0.5, true, { '--r0': '150deg', '--r1': '70deg' })} />
+      <Img src="sg_arcs" w={190} style={L(470, 250, 0.75, 1.08, 0.32, true, { '--r0': '-30deg', '--r1': '40deg' })} />
+      <Img src="sg_arcs" w={225} style={L(470, 300, 0.75, 1.08, 0.2, true, { '--r0': '150deg', '--r1': '70deg' })} />
       {/* ⑤青灰色のもや → 中心の紫の玉 */}
       <Img src="sg_haze" w={170} style={L(400, 290, 0.9, 1.15, 1, true)} />
       <span style={{ ...abs, left: '50%', top: '50%', width: '16%', aspectRatio: '1', marginLeft: '-8%', marginTop: '-8%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(236,220,255,0.95) 0%, rgba(176,140,240,0.75) 45%, rgba(150,110,230,0) 78%)', ...L(320, 400, 1.3, 0.6, 1) }} />
