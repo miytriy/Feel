@@ -218,9 +218,104 @@ def hit_haze():
         L += (np.exp(-((X - px) ** 2 + (Y - py) ** 2) / sz ** 2) * rng.uniform(0.5, 1.2))[..., None] * col(235, 255, 190)
     save('hb_haze', L)
 
+# ---- 【必殺】(参考動画「必殺」のコマ送りから): 黒紫の球 → 白く濁った雲 → 白い爆発とガラスの破片 → 紫のもや ----
+def save_solid(name, L, base, inside, opaque=0.95):
+    """中が暗い(ほぼ黒の)ものは、明るさをアルファにすると透けてしまうので、中身は不透明にして、光は上に足す"""
+    L = np.clip(L, 0, None); lum = np.clip(L.max(axis=2), 0, 1)
+    body = inside * opaque
+    a = np.clip(np.maximum(body, lum), 0, 1)
+    rgb = np.clip((base[None, None, :] * body[..., None] + L) / np.maximum(a[..., None], 1e-4), 0, 1)
+    im = Image.fromarray((np.dstack([rgb, a]) * 255).astype(np.uint8), 'RGBA')
+    im.save(os.path.join(OUT, name + '.webp'), 'WEBP', quality=92, method=6, exact=True)
+    print(name, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
+
+def blob_radius(base, amp, seed):
+    th = ((TH / (2 * np.pi)) % 1.0) * 1440
+    g = np.append(ang_noise(1440, seed, 30), ang_noise(1440, seed, 30)[0])
+    g2 = np.append(ang_noise(1440, seed + 1, 8), ang_noise(1440, seed + 1, 8)[0])
+    return base + amp * (np.interp(th, np.arange(1441), g) - 0.5) + amp * 0.5 * (np.interp(th, np.arange(1441), g2) - 0.5)
+
+def fin_orb(name, hot):
+    r = R / 0.8
+    inside = smooth(1.02, 0.9, r)
+    neb = fbm(14, 4, 61); fine = fbm(60, 2, 62)
+    # 中は、ほぼ黒の紫。縁へ向かって、星雲のような紫が濃くなる
+    core = 0.0 + (smooth(0.25 if hot else 0.35, 0.95, r) * (0.18 + 0.55 * neb))
+    L = core[..., None] * col(120, 50, 215) + (smooth(0.4, 1.0, r) * 0.08)[..., None] * col(40, 10, 90)
+    # 縁の光: 通常は赤紫(255,110,235)、できたては白
+    rimw = 0.30 if hot else 0.16
+    rim = np.exp(-((r - (0.86 if hot else 0.93)) / rimw) ** 2) * smooth(0.45, 0.9, r)
+    rimcol = col(255, 236, 255) if hot else col(255, 112, 236)
+    L += (rim * (0.9 if hot else 0.75) * (0.8 + 0.4 * fine))[..., None] * rimcol
+    L += (np.exp(-((r - 1.0) / 0.1) ** 2) * (0.6 if hot else 0.45))[..., None] * col(255, 160, 245)
+    # 中の小さな星
+    for i in range(70):
+        a = rng.uniform(0, 2 * np.pi); rr = rng.uniform(0.1, 0.9); sz = rng.uniform(0.004, 0.009)
+        px, py = rr * 0.8 * np.cos(a), rr * 0.8 * np.sin(a)
+        L += (np.exp(-((X - px) ** 2 + (Y - py) ** 2) / sz ** 2) * rng.uniform(0.4, 1.0))[..., None] * col(225, 205, 255)
+    L *= smooth(1.25, 0.9, r)[..., None]
+    # 中身は、ほぼ黒の紫で不透明。輪郭線にせず、縁の光が球の外へ少しにじむ
+    save_solid(name, L, col(8, 0, 20), inside, 0.96)
+
+def fin_pale():
+    rad = blob_radius(0.64, 0.12, 71)
+    inside = smooth(rad + 0.05, rad - 0.05, R)
+    neb = fbm(10, 4, 72); fine = fbm(50, 2, 73)
+    t = np.clip(R / np.maximum(rad, 0.05), 0, 1)
+    c = col(88, 64, 150) * (1 - t[..., None]) + col(214, 200, 244) * t[..., None]
+    L = inside[..., None] * c * (0.7 + 0.5 * neb[..., None]) * (0.9 + 0.2 * fine[..., None])
+    L += (np.exp(-((R - rad) / 0.07) ** 2) * 0.18)[..., None] * col(206, 214, 255)
+    save_solid('fn_pale', L, col(0, 0, 0), inside * 0.0, 0.0)
+    # (上の L は、中身の色を含んでいる。不透明にするため、色と不透明度を別に作り直す)
+    a = np.clip(np.maximum(inside * 0.93, np.clip(L.max(axis=2), 0, 1)), 0, 1)
+    rgb = np.clip(L / np.maximum(inside[..., None] * 0.93, 0.05), 0, 1) * inside[..., None] + (L * (1 - inside[..., None]))
+    Image.fromarray((np.dstack([np.clip(rgb, 0, 1), a]) * 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'fn_pale.webp'), 'WEBP', quality=92, method=6, exact=True)
+
+def fin_burst():
+    rad = blob_radius(0.34, 0.05, 81)
+    inside = smooth(rad + 0.04, rad - 0.04, R)
+    neb = fbm(12, 3, 82)
+    L = inside[..., None] * (col(255, 252, 255) * (0.78 + 0.22 * neb[..., None]))
+    L += (np.exp(-np.maximum(R - rad, 0) / 0.07) * (R > rad) * 0.55)[..., None] * col(225, 215, 255)
+    for i in range(60):
+        a0 = rng.uniform(-np.pi, np.pi); w = rng.uniform(0.003, 0.009); ln = rng.uniform(0.45, 1.0)
+        d = np.angle(np.exp(1j * (TH - a0)))
+        L += (np.exp(-(d / w) ** 2) * smooth(ln, ln * 0.55, R) * smooth(0.22, 0.4, R) * rng.uniform(0.4, 1.0))[..., None] * col(255, 250, 255)
+    save('fn_burst', L)
+
+def fin_shards():
+    S = 1024; cell = 256
+    sheet = np.zeros((S, S, 4), np.float32)
+    pal = [((255, 255, 255), (255, 205, 240)), ((255, 255, 255), (190, 235, 255)), ((245, 235, 255), (200, 180, 255)), ((255, 255, 255), (255, 240, 190)), ((215, 246, 255), (255, 200, 232))]
+    yy2, xx2 = np.mgrid[0:cell, 0:cell].astype(np.float32)
+    for k in range(16):
+        n = int(rng.integers(3, 6)); ang = np.sort(rng.uniform(0, 2 * np.pi, n)); rr = rng.uniform(0.35, 0.95, n) * 0.46 * cell
+        pts = np.stack([cell / 2 + rr * np.cos(ang), cell / 2 + rr * np.sin(ang)], 1)
+        from matplotlib.path import Path
+        path = Path(pts); P = np.stack([xx2.ravel(), yy2.ravel()], 1)
+        m = path.contains_points(P).reshape(cell, cell).astype(np.float32); m = gaussian_filter(m, 0.7)
+        c0, c1 = pal[k % len(pal)]; g = (xx2 + yy2) / (2 * cell)
+        rgb = np.stack([c0[i] / 255 * (1 - g) + c1[i] / 255 * g for i in range(3)], -1)
+        edge = np.clip(m - gaussian_filter(m, 3), 0, 1) * 2
+        rgb = np.clip(rgb + edge[..., None] * 0.4, 0, 1)
+        cx, cy = (k % 4) * cell, (k // 4) * cell
+        sheet[cy:cy + cell, cx:cx + cell, :3] = rgb; sheet[cy:cy + cell, cx:cx + cell, 3] = m * 0.96
+    Image.fromarray((sheet * 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'fn_shards.webp'), 'WEBP', quality=92, method=6, exact=True)
+    print('fn_shards ok')
+
+def fin_mist():
+    n1 = fbm(7, 4, 91); n2 = fbm(18, 3, 92)
+    m = smooth(1.0, 0.18, R / 0.88) * (0.25 + 0.85 * n1)
+    L = m[..., None] * (n2[..., None] * col(120, 70, 190) + (1 - n2[..., None]) * col(70, 40, 130)) * 0.9
+    for i in range(110):
+        px, py = rng.normal(0, 0.27, 2); sz = rng.uniform(0.003, 0.009)
+        L += (np.exp(-((X - px) ** 2 + (Y - py) ** 2) / sz ** 2) * rng.uniform(0.5, 1.2))[..., None] * col(235, 225, 255)
+    save('fn_mist', L)
+
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     orb()
     disc('sg_disc_cream', col(255, 250, 222), col(255, 240, 175), col(235, 235, 120), petals=0, seed=3)
     disc('sg_disc_green', col(210, 255, 222), col(140, 235, 175), col(235, 228, 110), petals=36, seed=7)
     burst(); core(); bubble(); arcs(); haze(); spark(); hit_splat(); hit_disc(); hit_prism(); hit_haze()
+    fin_orb('fn_orb_dark', False); fin_orb('fn_orb_hot', True); fin_pale(); fin_burst(); fin_shards(); fin_mist()

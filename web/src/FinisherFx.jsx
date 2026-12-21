@@ -19,14 +19,19 @@ function Scythe({ style }) {
 
 const STARS_A = Array.from({ length: 16 }, (_, n) => { const a = n * 2.39996; const r = 8 + (n % 5) * 8; return { x: 50 + Math.cos(a) * r, y: 50 + Math.sin(a) * r, s: 1.5 + (n % 3), d: (n % 7) * 0.03 } })
 
+// 質感は画像に焼き込んである(tools/bake_summon_fx.py → public/fx/fn_*.webp。EFFECTS.md の3)。ここでは重ねて、transform と opacity だけを動かす。
+// 輪郭を主役にしない: 球は「ほぼ黒の紫の中身+縁のにじむ光」、雲は「ふわっとした塊」。白い細い輪の線は使わない
+const FNImg = ({ src, w = 100, style }) => <img src={`${import.meta.env?.BASE_URL || '/'}fx/${src}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `${-w / 2}%`, marginTop: `${-w / 2}%`, pointerEvents: 'none', opacity: 0, willChange: 'transform, opacity', userSelect: 'none', ...style }} />
+if (typeof Image !== 'undefined') ['fn_orb_hot', 'fn_orb_dark', 'fn_pale', 'fn_burst', 'fn_shards', 'fn_mist'].forEach((n) => { const i = new Image(); i.src = `${import.meta.env?.BASE_URL || '/'}fx/${n}.webp` })
+const fn = (name, ms, delay = 0, extra = {}) => ({ animation: `${name} ${ms}ms cubic-bezier(0.2, 0.7, 0.3, 1) ${delay}ms both`, ...extra })
+
 export function FinisherA() {
   return (
     <span aria-hidden="true" data-testid="fx-finisher-a" style={BOX}>
-      <span style={{ ...FILL, background: 'radial-gradient(circle, rgba(6,0,16,0.98) 0%, rgba(10,0,26,0.97) 46%, rgba(58,12,108,0.9) 66%, rgba(150,40,190,0.55) 82%, rgba(60,10,100,0) 100%)', opacity: 0, animation: 'feel-fin-sphere 0.44s cubic-bezier(.2,.8,.3,1) both' }} />
-      <span style={{ ...FILL, background: 'radial-gradient(circle, rgba(255,120,236,0.35) 0%, rgba(255,110,238,0.7) 52%, rgba(255,150,246,0.97) 80%, rgba(255,255,255,0.97) 92%, rgba(255,110,240,0) 100%)', boxShadow: '0 0 24px 6px rgba(236,90,255,0.8)', opacity: 0, animation: 'feel-fin-rim 0.26s ease-out both' }} />
-      {STARS_A.map((q, n) => <span key={n} style={{ position: 'absolute', left: `${q.x}%`, top: `${q.y}%`, width: q.s, height: q.s, borderRadius: '50%', background: '#e8d8ff', opacity: 0, animation: `feel-fin-star 0.36s ease-in-out ${0.1 + q.d}s both` }} />)}
+      <FNImg src="fn_orb_hot" w={122} style={fn('feel-fn-hot', 440)} />
+      <FNImg src="fn_orb_dark" w={122} style={fn('feel-fn-dark', 440)} />
+      <FNImg src="fn_pale" w={104} style={fn('feel-fn-pale', 440)} />
       <Scythe style={{ opacity: 0, animation: 'feel-fin-scythe 0.44s cubic-bezier(.15,.7,.25,1) both' }} />
-      <span style={{ position: 'absolute', left: '12%', top: '14%', width: '76%', height: '72%', borderRadius: '26% 22% 28% 24% / 24% 28% 22% 26%', background: 'radial-gradient(ellipse at 50% 45%, rgba(255,250,255,0.98) 0%, rgba(226,208,252,0.96) 55%, rgba(176,150,226,0.7) 85%, rgba(176,150,226,0) 100%)', boxShadow: '0 0 14px 4px rgba(214,190,255,0.7)', opacity: 0, animation: 'feel-fin-cloud 0.44s ease-in both', willChange: 'transform, opacity' }} />
     </span>
   )
 }
@@ -43,17 +48,25 @@ const SHARDS = Array.from({ length: 34 }, (_, n) => {
 })
 const DUST = Array.from({ length: 30 }, (_, n) => { const a = n * 2.39996; const r = 10 + (n % 6) * 9; return { x: 50 + Math.cos(a) * r, y: 50 + Math.sin(a) * r, s: 1.5 + (n % 3) * 1.1, d: 0.04 + (n % 8) * 0.03, c: n % 3 === 0 ? '#ffffff' : n % 3 === 1 ? '#cdb6ff' : '#9fd8ff' } })
 
+const SHEET = `${import.meta.env?.BASE_URL || '/'}fx/fn_shards.webp`
+const SHARD16 = Array.from({ length: 22 }, (_, n) => {
+  const a = n * 2.39996 + (n % 3) * 0.3; const far = 0.7 + ((n * 37) % 11) / 11 * 0.9; const k = n % 16
+  return { n, k, w: 9 + ((n * 13) % 7) * 1.6, dx: Math.round(Math.cos(a) * far * 100), dy: Math.round(Math.sin(a) * far * 92), r: ((n * 53) % 9 - 4) * 60, d: ((n * 5) % 6) * 0.012, dur: 0.36 + ((n * 3) % 5) * 0.05, x0: 50 + Math.cos(a) * 10, y0: 50 + Math.sin(a) * 10 }
+})
+
 export function FinisherB() {
   return (
     <span aria-hidden="true" data-testid="fx-finisher-b" style={BOX}>
-      <span style={{ position: 'absolute', left: '12%', top: '14%', width: '76%', height: '72%', borderRadius: '26% 22% 28% 24% / 24% 28% 22% 26%', background: 'radial-gradient(ellipse at 50% 45%, #fff 0%, rgba(255,250,255,0.97) 70%, rgba(236,214,255,0.7) 100%)', boxShadow: '0 0 16px 5px rgba(255,255,255,0.8)', opacity: 0, animation: 'feel-fin-burst 0.2s ease-out both', willChange: 'transform, opacity' }} />
-      <span style={{ ...FILL, inset: '-2%', background: 'radial-gradient(circle, rgba(70,30,130,0.0) 0%, rgba(54,24,110,0.62) 55%, rgba(30,10,70,0) 100%)', opacity: 0, animation: 'feel-fin-dust 0.5s ease-out 0.03s both' }} />
-      <span style={{ ...FILL, border: '4px solid #fff', boxShadow: '0 0 14px 3px rgba(255,255,255,0.95), inset 0 0 12px 2px rgba(255,255,255,0.7)', opacity: 0, animation: 'feel-fin-ring 0.26s ease-out both' }} />
-      <span style={{ position: 'absolute', left: '-35%', top: '-35%', width: '170%', height: '170%', backgroundImage: `url(${import.meta.env?.BASE_URL || '/'}fx/evolve/rays.webp)`, backgroundSize: '100% 100%', opacity: 0, animation: 'feel-fin-rays 0.34s ease-out both', willChange: 'transform, opacity' }} />
+      {/* 紫のもやと光の粒(のこる) */}
+      <FNImg src="fn_mist" w={150} style={fn('feel-fn-mist', 600, 60)} />
+      {/* 白く濁った雲が、ふくらんで散る + 鎌の残像 */}
+      <FNImg src="fn_pale" w={104} style={fn('feel-fn-paleout', 300)} />
       <Scythe style={{ opacity: 0, animation: 'feel-fin-ghost 0.3s ease-out both', filter: 'saturate(0.8)' }} />
-      {DUST.map((q, n) => <span key={`d${n}`} style={{ position: 'absolute', left: `${q.x}%`, top: `${q.y}%`, width: q.s, height: q.s, borderRadius: '50%', background: q.c, boxShadow: `0 0 4px 1px ${q.c}`, opacity: 0, animation: `feel-fin-star 0.4s ease-in-out ${q.d}s both` }} />)}
-      {SHARDS.map((s) => (
-        <span key={s.n} style={{ position: 'absolute', left: `${s.x0}%`, top: `${s.y0}%`, width: `${s.w}%`, aspectRatio: String(s.ar), marginLeft: `${-s.w / 2}%`, clipPath: s.clip, background: s.bg, opacity: 0, willChange: 'transform, opacity', '--dx': `${s.dx}%`, '--dy': `${s.dy}%`, '--r': `${s.r}deg`, animation: `feel-fin-shard ${s.dur}s cubic-bezier(.1,.7,.3,1) ${s.d}s both` }} />
+      {/* 白い爆発(細い光条つき) */}
+      <FNImg src="fn_burst" w={170} style={fn('feel-fn-burst', 340)} />
+      {/* ガラスの破片(画像の1枚から切り出す) */}
+      {SHARD16.map((q) => (
+        <span key={q.n} style={{ position: 'absolute', left: `${q.x0}%`, top: `${q.y0}%`, width: `${q.w}%`, aspectRatio: '1', marginLeft: `${-q.w / 2}%`, marginTop: `${-q.w / 2}%`, backgroundImage: `url(${SHEET})`, backgroundSize: '400% 400%', backgroundPosition: `${(q.k % 4) * 100 / 3}% ${Math.floor(q.k / 4) * 100 / 3}%`, opacity: 0, willChange: 'transform, opacity', '--dx': `${q.dx}%`, '--dy': `${q.dy}%`, '--r': `${q.r}deg`, animation: `feel-fin-shard ${q.dur}s cubic-bezier(0.1, 0.7, 0.3, 1) ${q.d}s both` }} />
       ))}
     </span>
   )
