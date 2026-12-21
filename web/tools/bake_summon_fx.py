@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""汎用の召喚エフェクトの質感を、透過WebPに焼き込む(EFFECTS.md の3)。ゲーム実行中には使わない。
+使い方: python3 web/tools/bake_summon_fx.py   → web/public/fx/sg_*.webp
+参考動画の見た目(円形の盤・細かい放射の繊維・花びら状の模様・ガラス球の輪・長い弧)を、乱数と数式から作る(動画のコマを切り抜いたものではない)。"""
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter, map_coordinates, zoom
+import os
+OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'fx')
+N = 1024
+rng = np.random.default_rng(20261221)
+yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
+cx = cy = (N - 1) / 2
+X = (xx - cx) / (N / 2); Y = (yy - cy) / (N / 2)
+R = np.hypot(X, Y); TH = np.arctan2(Y, X)  # R: 0〜1(画像の端)
+
+def save(name, L, size=N):
+    """L: 光の量(H,W,3, 0〜)。明るさをアルファに、色は割って戻す(重ねると加算に近い見た目になる)"""
+    L = np.clip(L, 0, None)
+    a = np.clip(L.max(axis=2), 0, 1)
+    rgb = np.clip(L / np.maximum(a[..., None], 1e-4), 0, 1)
+    img = np.dstack([rgb, a])
+    im = Image.fromarray((img * 255).astype(np.uint8), 'RGBA')
+    if size != N: im = im.resize((size, size), Image.LANCZOS)
+    im.save(os.path.join(OUT, name + '.webp'), 'WEBP', quality=92, method=6, exact=True)
+    print(name, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
+
+def polar_noise(nth, nr, rscale, sig=(0.6, 2.0), seed=0):
+    """角度方向に細かく・半径方向に長く伸びた雑音(放射状の繊維)。角度は一周でつながる"""
+    g = np.random.default_rng(seed).random((nth, nr)).astype(np.float32)
+    g = gaussian_filter(g, sig, mode=('wrap', 'nearest'))
+    g = (g - g.min()) / (g.max() - g.min())
+    th = ((TH / (2 * np.pi)) % 1.0) * nth
+    rr = np.clip(R * rscale, 0, nr - 1.001)
+    return map_coordinates(g, [th, rr], order=1, mode='wrap')
+
+def fbm(scale, octaves=4, seed=0):
+    g = np.random.default_rng(seed)
+    out = np.zeros((N, N), np.float32); amp = 1; tot = 0
+    for o in range(octaves):
+        n = max(2, int(scale * 2 ** o))
+        a = zoom(g.random((n, n)).astype(np.float32), N / n, order=3)[:N, :N]
+        out += a * amp; tot += amp; amp *= 0.5
+    out /= tot
+    return (out - out.min()) / (out.max() - out.min())
+
+def smooth(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t)
+
+def col(r, g, b): return np.array([r, g, b], np.float32) / 255
+
+# ---- ①光の玉(細かい放射と、尾の細いもや) ----
+def orb():
+    core = np.exp(-(R / 0.14) ** 2) + 0.45 * np.exp(-(R / 0.3) ** 2)
+    fib = polar_noise(360, 40, 40, (0.7, 2.5), 1)
+    rays = (0.35 + 0.9 * fib) * np.exp(-(R / 0.36) ** 2) * (R > 0.02)
+    shell = np.exp(-((R - 0.3) / 0.025) ** 2) * (0.5 + 0.5 * np.cos(TH * 2 + 1)) * 0.55
+    L = (core + rays)[..., None] * col(255, 246, 214) + shell[..., None] * col(190, 220, 255)
+    # 尾: 左下へ細くたなびく青白いもや
+    tx = X + 0.18; ty = Y - 0.22
+    tail = np.exp(-((tx * 0.9 + ty * 0.8) ** 2) / 0.002) * smooth(0.0, 0.12, -tx) * np.exp(-((tx ** 2 + ty ** 2) / 0.05))
+    L += tail[..., None] * col(180, 210, 255) * 0.5
+    save('sg_orb', L * 1.1)
+
+# ---- ②③円形の盤(クリーム / 緑) ----
+def disc(name, center, mid, rim, petals=0, seed=3):
+    r = R / 0.84  # 盤の半径 = 画像の84%
+    inside = smooth(1.0, 0.9, r)
+    fib = polar_noise(540, 60, 90, (0.6, 3.5), seed)           # 放射状の繊維
+    cell = fbm(48, 3, seed + 1)                                  # 細かいまだら
+    base = center * (1 - smooth(0, 0.8, r))[..., None] + mid * smooth(0, 0.8, r)[..., None]
+    k = 0.28 if not petals else 0.55
+    tex = (1 - k / 2 + k * fib) * (0.9 + 0.2 * cell)
+    L = base * (tex * (1.3 - 0.3 * r))[..., None]
+    if petals:  # 花びら状に明暗(外へ行くほど、花びらの間が暗く抜ける)
+        w = np.abs(np.cos(TH * petals / 2)) ** 0.8
+        gap = 1 - smooth(0.25, 0.95, r) * (1 - w) * 0.75
+        L *= gap[..., None]
+    rimm = np.exp(-((r - 0.97) / 0.035) ** 2)
+    L += rimm[..., None] * rim * (0.7 + 0.5 * fib[..., None])
+    core = np.exp(-(r / 0.12) ** 2)[..., None] * col(255, 255, 255) * 0.9
+    L = L * inside[..., None] + core * inside[..., None]
+    save(name, L)
+
+# ---- ③④中心からの細い放射線 ----
+def burst():
+    th = TH
+    L = np.zeros((N, N), np.float32)
+    for i in range(110):
+        a0 = rng.uniform(-np.pi, np.pi); w = rng.uniform(0.0015, 0.006); ln = rng.uniform(0.25, 1.0); br = rng.uniform(0.35, 1.0)
+        d = np.angle(np.exp(1j * (th - a0)))
+        L += br * np.exp(-(d / w) ** 2) * smooth(ln, ln * 0.55, R) * smooth(0.03, 0.12, R)
+    L = np.clip(L, 0, 1.2)
+    rgb = L[..., None] * col(255, 255, 255)
+    rgb += (L * np.exp(-(R / 0.3) ** 2))[..., None] * col(190, 255, 215) * 0.3
+    save('sg_burst', rgb)
+
+# ---- ④中心の青緑の点(十字と八方の光) ----
+def core():
+    c = np.exp(-(R / 0.05) ** 2) * 1.5 + np.exp(-(R / 0.16) ** 2) * 0.6
+    sp = np.zeros((N, N), np.float32)
+    for a in np.arange(0, np.pi, np.pi / 4):
+        d = np.angle(np.exp(1j * (TH - a))); d = np.minimum(np.abs(d), np.pi - np.abs(d))
+        sp += np.exp(-(d / 0.012) ** 2) * np.exp(-(R / (0.45 if a % (np.pi / 2) < 1e-3 else 0.25)))
+    L = (c + sp * 0.7)[..., None] * col(210, 255, 240) + (np.exp(-(R / 0.22) ** 2) * 0.7)[..., None] * col(90, 230, 220)
+    save('sg_core', L)
+
+# ---- ガラス球の輪(虹色のふち・内側のやわらかい光・ハイライトの弧) ----
+def bubble():
+    r = R / 0.92
+    rim = np.exp(-((r - 0.97) / 0.018) ** 2)
+    glow_in = smooth(0.7, 1.0, r) * smooth(1.02, 0.98, r) * 0.35
+    hue = 0.5 + 0.5 * np.cos(TH * 2 + 0.6)
+    tint = hue[..., None] * col(190, 235, 255) + (1 - hue[..., None]) * col(255, 236, 190)
+    L = (rim * 1.0 + glow_in)[..., None] * tint
+    for a0, span, rr, wd, br in [(-2.2, 1.1, 0.88, 0.012, 1.0), (0.7, 0.8, 0.86, 0.01, 0.8), (2.5, 0.6, 0.9, 0.008, 0.9)]:
+        d = np.angle(np.exp(1j * (TH - a0)))
+        L += (np.exp(-((r - rr) / wd) ** 2) * smooth(span, span * 0.3, np.abs(d)) * br)[..., None] * col(255, 255, 255)
+    save('sg_bubble', L)
+
+# ---- 長い細い弧(先が細くなる白い筋。ところどころ虹色) ----
+def arcs():
+    L = np.zeros((N, N, 3), np.float32)
+    for i in range(9):
+        rad = rng.uniform(0.35, 0.95); ctr = rng.uniform(-0.25, 0.25, 2)
+        a0 = rng.uniform(-np.pi, np.pi); span = rng.uniform(0.8, 2.4)
+        rr = np.hypot(X - ctr[0], Y - ctr[1]); th = np.arctan2(Y - ctr[1], X - ctr[0])
+        d = np.angle(np.exp(1j * (th - a0))) / span
+        taper = np.clip(1 - np.abs(d * 2 - 1) ** 1.5, 0, 1) * (d > 0) * (d < 1) if False else np.clip(1 - np.abs(d) ** 2, 0, 1) * (np.abs(d) < 1)
+        wd = rng.uniform(0.0025, 0.006)
+        line = np.exp(-((rr - rad) / wd) ** 2) * taper
+        tint = np.array([1, 1, 1], np.float32) if i % 3 else np.array([0.8, 1.0, 0.9], np.float32)
+        L += line[..., None] * tint * rng.uniform(0.6, 1.0)
+    save('sg_arcs', L)
+
+# ---- 青灰色のもや ----
+def haze():
+    n1 = fbm(6, 4, 11)
+    m = smooth(1.0, 0.25, R / 0.9) * (0.45 + 0.7 * n1)
+    L = m[..., None] * col(150, 178, 205) * 0.8
+    save('sg_haze', L, 512)
+
+# ---- 光の粒(四方に伸びる星) ----
+def spark():
+    c = np.exp(-(R / 0.07) ** 2) * 1.4 + (np.exp(-(np.abs(X) / 0.012) ** 2) * np.exp(-np.abs(Y) / 0.35) + np.exp(-(np.abs(Y) / 0.012) ** 2) * np.exp(-np.abs(X) / 0.35)) * 0.9
+    L = c[..., None] * col(255, 244, 200)
+    save('sg_spark', L, 128)
+
+# ---- 【物理】被弾: 白い円盤(縁の細かい放射) / 虹色の放射線 ----
+def hit_disc():
+    r = R / 0.8
+    fib = polar_noise(540, 50, 70, (0.6, 2.5), 21)
+    base = smooth(1.0, 0.96, r) * (0.95 + 0.1 * fib) * (1 - 0.14 * smooth(0.78, 0.97, r) * (0.5 + 0.5 * np.cos(TH * 72)))
+    dots = (0.5 + 0.5 * np.cos(TH * 72 + 1.5)) * smooth(0.86, 0.97, r) * smooth(1.0, 0.97, r)
+    rimm = np.exp(-((r - 1.0) / 0.03) ** 2)
+    L = base[..., None] * col(255, 252, 240) + (dots * 0.6)[..., None] * col(255, 224, 160) + rimm[..., None] * col(255, 244, 214)
+    L += (np.exp(-((r - 1.12) / 0.05) ** 2) * 0.35)[..., None] * col(255, 236, 190)
+    save('hb_disc', L)
+
+def hit_spokes():
+    L = np.zeros((N, N, 3), np.float32)
+    for i in range(96):
+        a0 = rng.uniform(-np.pi, np.pi); w = rng.uniform(0.0012, 0.0045); ln = rng.uniform(0.3, 1.0); br = rng.uniform(0.3, 1.0)
+        d = np.angle(np.exp(1j * (TH - a0)))
+        line = np.exp(-(d / w) ** 2) * smooth(ln, ln * 0.5, R) * smooth(0.18, 0.36, R)
+        hue = rng.uniform(0, 1)
+        tint = 0.55 + 0.45 * np.array([np.cos(2 * np.pi * (hue + k / 3)) for k in range(3)], np.float32)
+        L += (line * br)[..., None] * (0.5 * tint + 0.5)
+    save('hb_spokes', L)
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    orb()
+    disc('sg_disc_cream', col(255, 250, 222), col(255, 240, 175), col(235, 235, 120), petals=0, seed=3)
+    disc('sg_disc_green', col(210, 255, 222), col(140, 235, 175), col(235, 228, 110), petals=36, seed=7)
+    burst(); core(); bubble(); arcs(); haze(); spark(); hit_disc(); hit_spokes()
