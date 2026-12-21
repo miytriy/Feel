@@ -81,7 +81,7 @@ export function CountUpFx() {
 // → ③0.19〜0.6秒: 虹色の細長い光条が外へ伸びて消える → ④0.23〜0.75秒: 緑金のもやと小さな光の粒が残って薄れる。
 // 500以上(heavy): 全体が約1.3倍、光条の層が1つ増える。質感は画像に焼き込んである(tools/bake_summon_fx.py → public/fx/hb_*.webp)。動かすのは transform と opacity だけ
 const HBImg = ({ src, w, anim, style }) => <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `${-w / 2}%`, marginTop: `${-w / 2}%`, pointerEvents: 'none', opacity: 0, willChange: 'transform, opacity', animation: anim, ...style }} />
-if (typeof Image !== 'undefined') ['hb_splat', 'hb_disc', 'hb_prism', 'hb_haze'].forEach((n) => { const i = new Image(); i.src = `/fx/${n}.webp` })
+if (typeof Image !== 'undefined') ['hb_splat', 'hb_disc', 'hb_prism', 'hb_haze'].forEach((n) => { const i = new Image(); i.src = `/fx/${n}.webp`; if (i.decode) i.decode().catch(() => {}) })
 const hb = (name, ms, delay, s0, s1, o = 1, extra = {}) => ({ '--s0': s0, '--s1': s1, '--o': o, animation: `${name} ${ms}ms cubic-bezier(0.15, 0.7, 0.3, 1) ${delay}ms both`, ...extra })
 export function HitBurstFx({ heavy = false }) {
   const k = heavy ? 1.3 : 1

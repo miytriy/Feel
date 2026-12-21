@@ -3006,7 +3006,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       {speedBar}
       {errBox}
 
-      <div style={{ flex: 'none' }}>
+      <div style={{ flex: 'none', overflowX: 'clip' }}>{/* 端のユニットの演出が、画面の横幅をはみ出して、スマホで盤面がずれる(ページが広がる)のを防ぐ。縦は、はみ出してよい */}
         <div ref={boardRef} className="fit-board">
       <Row extra={<><TeamStatus state={view} team={OPP()} inline flagFx={flagFx} onPick={pickCrest} /><SupportCard state={view} team={OPP()} /></>} title="相手" color={C.enemy}>{enemies.map(card)}</Row>
       <Row tight title="相手の召喚物" color={C.enemy}>{summonCards(enemySummons)}</Row>

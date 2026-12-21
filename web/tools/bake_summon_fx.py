@@ -8,6 +8,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates, zoom
 import os
 OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'fx')
 N = 1024
+OUT_SIZE = 512  # 出力は512px(スマホのメモリと描画の負担を減らす。表示は最大でも約350px)
 rng = np.random.default_rng(20261221)
 yy, xx = np.mgrid[0:N, 0:N].astype(np.float32)
 cx = cy = (N - 1) / 2
@@ -21,6 +22,7 @@ def save(name, L, size=N):
     rgb = np.clip(L / np.maximum(a[..., None], 1e-4), 0, 1)
     img = np.dstack([rgb, a])
     im = Image.fromarray((img * 255).astype(np.uint8), 'RGBA')
+    if size == N: size = OUT_SIZE
     if size != N: im = im.resize((size, size), Image.LANCZOS)
     im.save(os.path.join(OUT, name + '.webp'), 'WEBP', quality=92, method=6, exact=True)
     print(name, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
@@ -225,7 +227,7 @@ def save_solid(name, L, base, inside, opaque=0.95):
     body = inside * opaque
     a = np.clip(np.maximum(body, lum), 0, 1)
     rgb = np.clip((base[None, None, :] * body[..., None] + L) / np.maximum(a[..., None], 1e-4), 0, 1)
-    im = Image.fromarray((np.dstack([rgb, a]) * 255).astype(np.uint8), 'RGBA')
+    im = Image.fromarray((np.dstack([rgb, a]) * 255).astype(np.uint8), 'RGBA').resize((OUT_SIZE, OUT_SIZE), Image.LANCZOS)
     im.save(os.path.join(OUT, name + '.webp'), 'WEBP', quality=92, method=6, exact=True)
     print(name, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
 
@@ -269,7 +271,7 @@ def fin_pale():
     # (上の L は、中身の色を含んでいる。不透明にするため、色と不透明度を別に作り直す)
     a = np.clip(np.maximum(inside * 0.93, np.clip(L.max(axis=2), 0, 1)), 0, 1)
     rgb = np.clip(L / np.maximum(inside[..., None] * 0.93, 0.05), 0, 1) * inside[..., None] + (L * (1 - inside[..., None]))
-    Image.fromarray((np.dstack([np.clip(rgb, 0, 1), a]) * 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'fn_pale.webp'), 'WEBP', quality=92, method=6, exact=True)
+    Image.fromarray((np.dstack([np.clip(rgb, 0, 1), a]) * 255).astype(np.uint8), 'RGBA').resize((OUT_SIZE, OUT_SIZE), Image.LANCZOS).save(os.path.join(OUT, 'fn_pale.webp'), 'WEBP', quality=92, method=6, exact=True)
 
 def fin_burst():
     rad = blob_radius(0.34, 0.05, 81)
@@ -300,7 +302,7 @@ def fin_shards():
         rgb = np.clip(rgb + edge[..., None] * 0.4, 0, 1)
         cx, cy = (k % 4) * cell, (k // 4) * cell
         sheet[cy:cy + cell, cx:cx + cell, :3] = rgb; sheet[cy:cy + cell, cx:cx + cell, 3] = m * 0.96
-    Image.fromarray((sheet * 255).astype(np.uint8), 'RGBA').save(os.path.join(OUT, 'fn_shards.webp'), 'WEBP', quality=92, method=6, exact=True)
+    Image.fromarray((sheet * 255).astype(np.uint8), 'RGBA').resize((OUT_SIZE, OUT_SIZE), Image.LANCZOS).save(os.path.join(OUT, 'fn_shards.webp'), 'WEBP', quality=92, method=6, exact=True)
     print('fn_shards ok')
 
 def fin_mist():

@@ -12,7 +12,7 @@ const FX = '/fx/'
 // 画像(カード幅に対する%の大きさで、中心に置く)
 const Img = ({ src, w, dx = 0, dy = 0, style }) => <img src={`${FX}${src}.webp`} alt="" draggable={false} decoding="async" style={{ ...abs, left: `${50 + dx - w / 2}%`, top: '50%', width: `${w}%`, aspectRatio: '1', marginTop: `${-w / 2 + dy}%`, userSelect: 'none', ...style }} />
 const SPARKS = [[22, 70, 330, 3], [38, 60, 360, 2], [52, 74, 390, 3], [66, 62, 350, 2], [78, 72, 410, 3], [30, 46, 420, 2], [60, 40, 440, 2], [46, 52, 380, 3], [72, 50, 460, 2], [18, 56, 400, 2]]
-if (typeof Image !== 'undefined') ['sg_orb', 'sg_disc_cream', 'sg_disc_green', 'sg_burst', 'sg_core', 'sg_bubble', 'sg_arcs', 'sg_haze', 'sg_spark'].forEach((n) => { const i = new Image(); i.src = `${FX}${n}.webp` }) // 最初の召喚で画像が間に合わないことがないよう、先に読んでおく
+if (typeof Image !== 'undefined') ['sg_orb', 'sg_disc_cream', 'sg_disc_green', 'sg_burst', 'sg_core', 'sg_bubble', 'sg_arcs', 'sg_haze', 'sg_spark'].forEach((n) => { const i = new Image(); i.src = `${FX}${n}.webp`; if (i.decode) i.decode().catch(() => {}) }) // 最初の召喚で画像が間に合わないことがないよう、先に読んでおく
 
 export default function SummonFxGeneric({ big = false }) {
   return (
