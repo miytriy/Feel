@@ -78,7 +78,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      for (const n of ['amulet_summon', 'evidence_break', 'summon', 'act', 'evolve', 'flag_glow', 'countdown', 'vanish', 'hit', 'hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
+      for (const n of ['amulet_summon', 'evidence_break', 'finisher', 'summon', 'act', 'evolve', 'flag_glow', 'countdown', 'vanish', 'hit', 'hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -236,6 +236,8 @@ const VIDEO_AUDIO_LAG = 0.36
 const HIT_DELAY = Math.max(0, 0.605 - VIDEO_AUDIO_LAG - 0.06)
 const HIT_HEAVY_DELAY = Math.max(0, 0.570 - VIDEO_AUDIO_LAG - 0.06)
 const SUMMON_GENERIC_DELAY = Math.max(0, 0.345 - VIDEO_AUDIO_LAG - 0.03)
+let lastFin = 0
+const FIN_LEAD = 0.30 // 前半の長さ0.44秒 − ドゥンの山までの0.14秒(録音は、山の約0.14秒前から始まる)
 const SOUNDS = {
   swing: (t) => { noise(t, { dur: 0.16, vol: 0.22, f: 500, to: 3200, q: 0.8, a: 0.02 }); tone(t, { f: 300, to: 700, type: 'triangle', dur: 0.14, vol: 0.05 }) }, // 攻撃の宣言: ヒュッ
   hitSynth: (t, p = 1) => { tone(t, { f: 190, to: 55, dur: 0.14, vol: 0.5 * p }); noise(t, { dur: 0.07, vol: 0.32 * p, type: 'highpass', f: 1600, q: 0.7 }); noise(t, { dur: 0.1, vol: 0.2 * p, f: 700, q: 0.9 }) }, // 物理: ドスッ(録音が読めないときの合成)
@@ -250,7 +252,11 @@ const SOUNDS = {
   hitHeavy: (t, p = 1) => playBuf(t + HIT_HEAVY_DELAY, 'hit_heavy', 0.7 * p, (u) => SOUNDS.hitHeavySynth(u, p)), // 参考動画「500ダメージ以上」の最初の命中音を録音のまま切り出したもの
   hitMagic: (t, p = 1) => { tone(t, { f: 700, to: 1500, type: 'triangle', dur: 0.14, vol: 0.28 * p }); tone(t + 0.02, { f: 1760, to: 1100, dur: 0.22, vol: 0.16 * p }); noise(t, { dur: 0.12, vol: 0.12 * p, f: 3000, to: 900, q: 2 }) }, // 魔法: ビシュッ
   hitTrue: (t, p = 1) => { tone(t, { f: 1318, type: 'square', dur: 0.1, vol: 0.12 * p }); tone(t, { f: 880, dur: 0.3, vol: 0.22 * p }); tone(t, { f: 160, to: 70, dur: 0.12, vol: 0.35 * p }); noise(t, { dur: 0.08, vol: 0.2 * p, type: 'highpass', f: 2500 }) }, // 確定: キィン
-  hitFinisher: (t) => { tone(t, { f: 95, to: 32, dur: 0.6, vol: 0.7 }); tone(t, { f: 220, to: 70, type: 'sawtooth', dur: 0.35, vol: 0.18 }); noise(t, { dur: 0.45, vol: 0.4, type: 'lowpass', f: 4000, to: 150, q: 0.6 }); tone(t + 0.02, { f: 2200, to: 400, dur: 0.2, vol: 0.12 }) }, // 必殺: ドォン
+  hitFinisherSynth: (t) => { tone(t, { f: 95, to: 32, dur: 0.6, vol: 0.7 }); tone(t, { f: 220, to: 70, type: 'sawtooth', dur: 0.35, vol: 0.18 }); noise(t, { dur: 0.45, vol: 0.4, type: 'lowpass', f: 4000, to: 150, q: 0.6 }); tone(t + 0.02, { f: 2200, to: 400, dur: 0.2, vol: 0.12 }) }, // 必殺: ドォン
+  // 必殺の音: 参考動画(12/21 必殺.mp4)の0.38〜0.98秒を録音のまま使う(最初の高い音は別の音なので外した)。録音の始まりから、ドゥンの山までは約0.16秒。
+  // 球と鎌の前半(finisher、0.44秒)の途中から鳴らし始め、ドゥンが後半の白い閃光(ダメージの始まり)に重なるようにする。
+  finisherCharge: (t) => { lastFin = (ctx && ctx.currentTime) || 0; playBuf(t + FIN_LEAD, 'finisher', 0.45, (u) => SOUNDS.hitFinisherSynth(u + 0.14)) },
+  hitFinisher: (t) => { if (lastFin && ctx && ctx.currentTime - lastFin < 1.2) return; SOUNDS.hitFinisherSynth(t) }, // 前半(finisher)の出来事が来ていないときだけ、ここで鳴らす
   crit: (t) => { tone(t, { f: 2400, to: 1200, type: 'square', dur: 0.08, vol: 0.12 }); noise(t, { dur: 0.05, vol: 0.25, type: 'highpass', f: 4000 }) }, // クリティカルの上乗せ
   block: (t) => { tone(t, { f: 1480, dur: 0.35, vol: 0.2 }); tone(t, { f: 2230, dur: 0.25, vol: 0.12 }); tone(t, { f: 3100, dur: 0.15, vol: 0.06 }); noise(t, { dur: 0.05, vol: 0.2, type: 'highpass', f: 3000 }) }, // バリア: カキーン
   heal: (t) => arp(t, [523, 659, 784, 1047], 0.075, { dur: 0.3, vol: 0.13 }), // 回復: ポロロン
@@ -479,6 +485,7 @@ export function sfxForEvents(grp) {
       case 'evolveReady': once('evolveReady'); break
       case 'evidence': once('evidence', 0, e.amount); break
       case 'act': once('act'); break
+      case 'finisher': once('finisherCharge'); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす
       case 'destroy': e.evid ? once('evidenceBreak', 0.1) : once('destroy', dmg.length ? 0.08 : 0); break // 【証拠】アミュレットの破壊は、動画(12/19 222628_1)の専用の音。映像より少しおくれて衝撃が来る
       case 'vanish': once('vanish'); break
       case 'countdown': once('countdown'); break

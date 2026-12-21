@@ -207,10 +207,10 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-ev2-shard2 { 0% { opacity: 0; transform: scaleX(-1) scale(0.98) rotate(0deg); } 20% { opacity: 0.8; } 100% { opacity: 0; transform: scaleX(-1) scale(1.3) rotate(-26deg) translateY(-4%); } }
     @keyframes feel-ev2-coin { 0% { opacity: 0; transform: scale(0.6); } 25% { opacity: 1; transform: scale(1); } 60% { opacity: 0.9; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.5); } }
     @keyframes feel-ev2-tw { 0% { opacity: 0; transform: scale(0.3); } 35% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.6) translateY(-6px); } }
-    @keyframes feel-fin-sphere { 0% { opacity: 0; transform: scale(0.5); } 8% { opacity: 1; transform: scale(0.78); } 16% { transform: scale(1); } 30% { transform: scale(1.03); } 70% { opacity: 0.96; transform: scale(1.01); } 86% { opacity: 0.85; } 100% { opacity: 0; transform: scale(1); } }
-    @keyframes feel-fin-rim { 0% { opacity: 0; transform: scale(0.5); } 8% { opacity: 1; transform: scale(0.64); } 20% { opacity: 1; transform: scale(1.0); } 100% { opacity: 0; transform: scale(1.04); } }
+    @keyframes feel-fin-sphere { 0% { opacity: 0; transform: scale(0.12); } 10% { opacity: 1; transform: scale(0.36); } 28% { transform: scale(0.7); } 50% { transform: scale(1); } 62% { transform: scale(1.03); } 70% { opacity: 0.96; transform: scale(1.01); } 86% { opacity: 0.85; } 100% { opacity: 0; transform: scale(1); } }
+    @keyframes feel-fin-rim { 0% { opacity: 0; transform: scale(0.12); } 10% { opacity: 1; transform: scale(0.4); } 28% { opacity: 1; transform: scale(0.72); } 50% { opacity: 1; transform: scale(1.0); } 100% { opacity: 0; transform: scale(1.04); } }
     @keyframes feel-fin-star { 0% { opacity: 0; transform: scale(0.3); } 40% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.5) translateY(-4px); } }
-    @keyframes feel-fin-scythe { 0% { opacity: 0; transform: rotate(100deg) scale(0.7); } 8% { opacity: 1; } 62% { transform: rotate(-4deg) scale(1.02); } 100% { opacity: 1; transform: rotate(-8deg) scale(1); } }
+    @keyframes feel-fin-scythe { 0% { opacity: 0; transform: rotate(100deg) scale(0.4); } 16% { opacity: 1; } 62% { transform: rotate(-4deg) scale(1.02); } 100% { opacity: 1; transform: rotate(-8deg) scale(1); } }
     @keyframes feel-fin-cloud { 0%, 74% { opacity: 0; transform: scale(0.86); } 100% { opacity: 1; transform: scale(1.04); } }
     @keyframes feel-fin-burst { 0% { opacity: 1; transform: scale(0.8); } 100% { opacity: 0; transform: scale(1.3); } }
     @keyframes feel-fin-dust { 0% { opacity: 0; transform: scale(0.5); } 25% { opacity: 0.95; } 100% { opacity: 0; transform: scale(1.7); } }
