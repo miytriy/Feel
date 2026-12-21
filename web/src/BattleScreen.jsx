@@ -1570,7 +1570,7 @@ function groupEnd(events, i) {
     // 新しい【証拠】アミュレットが出て、古いものが消えるとき: 古いものの消滅(全ユニット共通の消滅の演出)と、証拠の数が増える演出は、動画のとおり同時に始める(消滅の途中の約0.56秒で数が増える)
     if (n.type === 'merge' && n.kind === 'evidence' && (dying(e.type) || (e.type === 'merge' && e.kind === 'evidence'))) { seen.add(n.target); j += 1; continue }
     if (n.type !== e.type && !swapBuff && !hitPair && !(MIX_LIGHT && LIGHT_FX.has(e.type) && LIGHT_FX.has(n.type))) break
-    const finisher = e.type === 'damage' && (n.means === '必殺' || e.means === '必殺') && n.src === e.src // 必殺は、スキルのダメージより先に入る。 【必殺】の追加ダメージは、スキルのダメージと合わせて1回で見せる(同じ相手でもよい)
+    const finisher = false // 【必殺】は、スキルのダメージの演出を1回見せたあとに、別のまとまりとして再生する(insertFinisher で、スキルのダメージの後ろへ並べ替えている)
     const boostT = n.type === 'buff' || n.type === 'keyword' || n.type === 'av' || swapBuff // 強化・能力付与は、同じ相手に重なってもひとまとめ
     if (!finisher && !boostT && seen.has(n.target)) break
     if ((e.type === 'damage' || e.type === 'block') && !finisher && (n.src !== e.src || n.means !== e.means)) break
@@ -1582,7 +1582,7 @@ function groupEnd(events, i) {
 }
 // 召喚のあとに、1体ずつ「能力の表示 → 強化 → 能力付与」が交互に起きる(例: 3体召喚 → 1体ごとに強化と付与)場合は、見せる順を
 // 「(能力の表示)→ 全員に強化 → (能力の表示)→ 全員に能力付与」に並べ替える。同じ能力の表示は、1回にまとめる
-// 【必殺】の追加ダメージがあるとき、スキルのダメージの直前に、必殺の演出の前半(黒紫の球 → 鎌 → 白い雲)を挟む。後半(閃光・破片・光の筋)は、そのあとのダメージの再生と一緒に出る
+// 【必殺】の追加ダメージがあるとき、スキルのダメージを再生したあと、必殺のダメージの直前に、必殺の演出の前半(黒紫の球 → 鎌 → 白い雲)を挟む。後半(閃光・破片・光の筋)は、そのあとのダメージの再生と一緒に出る
 // 倒れた相手の破壊・消滅の演出は、その相手に最後にダメージが入った直後に出す。間に別のダメージ・能力の表示がはさまると、
 // 「HPが0のまま、しばらく待ってから破壊の演出が出る」「破壊が別のタイミングで出直す」ように見えるため(盤面の状態は、ダメージの時点のものを使う)
 // 同じ出来事(証拠アミュレットのアクトなど)に反応して、複数のユニットが入れ替わるとき: 「能力の表示 → 入れ替え → 強化」が1体ずつ続くのを、
@@ -1628,22 +1628,28 @@ function pullDestroy(evs) {
   return res
 }
 function insertFinisher(evs) {
+  // 【必殺】は、スキルの攻撃(ダメージ)の演出を1回見せたあとに再生する: スキルのダメージ → 必殺の前半(黒紫の球・鎌・白い雲) → 必殺の後半と数字。
+  // 出来事の並びでは、必殺のダメージがスキルのダメージより先にあるので、同じ攻撃元の連続したダメージの中で、必殺を後ろへ回す。
+  // 盤面(HP)は、まとまりの最後の状態を、並べ替えた全部に使う(必殺ぶんのHPが、スキルのダメージの時点で先に減る。必殺の数字・演出は、あとから出る)
   const out = []
-  const done = new Set()
-  for (let i = 0; i < evs.length; i++) {
+  let i = 0
+  while (i < evs.length) {
     const e = evs[i]
-    if (e.type === 'damage' && e.means === '必殺' && !done.has(i)) {
-      let s = i
-      while (s > 0 && evs[s - 1].type === 'damage' && evs[s - 1].src === e.src) s--
-      // この必殺のまとまり(同じ攻撃元の連続したダメージ)の、必殺を受ける相手ぶんを、先頭の前に挟む
-      let t = s
-      while (t < evs.length && evs[t].type === 'damage' && evs[t].src === e.src) { if (evs[t].means === '必殺') done.add(t); t++ }
-      const tgts = [...new Set(evs.slice(s, t).filter((x) => x.means === '必殺').map((x) => x.target))]
-      const at = out.length - (i - s)
-      const base = at > 0 ? out[at - 1] : evs[s]
-      out.splice(at, 0, ...tgts.map((target) => ({ type: 'finisher', target, units: base.units, logLen: base.logLen, mp: base.mp, ep: base.ep, amount: evs.slice(s, t).filter((x) => x.means === '必殺' && x.target === target).reduce((a, x) => a + x.amount, 0), hasMain: evs.slice(s, t).some((x) => x.means !== '必殺' && x.target === target) })))
-    }
-    out.push(e)
+    if (e.type !== 'damage') { out.push(e); i++; continue }
+    let t = i
+    while (t < evs.length && evs[t].type === 'damage' && evs[t].src === e.src) t++
+    const run = evs.slice(i, t)
+    const fins = run.filter((x) => x.means === '必殺')
+    if (!fins.length) { out.push(...run); i = t; continue }
+    const last = run[run.length - 1]
+    const mains = run.filter((x) => x.means !== '必殺')
+    const snap = (x) => ({ ...x, units: last.units, logLen: last.logLen, mp: last.mp, ep: last.ep })
+    out.push(...mains.map(snap))
+    const base = last
+    const tgts = [...new Set(fins.map((x) => x.target))]
+    out.push(...tgts.map((target) => ({ type: 'finisher', target, units: base.units, logLen: base.logLen, mp: base.mp, ep: base.ep, amount: fins.filter((x) => x.target === target).reduce((a, x) => a + x.amount, 0), hasMain: mains.some((x) => x.target === target) })))
+    out.push(...fins.map(snap))
+    i = t
   }
   return out
 }
@@ -2055,7 +2061,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const gE = groupEnd(play.events, play.i); const nx = play.events[gE + 1]; const pv = play.events[play.i - 1]
     const repeatFlag = afterAbility && pv.flag && pv.uid && nx && nx.type === 'ability' && nx.flag && nx.uid === pv.uid // 同じ能力が続けて働くとき(マーズの【常時】3回)は、強化の終わりを待たず、次の回を約0.16秒後に重ねる(動画)
     const toSwap = grp[0].type === 'ability' && nx && nx.type === 'swap' // 能力の表示(緑旗が光る)のすぐあとの入れ替えは、待たずにすぐ流す(11/30)
-    const t = setTimeout(() => setPlay((p) => (p ? { ...p, i: groupEnd(p.events, p.i) + 1 } : p)), toSwap ? 0 : repeatFlag ? Math.round(REPEAT_FLAG_MS * mult) : light ? Math.round(full * ratio) : afterAbility && ratio !== LIGHT_RATIO ? Math.round(full * ratio) : seqHit ? Math.round(SEQ_HIT_MS * mult) : dmgOnly && skillHit && overlapOn ? Math.round(full * HIT_RATIO) : full)
+    const t = setTimeout(() => setPlay((p) => (p ? { ...p, i: groupEnd(p.events, p.i) + 1 } : p)), toSwap ? 0 : repeatFlag ? Math.round(REPEAT_FLAG_MS * mult) : light ? Math.round(full * ratio) : afterAbility && ratio !== LIGHT_RATIO ? Math.round(full * ratio) : seqHit ? Math.round(SEQ_HIT_MS * mult) : dmgOnly && skillHit && overlapOn && !(nx && nx.type === 'finisher') ? Math.round(full * HIT_RATIO) : full)
     return () => clearTimeout(t)
   }, [play, mult, logOpen, intro, startFx])
 
