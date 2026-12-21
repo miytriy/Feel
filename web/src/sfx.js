@@ -464,7 +464,7 @@ export const HEAVY_DAMAGE = 500
 export const isHeavyHit = (e) => e.type === 'damage' && !e.noNum && e.means !== '必殺' && e.dmgType !== 'finisher' && (e.dmgType || 'physical') === 'physical' && e.amount >= HEAVY_DAMAGE
 export function sfxForEvents(grp) {
   if (!grp || !grp.length) return
-  const dmg = grp.filter((e) => e.type === 'damage' && !e.noNum)
+  const dmg = grp.filter((e) => e.type === 'damage' && (!e.noNum || e.means !== '必殺')) // 必殺で破壊される相手へのスキルのダメージ(数字は出さない)も、ふつうの攻撃音は鳴らす。必殺ぶんの音は、必殺の前半の出来事で鳴る
   const seen = new Set()
   const once = (k, d = 0, a) => { if (!seen.has(k)) { seen.add(k); sfx(k, d, a) } }
   dmg.slice(0, 4).forEach((e, i) => {

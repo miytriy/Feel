@@ -1643,9 +1643,20 @@ function insertFinisher(evs) {
     if (!fins.length) { out.push(...run); i = t; continue }
     const last = run[run.length - 1]
     const mains = run.filter((x) => x.means !== '必殺')
-    const snap = (x) => ({ ...x, units: last.units, logLen: last.logLen, mp: last.mp, ep: last.ep })
-    out.push(...mains.map(snap))
-    const base = last
+    const snap = (x, units = last.units) => ({ ...x, units, logLen: last.logLen, mp: last.mp, ep: last.ep })
+    // スキルのダメージを見せている間は、必殺はまだ働いていない: 必殺を受ける相手のHPは「スキルのダメージだけ」を受けた状態にする。
+    // (必殺の前のHP = 必殺の直後のHP + 必殺のダメージ。そこからスキルのダメージを引く。必殺のあとは、まとまりの最後の状態に進む)
+    const sumTo = (arr, tg) => arr.filter((x) => x.target === tg).reduce((a, x) => a + (x.amount || 0), 0)
+    let unitsS = last.units
+    for (const tg of new Set(fins.map((x) => x.target))) {
+      const f0 = fins.find((x) => x.target === tg)
+      const uF = f0.units && f0.units[tg]; const uL = last.units && last.units[tg]
+      if (!uF || !uL) continue
+      const hpS = Math.max(0, Math.min(uL.maxHp ?? Infinity, uF.hp + sumTo(fins, tg) - sumTo(mains, tg)))
+      unitsS = { ...unitsS, [tg]: { ...uL, hp: hpS, alive: hpS > 0 ? true : uL.alive } }
+    }
+    out.push(...mains.map((x) => snap(x, unitsS)))
+    const base = { ...last, units: unitsS } // 必殺の前半(球・鎌・雲)のあいだも、まだHPは減らさない(減るのは、後半の閃光とともに)
     const tgts = [...new Set(fins.map((x) => x.target))]
     out.push(...tgts.map((target) => ({ type: 'finisher', target, units: base.units, logLen: base.logLen, mp: base.mp, ep: base.ep, amount: fins.filter((x) => x.target === target).reduce((a, x) => a + x.amount, 0), hasMain: mains.some((x) => x.target === target) })))
     out.push(...fins.map(snap))
