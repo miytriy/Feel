@@ -69,26 +69,26 @@ export default function MagicHitFx({ srcUid, heavy = false }) {
     body = (
       <div aria-hidden="true" data-testid="fx-magic" style={{ position: 'fixed', left: 0, top: 0, width: 0, height: 0, pointerEvents: 'none', zIndex: 61 }}>
         <Img src="mg_dome" w={cw * 1.5} x={sx} y={sy} anim="feel-mg" ms={170} delay={0} vars={{ '--s0': 0.85, '--s1': 1.08, '--o': 0.95 }} />
-        <Disc src="mg_ring" w={cw * 3.4} x={sx} y={sy + cw * 0.1} rot={rot} ky={0.42} ms={RING_MS} delay={40} vars={{ '--s0': 0.5, '--s1': 1.05, '--o': 1, '--r0': '0deg', '--r1': '14deg' }} />
-        <Disc src="mg_rim" w={cw * 3.4} x={sx} y={sy + cw * 0.1} rot={rot} ky={0.42} ms={RING_MS} delay={40} vars={{ '--s0': 0.5, '--s1': 1.05, '--o': 0.9, '--r0': '0deg', '--r1': '-70deg' }} />
-        <Disc src="mg_runeorbs" w={cw * 3.4} x={sx} y={sy + cw * 0.1} rot={rot} ky={0.42} ms={RING_MS - 40} delay={80} vars={{ '--s0': 0.6, '--s1': 1.05, '--o': 0.95, '--r0': '0deg', '--r1': '14deg' }} />
-        <Img src="mg_orb" w={cw * 1.9} x={sx} y={sy} anim="feel-mg" ms={300} delay={50} vars={{ '--s0': 0.4, '--s1': 1.1, '--o': 1 }} />
-        <Img src="mg_beam" w={cw * 1.3} h={L} x={sx} y={sy} anim="feel-mg-beam" ms={360} delay={B0 - 115} vars={{ '--rot': `${rot}rad`, transformOrigin: '50% 0' }} />
+        <Disc src="mg_ring" w={cw * 2.4} x={sx} y={sy + cw * 0.08} rot={rot} ky={0.42} ms={RING_MS} delay={40} vars={{ '--s0': 0.5, '--s1': 1.05, '--o': 1, '--r0': '0deg', '--r1': '14deg' }} />
+        <Disc src="mg_rim" w={cw * 2.4} x={sx} y={sy + cw * 0.08} rot={rot} ky={0.42} ms={RING_MS} delay={40} vars={{ '--s0': 0.5, '--s1': 1.05, '--o': 0.9, '--r0': '0deg', '--r1': '-70deg' }} />
+        <Disc src="mg_runeorbs" w={cw * 2.4} x={sx} y={sy + cw * 0.08} rot={rot} ky={0.42} ms={RING_MS - 40} delay={80} vars={{ '--s0': 0.6, '--s1': 1.05, '--o': 0.95, '--r0': '0deg', '--r1': '14deg' }} />
+        <Img src="mg_orb" w={cw * 1.5} x={sx} y={sy} anim="feel-mg" ms={300} delay={50} vars={{ '--s0': 0.4, '--s1': 1.1, '--o': 1 }} />
+        <Img src="mg_beam" w={cw * 1.0} h={L} x={sx} y={sy} anim="feel-mg-beam" ms={360} delay={B0 - 115} vars={{ '--rot': `${rot}rad`, transformOrigin: '50% 0' }} />
         {[0, 1, 2, 3, 4, 5].map((n) => {
           const ph = Math.PI / 2 + n * Math.PI / 3, c = Math.cos(rot), sn = Math.sin(rot), KY = 0.42
-          const toScr = (u, v) => [sx + u * c - v * KY * sn, sy + cw * 0.1 + u * sn + v * KY * c] // 魔法陣の面(円)の座標 → 画面(相手のほうへ傾けた楕円)
-          const rv = cw * 1.45
+          const toScr = (u, v) => [sx + u * c - v * KY * sn, sy + cw * 0.08 + u * sn + v * KY * c] // 魔法陣の面(円)の座標 → 画面(相手のほうへ傾けた楕円)
+          const rv = cw * 1.02
           const P = toScr(rv * Math.cos(ph), rv * Math.sin(ph))
           const spread = [[-0.3, -0.2], [0.3, -0.25], [-0.4, 0.15], [0.4, 0.2], [-0.15, 0.3], [0.15, -0.35]][n]
           const Q = [tx + spread[0] * cw, ty + spread[1] * cw]
           const d = 30 + n * 14
-          return <Drop key={n} w={cw * 1.35} P={P} Q={Q} C={[sx, sy + cw * 0.1]} amp={cw * (0.8 + (n % 3) * 0.2)} ms={B0 + 40 - d} delay={d} />
+          return <Drop key={n} w={cw * 1.0} P={P} Q={Q} C={[sx, sy + cw * 0.08]} amp={cw * (0.55 + (n % 3) * 0.15)} ms={B0 + 40 - d} delay={d} />
         })}
-        <Img src="mg_glint" w={cw * 2.6} x={tx} y={ty} anim="feel-mg" ms={320} delay={B0 - 70} vars={{ '--s0': 0.45, '--s1': 1.12, '--o': 1 }} />
-        <Img src="mg_burst" w={cw * 4.6 * k} x={tx} y={ty} anim="feel-mg" ms={540} delay={B0} vars={{ '--s0': 0.4, '--s1': 1.15, '--o': 1 }} />
-        {heavy && <Img src="mg_burst" w={cw * 5.8} x={tx} y={ty} anim="feel-mg" ms={560} delay={B0 + 25} vars={{ '--s0': 0.4, '--s1': 1.1, '--o': 0.8, '--r0': '11deg', '--r1': '17deg' }} />}
-        <Img src="mg_smoke" w={cw * 4.6 * k} x={tx} y={ty} anim="feel-mg" ms={720} delay={B0 + 90} vars={{ '--s0': 0.6, '--s1': 1.12, '--o': 0.92, '--r0': '0deg', '--r1': '24deg' }} />
-        <Img src="mg_arcs" w={cw * 4.0 * k} x={tx} y={ty} anim="feel-mg" ms={680} delay={B0 + 50} vars={{ '--s0': 0.8, '--s1': 1.06, '--o': 0.25, '--r0': '0deg', '--r1': heavy ? '110deg' : '70deg' }} />
+        <Img src="mg_glint" w={cw * 2.0} x={tx} y={ty} anim="feel-mg" ms={320} delay={B0 - 70} vars={{ '--s0': 0.45, '--s1': 1.12, '--o': 1 }} />
+        <Img src="mg_burst" w={cw * 3.5 * k} x={tx} y={ty} anim="feel-mg" ms={540} delay={B0} vars={{ '--s0': 0.4, '--s1': 1.15, '--o': 1 }} />
+        {heavy && <Img src="mg_burst" w={cw * 4.5} x={tx} y={ty} anim="feel-mg" ms={560} delay={B0 + 25} vars={{ '--s0': 0.4, '--s1': 1.1, '--o': 0.8, '--r0': '11deg', '--r1': '17deg' }} />}
+        <Img src="mg_smoke" w={cw * 3.5 * k} x={tx} y={ty} anim="feel-mg" ms={720} delay={B0 + 90} vars={{ '--s0': 0.6, '--s1': 1.12, '--o': 0.92, '--r0': '0deg', '--r1': '24deg' }} />
+        <Img src="mg_arcs" w={cw * 3.1 * k} x={tx} y={ty} anim="feel-mg" ms={680} delay={B0 + 50} vars={{ '--s0': 0.8, '--s1': 1.06, '--o': 0.25, '--r0': '0deg', '--r1': heavy ? '110deg' : '70deg' }} />
       </div>
     )
   }
