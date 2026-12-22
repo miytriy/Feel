@@ -325,19 +325,72 @@ def save_rect(name, L, w, h):
     im = Image.fromarray((np.dstack([rgb, a]) * 255).astype(np.uint8), 'RGBA').resize((w, h), Image.LANCZOS)
     im.save(os.path.join(OUT, name + '.webp'), 'WEBP', quality=92, method=6, exact=True); print(name, os.path.getsize(os.path.join(OUT, name + '.webp')) // 1024, 'KB')
 
-def mg_ring():  # 魔法陣(上から見た円。表示のとき、縦に潰して楕円にする): 二重の輪・細かい目盛り・放射線・中央の光
+def _line(d, wd):  # 細い線(距離dの、なだらかな山)
+    return np.exp(-(d / wd) ** 2)
+
+def _seg(ax, ay, bx, by, wd):  # 線分までの距離から作る細い線
+    px, py = X - ax, Y - ay; vx, vy = bx - ax, by - ay
+    t = np.clip((px * vx + py * vy) / (vx * vx + vy * vy), 0, 1)
+    return _line(np.hypot(px - t * vx, py - t * vy), wd)
+
+def mg_ring():  # 魔法陣(上から見た円。表示のとき、相手のほうへ向けて楕円につぶす): 細い二重の輪・六芒星・六つの頂点の小円・目盛り・文様の弧。線は細く、ほのかな光をまとう
     L = np.zeros((N, N, 3), np.float32)
-    for rad, wd, br in [(0.93, 0.022, 1.0), (0.86, 0.012, 0.6), (0.70, 0.016, 0.8), (0.46, 0.010, 0.5)]:
-        L += (np.exp(-((R - rad) / wd) ** 2) * br)[..., None] * LAV
-    L += (np.exp(-((R - 0.93) / 0.05) ** 2) * 0.35)[..., None] * VIO
-    tick = (0.5 + 0.5 * np.cos(TH * 72)) ** 6 * smooth(0.70, 0.71, R) * smooth(0.86, 0.85, R)  # 輪の間の目盛り
-    L += (tick * 0.8)[..., None] * LAV
-    rune = (0.5 + 0.5 * np.cos(TH * 9 + 3 * np.cos(TH * 5))) ** 3 * smooth(0.46, 0.47, R) * smooth(0.69, 0.68, R) * (0.5 + 0.5 * fbm(10, 3, 301))
-    L += (rune * 0.55)[..., None] * LAV
-    spoke = (0.5 + 0.5 * np.cos(TH * 12)) ** 40 * smooth(0.0, 0.1, R) * smooth(0.7, 0.62, R)
-    L += (spoke * 0.5)[..., None] * VIO
-    L += (np.exp(-(R / 0.2) ** 2) * 0.9 + np.exp(-(R / 0.5) ** 2) * 0.22)[..., None] * WHT
+    CY = col(196, 232, 255)
+    for rad, wd, br in [(0.94, 0.0055, 1.0), (0.89, 0.0035, 0.7), (0.74, 0.0045, 0.8), (0.52, 0.0035, 0.6), (0.20, 0.0035, 0.6)]:
+        L += (_line(R - rad, wd) * br)[..., None] * LAV
+    L += (_line(R - 0.915, 0.05) * 0.2)[..., None] * VIO
+    tick = (0.5 + 0.5 * np.cos(TH * 90)) ** 10 * smooth(0.89, 0.895, R) * smooth(0.94, 0.935, R)  # 二重の輪の間の細かい目盛り
+    L += (tick * 0.75)[..., None] * LAV
+    ang = [np.pi / 2 + k * np.pi / 3 for k in range(6)]  # 六芒星
+    V = [(0.74 * np.cos(a_), 0.74 * np.sin(a_)) for a_ in ang]
+    star = np.zeros((N, N), np.float32)
+    for k in range(6):
+        ax, ay = V[k]; bx, by = V[(k + 2) % 6]; star = np.maximum(star, _seg(ax, ay, bx, by, 0.0035))
+    L += (star * 0.75)[..., None] * CY
+    for ax, ay in V:  # 頂点の小さな円
+        L += (_line(np.hypot(X - ax, Y - ay) - 0.07, 0.004) * 0.8)[..., None] * LAV
+    rune = (0.5 + 0.5 * np.cos(TH * 14 + 4 * np.cos(TH * 5))) ** 4 * smooth(0.54, 0.56, R) * smooth(0.72, 0.70, R) * (0.4 + 0.6 * fbm(12, 3, 301))  # 輪の間の文様(細い弧の連なり)
+    L += (rune * 0.5)[..., None] * CY
+    spoke = (0.5 + 0.5 * np.cos(TH * 6 + 0.5)) ** 80 * smooth(0.08, 0.2, R) * smooth(0.5, 0.45, R)
+    L += (spoke * 0.55)[..., None] * LAV
+    L += (np.exp(-(R / 0.16) ** 2) * 0.55 + np.exp(-(R / 0.5) ** 2) * 0.12)[..., None] * WHT
+    L += (smooth(1.0, 0.35, R) * 0.07)[..., None] * VIO  # 面のほのかな色
     save('mg_ring', L)
+
+def mg_rim():  # 魔法陣の外縁で回る明るい太めの輪(にじむ光の帯。部分的に明るい)。動画の輪は、動きのぶん太くにじむ
+    L = np.zeros((N, N, 3), np.float32)
+    seg = 0.45 + 0.55 * (0.5 + 0.5 * np.cos(TH * 2 + 1.0)) ** 2
+    L += (_line(R - 0.94, 0.02) * seg * 1.0)[..., None] * LAV
+    L += (_line(R - 0.94, 0.07) * seg * 0.45)[..., None] * VIO
+    L += (_line(R - 0.9, 0.012) * (0.5 + 0.5 * np.cos(TH * 3 + 2)) ** 3 * 0.8)[..., None] * WHT
+    L *= smooth(1.0, 0.9, R)[..., None]  # 画像の端で切れないように
+    save('mg_rim', L)
+
+def mg_petals():  # 魔法陣のまわりを飛ぶ、青紫の細い雫(花びら)8枚。先がとがって、円周の向きに曲がる
+    L = np.zeros((N, N, 3), np.float32)
+    BL = col(120, 130, 255)
+    for k in range(8):
+        a0 = k * 2 * np.pi / 8 + mrng.uniform(-0.15, 0.15); r0 = mrng.uniform(0.62, 0.82); ln = mrng.uniform(0.2, 0.32)
+        u = np.angle(np.exp(1j * (TH - a0))) / ln  # 円周に沿った位置(-1〜1)
+        wdt = 0.03 * np.clip(1 - np.abs(u + 0.25), 0, 1) ** 0.8 + 0.004
+        petal = np.exp(-((R - r0 - 0.04 * u * u) / wdt) ** 2) * (np.abs(u) < 1) * np.clip(1 - np.abs(u), 0, 1) ** 0.5
+        L += (petal * 1.1)[..., None] * BL + (petal * 0.5)[..., None] * WHT
+    save('mg_petals', L)
+
+def mg_runeorbs():  # 魔法陣の中の、六つの丸い光の玉(縁が明るく、中はやわらかい紫)
+    L = np.zeros((N, N, 3), np.float32)
+    for k in range(6):
+        a_ = np.pi / 2 + k * np.pi / 3; ax, ay = 0.74 * np.cos(a_), 0.74 * np.sin(a_)
+        d = np.hypot(X - ax, Y - ay)
+        L += (np.exp(-(d / 0.07) ** 2) * 0.9 + _line(d - 0.07, 0.012) * 0.8 + np.exp(-(d / 0.17) ** 2) * 0.35)[..., None] * (LAV if k % 2 else VIO)
+        L += (np.exp(-(d / 0.025) ** 2))[..., None] * WHT
+    save('mg_runeorbs', L)
+
+def mg_lead():  # 飛んでいく光の玉(白い芯・紫の球・明るい縁・短い尾はアニメ側)
+    d = R / 0.5
+    L = (np.exp(-(R / 0.09) ** 2) * 1.7)[..., None] * WHT + (smooth(0.5, 0.0, R) * 0.7)[..., None] * VIO
+    L += (_line(R - 0.3, 0.035) * 0.9)[..., None] * LAV + (np.exp(-(R / 0.5) ** 2) * 0.35)[..., None] * VIO
+    save('mg_lead', L)
 
 def mg_orb():  # 発動側の光の玉(白い芯・紫の暈・短い光条)
     fib = polar_noise(360, 40, 40, (0.7, 2.5), 311)
@@ -417,7 +470,7 @@ def mg_dome():  # 発動の直前: 発動側に出る、白くにごった半透
     save('mg_dome', L)
 
 def magic():
-    mg_dome(); mg_ring(); mg_orb(); mg_beam(); mg_glint(); mg_burst(); mg_smoke(); mg_arcs()
+    mg_dome(); mg_ring(); mg_rim(); mg_petals(); mg_runeorbs(); mg_lead(); mg_orb(); mg_beam(); mg_glint(); mg_burst(); mg_smoke(); mg_arcs()
 
 if __name__ == '__main__':
     import sys
