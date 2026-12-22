@@ -2582,9 +2582,10 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     // 軽い演出は、次の演出へ進んでも、本来の長さまで続ける(続いている間は、その演出の tick のまま = 途中から始め直さない)
     let f = fxFor(u.uid); let tk = play ? play.i : 0; let rl = roleFor(u.uid)
     const now = Date.now()
-    if (f && LINGER_MS[f.kind] && !f.die) lingerRef.current[u.uid] = { fx: f, tick: tk, role: rl, until: now + LINGER_MS[f.kind] } // 続いているあいだは、その演出の tick と役(相手/発動側)のまま = 途中から始め直さず、途中でも消えない
+    if (f && LINGER_MS[f.kind] && !f.die) lingerRef.current[u.uid] = { fx: f, tick: tk, role: rl, ev: play ? play.events : null, until: now + LINGER_MS[f.kind] } // 続いているあいだは、その演出の tick と役(相手/発動側)のまま = 途中から始め直さず、途中でも消えない
     else if (f) delete lingerRef.current[u.uid]
-    else { const L = lingerRef.current[u.uid]; if (L && L.until > now && u.alive) { f = L.fx; tk = L.tick; rl = L.role } else if (L) delete lingerRef.current[u.uid] }
+    // 別の再生(次の行動)に入ったら、前の演出は続けない(tick の番号が重なって、前の演出が流れ直すため)
+    else { const L = lingerRef.current[u.uid]; if (L && L.until > now && u.alive && (!play || L.ev === play.events)) { f = L.fx; tk = L.tick; rl = L.role } else if (L) delete lingerRef.current[u.uid] }
     return (
     <UnitCard
       key={u.uid}
