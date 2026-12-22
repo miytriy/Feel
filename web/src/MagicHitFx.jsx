@@ -17,10 +17,33 @@ const Disc = ({ src, w, x, y, rot, ky, ms, delay, anim = 'feel-mg-disc', vars })
     <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', willChange: 'transform, opacity', opacity: 0, animation: `${anim} ${ms}ms linear ${delay}ms both`, ...vars }} />
   </span>
 )
-// 魔法陣の六つの点から飛び出す雫(玉): 点 → 外へ回り込む → 相手へ。尾を引いて、相手に着くころ(爆発)に消える
-const Drop = ({ w, p0, pm, p1, a0, am, a1, ms, delay }) => (
-  <img src="/fx/mg_drop.webp" alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: 0, top: 0, width: w, height: w, willChange: 'transform, opacity', opacity: 0, pointerEvents: 'none', '--x0': `${p0[0]}px`, '--y0': `${p0[1]}px`, '--xm': `${pm[0]}px`, '--ym': `${pm[1]}px`, '--x1': `${p1[0]}px`, '--y1': `${p1[1]}px`, '--a0': `${a0}rad`, '--am': `${am}rad`, '--a1': `${a1}rad`, animation: `feel-mg-drop ${ms}ms linear ${delay}ms both` }} />
-)
+// 魔法陣の六つの点から飛び出す雫(玉): 点 → 外へ大きく回り込む → 相手へ。進む向きに尾がのび、あとに残像(長く曲がる尾)を引いて、相手に着くころ(爆発)に消える。
+// 道すじは、点ごとに、9点の細かい動きを JS で作って、その場で @keyframes にする(transform と opacity だけ)
+let dropSeq = 0
+const dropKeyframes = (id, P, Q, C, amp) => {
+  const o = [P[0] - C[0], P[1] - C[1]]; const ol = Math.hypot(o[0], o[1]) || 1; const ou = [o[0] / ol, o[1] / ol], tg = [-ou[1], ou[0]]
+  const at = (t) => { const e = Math.pow(t, 1.35); const sw = Math.sin(Math.PI * Math.min(1, t * 1.05)); return [P[0] + (Q[0] - P[0]) * e + (ou[0] * 0.9 + tg[0] * 0.7) * amp * sw, P[1] + (Q[1] - P[1]) * e + (ou[1] * 0.9 + tg[1] * 0.7) * amp * sw] }
+  const N = 9; let out = ''
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, p = at(t), p2 = at(Math.min(1, t + 0.04)), p1 = at(Math.max(0, t - 0.04))
+    const ang = Math.atan2(p2[1] - p1[1], p2[0] - p1[0])
+    const op = t < 0.1 ? t / 0.1 : t > 0.86 ? Math.max(0, (1 - t) / 0.14) : 1
+    out += `${(t * 100).toFixed(1)}% { opacity: ${op.toFixed(2)}; transform: translate(-50%, -50%) translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px) rotate(${ang.toFixed(3)}rad) scale(${(0.7 + 1.7 * t).toFixed(2)}, ${(0.85 - 0.3 * t).toFixed(2)}); } `
+  }
+  return `@keyframes ${id} { ${out} }`
+}
+const Drop = ({ w, P, Q, C, amp, ms, delay }) => {
+  const id = useRef(`feel-mgd-${++dropSeq}`).current
+  const css = dropKeyframes(id, P, Q, C, amp)
+  return (
+    <>
+      <style>{css}</style>
+      {[[0, 1], [16, 0.5], [32, 0.3], [48, 0.16]].map(([lag, op], n) => ( // 残像(尾)
+        <span key={n} style={{ opacity: op }}><img src="/fx/mg_drop.webp" alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: 0, top: 0, width: w, height: w, willChange: 'transform, opacity', opacity: 0, pointerEvents: 'none', animation: `${id} ${ms}ms linear ${delay + lag}ms both` }} /></span>
+      ))}
+    </>
+  )
+}
 
 export default function MagicHitFx({ srcUid, heavy = false }) {
   const ref = useRef(null)
@@ -55,12 +78,11 @@ export default function MagicHitFx({ srcUid, heavy = false }) {
           const ph = Math.PI / 2 + n * Math.PI / 3, c = Math.cos(rot), sn = Math.sin(rot), KY = 0.42
           const toScr = (u, v) => [sx + u * c - v * KY * sn, sy + cw * 0.1 + u * sn + v * KY * c] // 魔法陣の面(円)の座標 → 画面(相手のほうへ傾けた楕円)
           const rv = cw * 1.45
-          const p0 = toScr(rv * Math.cos(ph), rv * Math.sin(ph))
-          const pm = toScr(rv * 1.55 * Math.cos(ph) - rv * 0.55 * Math.sin(ph), rv * 1.55 * Math.sin(ph) + rv * 0.55 * Math.cos(ph)) // 外へふくらみながら反時計まわりに回り込む
+          const P = toScr(rv * Math.cos(ph), rv * Math.sin(ph))
           const spread = [[-0.3, -0.2], [0.3, -0.25], [-0.4, 0.15], [0.4, 0.2], [-0.15, 0.3], [0.15, -0.35]][n]
-          const p1 = [tx + spread[0] * cw, ty + spread[1] * cw]
+          const Q = [tx + spread[0] * cw, ty + spread[1] * cw]
           const d = 30 + n * 14
-          return <Drop key={n} w={cw * 1.35} p0={p0} pm={pm} p1={p1} a0={Math.atan2(pm[1] - p0[1], pm[0] - p0[0])} am={Math.atan2(p1[1] - p0[1], p1[0] - p0[0])} a1={Math.atan2(p1[1] - pm[1], p1[0] - pm[0])} ms={B0 + 30 - d} delay={d} />
+          return <Drop key={n} w={cw * 1.35} P={P} Q={Q} C={[sx, sy + cw * 0.1]} amp={cw * (0.8 + (n % 3) * 0.2)} ms={B0 + 40 - d} delay={d} />
         })}
         <Img src="mg_glint" w={cw * 2.6} x={tx} y={ty} anim="feel-mg" ms={320} delay={B0 - 70} vars={{ '--s0': 0.45, '--s1': 1.12, '--o': 1 }} />
         <Img src="mg_burst" w={cw * 4.6 * k} x={tx} y={ty} anim="feel-mg" ms={540} delay={B0} vars={{ '--s0': 0.4, '--s1': 1.15, '--o': 1 }} />
