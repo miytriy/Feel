@@ -238,8 +238,8 @@ const HIT_HEAVY_DELAY = Math.max(0, 0.570 - VIDEO_AUDIO_LAG - 0.06)
 const SUMMON_GENERIC_DELAY = Math.max(0, 0.345 - VIDEO_AUDIO_LAG - 0.03)
 let lastFin = 0
 const FIN_LEAD = 0.30 // 前半の長さ0.44秒 − ドゥンの山までの0.14秒(録音は、山の約0.14秒前から始まる)
-const MAGIC_DELAY = 0 // 魔法の録音の山(約0.21秒)と、爆発(約0.2秒)
-const MAGIC_HEAVY_DELAY = 0.02 // 500以上の録音の山は約0.19秒
+const MAGIC_DELAY = 0 // 録音は動画の0.36秒から(動画の音の遅れ約0.36秒と打ち消し合う)。山(約0.37秒)は、爆発(約0.28秒)のあと
+const MAGIC_HEAVY_DELAY = 0 // 500以上の録音の山は約0.26秒(爆発は約0.21秒)
 const SOUNDS = {
   swing: (t) => { noise(t, { dur: 0.16, vol: 0.22, f: 500, to: 3200, q: 0.8, a: 0.02 }); tone(t, { f: 300, to: 700, type: 'triangle', dur: 0.14, vol: 0.05 }) }, // 攻撃の宣言: ヒュッ
   hitSynth: (t, p = 1) => { tone(t, { f: 190, to: 55, dur: 0.14, vol: 0.5 * p }); noise(t, { dur: 0.07, vol: 0.32 * p, type: 'highpass', f: 1600, q: 0.7 }); noise(t, { dur: 0.1, vol: 0.2 * p, f: 700, q: 0.9 }) }, // 物理: ドスッ(録音が読めないときの合成)

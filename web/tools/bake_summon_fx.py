@@ -327,7 +327,7 @@ def save_rect(name, L, w, h):
 
 def mg_ring():  # 魔法陣(上から見た円。表示のとき、縦に潰して楕円にする): 二重の輪・細かい目盛り・放射線・中央の光
     L = np.zeros((N, N, 3), np.float32)
-    for rad, wd, br in [(0.93, 0.010, 1.0), (0.86, 0.006, 0.7), (0.70, 0.008, 0.9), (0.46, 0.005, 0.6)]:
+    for rad, wd, br in [(0.93, 0.022, 1.0), (0.86, 0.012, 0.6), (0.70, 0.016, 0.8), (0.46, 0.010, 0.5)]:
         L += (np.exp(-((R - rad) / wd) ** 2) * br)[..., None] * LAV
     L += (np.exp(-((R - 0.93) / 0.05) ** 2) * 0.35)[..., None] * VIO
     tick = (0.5 + 0.5 * np.cos(TH * 72)) ** 6 * smooth(0.70, 0.71, R) * smooth(0.86, 0.85, R)  # 輪の間の目盛り
@@ -351,10 +351,10 @@ def mg_beam():  # 光の柱(縦長。太い芯とやわらかい暈、縦の細�
     gx = (np.mgrid[0:H, 0:W][1].astype(np.float32) - (W - 1) / 2) / (W / 2)
     gy = np.mgrid[0:H, 0:W][0].astype(np.float32) / (H - 1)
     stripe = zoom(mrng.random((1, 40)).astype(np.float32), (H, W / 40), order=1)[:H, :W]; stripe = gaussian_filter(stripe, (60, 1.2)); stripe = (stripe - stripe.min()) / (stripe.max() - stripe.min())
-    core = np.exp(-(gx / 0.13) ** 2); halo = np.exp(-(gx / 0.45) ** 2)
-    L = core[..., None] * WHT * (0.9 + 0.2 * stripe[..., None]) + halo[..., None] * VIO * 0.55 + (np.exp(-(gx / 0.8) ** 2) * 0.18)[..., None] * DEEP
+    core = np.exp(-(gx / 0.3) ** 2); halo = np.exp(-(gx / 0.75) ** 2)
+    L = core[..., None] * LAV * (0.8 + 0.25 * stripe[..., None]) + halo[..., None] * VIO * 0.5 + (np.exp(-(gx / 0.8) ** 2) * 0.18)[..., None] * DEEP
     L *= (0.55 + 0.45 * smooth(0, 0.25, gy))[..., None]  # 発動側のほうが明るい(y=0が発動側)
-    L *= (smooth(0.0, 0.03, gy) * smooth(1.0, 0.94, gy))[..., None]
+    L *= (smooth(0.0, 0.03, gy) * smooth(1.0, 0.94, gy) * smooth(1.0, 0.55, np.abs(gx)))[..., None]
     save_rect('mg_beam', L, 128, 512)
 
 def mg_glint():  # 当たる直前: 相手の上に、濃い紫の暈と四方へ伸びる白い星
@@ -366,45 +366,58 @@ def mg_glint():  # 当たる直前: 相手の上に、濃い紫の暈と四方�
     L += ((np.exp(-(R / 0.07) ** 2) * 1.8 + cross * 0.9 + d1)[..., None]) * WHT
     save('mg_glint', L)
 
-def mg_burst():  # 爆発: 白い芯・数十本の細長い光条(長短)・十字の光・淡い紫の暈
+def mg_burst():  # 爆発: 青白い芯・細かい無数の光条(長短)・幅広い淡い光の束・大きな紫の暈。輪の線は使わない(光の塊が主役)
     L = np.zeros((N, N, 3), np.float32)
-    for i in range(96):
-        a0 = mrng.uniform(-np.pi, np.pi); wd = mrng.uniform(0.0025, 0.012); ln = mrng.uniform(0.35, 1.0); br = mrng.uniform(0.45, 1.0)
+    ICE = col(232, 238, 255)
+    for i in range(190):
+        a0 = mrng.uniform(-np.pi, np.pi); wd = mrng.uniform(0.0018, 0.008); ln = mrng.uniform(0.3, 1.0); br = mrng.uniform(0.35, 1.0)
         d = np.angle(np.exp(1j * (TH - a0)))
-        line = np.exp(-(d / wd) ** 2) * smooth(ln, ln * 0.35, R) * smooth(0.03, 0.14, R)
-        L += (line * br)[..., None] * (WHT if i % 3 == 0 else LAV)
-    cross = np.exp(-(np.abs(X) / 0.01) ** 2) * np.exp(-np.abs(Y) / 0.55) + np.exp(-(np.abs(Y) / 0.01) ** 2) * np.exp(-np.abs(X) / 0.55)
-    L += (cross * 0.9)[..., None] * WHT
-    L += (np.exp(-(R / 0.13) ** 2) * 2.0 + np.exp(-(R / 0.32) ** 2) * 0.8)[..., None] * WHT
-    L += (np.exp(-(R / 0.6) ** 2) * 0.5)[..., None] * VIO
-    ring = np.exp(-((R - 0.3) / 0.012) ** 2) * 0.7
-    L += ring[..., None] * LAV
+        line = np.exp(-(d / wd) ** 2) * smooth(ln, ln * 0.3, R) * smooth(0.02, 0.1, R)
+        L += (line * br)[..., None] * (ICE if i % 3 == 0 else LAV)
+    for i in range(34):  # 幅広い、淡い光の束(光の塊感)
+        a0 = mrng.uniform(-np.pi, np.pi); wd = mrng.uniform(0.03, 0.09); ln = mrng.uniform(0.35, 0.85)
+        d = np.angle(np.exp(1j * (TH - a0)))
+        L += (np.exp(-(d / wd) ** 2) * smooth(ln, 0.0, R) * 0.16)[..., None] * VIO
+    L += (np.exp(-(R / 0.07) ** 2) * 2.6 + np.exp(-(R / 0.2) ** 2) * 1.3 + np.exp(-(R / 0.36) ** 2) * 0.55)[..., None] * ICE
+    edge = smooth(1.0, 0.7, R)[..., None]
+    L += ((np.exp(-(R / 0.6) ** 2) * 0.62)[..., None] * VIO + (np.exp(-(R / 0.8) ** 2) * 0.28)[..., None] * DEEP) * edge
+    L *= np.where(R[..., None] > 0.7, edge, 1.0)
     save('mg_burst', L)
 
-def mg_smoke():  # 紫のもや: ふくらむ球の形。中は濃い紫・縁に明るい紫の筋・小さな光の粒
-    n1 = fbm(6, 5, 331); n2 = fbm(16, 4, 332)
-    m = smooth(1.0, 0.25, R / 0.88) * (0.35 + 0.85 * n1)
-    tint = n2[..., None] * VIO + (1 - n2[..., None]) * DEEP
-    m = np.clip(m * 1.7, 0, 1)  # 動画のもやは濃くて、ほぼ不透明に近い
-    L = m[..., None] * tint * 1.1 * (0.55 + 0.45 * smooth(0.0, 0.6, R))[..., None]  # 中心はやや暗い紫
-    vein = np.maximum(n2 - 0.62, 0) * 2.2 * smooth(0.9, 0.3, R)  # 明るい紫の細い筋
-    L += vein[..., None] * LAV * 0.7
-    for i in range(160):
-        px, py = mrng.normal(0, 0.3, 2); sz = mrng.uniform(0.003, 0.009)
-        L += (np.exp(-((X - px) ** 2 + (Y - py) ** 2) / sz ** 2) * mrng.uniform(0.5, 1.3))[..., None] * WHT
-    save('mg_smoke', L)
+def mg_smoke():  # 紫のもや: 濃い藍紫の塊に、角ばった明るい薄紫の筋(放射の繊維+渦)・少数の光の粒
+    n1 = fbm(5, 5, 331); n2 = fbm(14, 4, 332)
+    fib = polar_noise(180, 40, 14, (1.2, 3.0), 335)
+    m = smooth(1.0, 0.2, R / 0.9) * (0.4 + 0.8 * n1)
+    m = np.clip(m * 1.9, 0, 1)
+    INK = col(34, 16, 96)
+    tint = n2[..., None] * VIO * 0.5
+    L = m[..., None] * tint
+    sliv = np.maximum(0.5 * n2 + 0.7 * fib - 0.78, 0) * 3.0 * smooth(0.85, 0.15, R)
+    L += sliv[..., None] * LAV * 0.9
+    for i in range(40):
+        px, py = mrng.normal(0, 0.3, 2); sz = mrng.uniform(0.003, 0.007)
+        L += (np.exp(-((X - px) ** 2 + (Y - py) ** 2) / sz ** 2) * mrng.uniform(0.5, 1.2))[..., None] * WHT
+    save_solid('mg_smoke', L, INK, m * smooth(0.9, 0.35, R), opaque=0.9)
 
 def mg_arcs():  # 回る弧: 細い輪の一部(太さは先へ向けて細く)を、半径をずらして重ねる
     L = np.zeros((N, N, 3), np.float32)
     for i in range(9):
-        rad = mrng.uniform(0.38, 0.9); a0 = mrng.uniform(-np.pi, np.pi); span = mrng.uniform(0.9, 2.6); wd = mrng.uniform(0.004, 0.012)
+        rad = mrng.uniform(0.38, 0.9); a0 = mrng.uniform(-np.pi, np.pi); span = mrng.uniform(0.9, 2.6); wd = mrng.uniform(0.012, 0.03)
         d = np.angle(np.exp(1j * (TH - a0))) / span
         taper = np.clip(1 - np.abs(d) ** 1.6, 0, 1) * (np.abs(d) < 1)
         L += (np.exp(-((R - rad) / wd) ** 2) * taper * mrng.uniform(0.5, 1.0))[..., None] * (LAV if i % 2 else VIO) * 1.1
     save('mg_arcs', L)
 
+def mg_dome():  # 発動の直前: 発動側に出る、白くにごった半透明のかまぼこ形の光(中心が明るい)
+    ax = np.abs(X) / 0.62; top = np.clip((Y + 0.7) / 1.0, 0, 1)
+    body = smooth(1.0, 0.82, np.maximum(ax, np.where(Y < -0.05, np.hypot(X / 0.62, (Y + 0.05) / 0.65), 0))) * smooth(0.78, 0.6, Y)
+    edge = smooth(1.0, 0.5, np.maximum(ax, np.where(Y < -0.05, np.hypot(X / 0.62, (Y + 0.05) / 0.65), 0)))
+    L = (body * (0.35 + 0.35 * (1 - edge)))[..., None] * col(250, 240, 255)
+    L += (np.exp(-(np.hypot(X, Y - 0.05) / 0.2) ** 2) * 1.4 + np.exp(-(np.hypot(X, Y - 0.05) / 0.45) ** 2) * 0.4)[..., None] * WHT
+    save('mg_dome', L)
+
 def magic():
-    mg_ring(); mg_orb(); mg_beam(); mg_glint(); mg_burst(); mg_smoke(); mg_arcs()
+    mg_dome(); mg_ring(); mg_orb(); mg_beam(); mg_glint(); mg_burst(); mg_smoke(); mg_arcs()
 
 if __name__ == '__main__':
     import sys
