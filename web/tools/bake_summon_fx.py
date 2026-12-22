@@ -366,17 +366,6 @@ def mg_rim():  # 魔法陣の外縁で回る明るい太めの輪(にじむ光�
     L *= smooth(1.0, 0.9, R)[..., None]  # 画像の端で切れないように
     save('mg_rim', L)
 
-def mg_petals():  # 魔法陣のまわりを飛ぶ、青紫の細い雫(花びら)8枚。先がとがって、円周の向きに曲がる
-    L = np.zeros((N, N, 3), np.float32)
-    BL = col(120, 130, 255)
-    for k in range(8):
-        a0 = k * 2 * np.pi / 8 + mrng.uniform(-0.15, 0.15); r0 = mrng.uniform(0.62, 0.82); ln = mrng.uniform(0.2, 0.32)
-        u = np.angle(np.exp(1j * (TH - a0))) / ln  # 円周に沿った位置(-1〜1)
-        wdt = 0.03 * np.clip(1 - np.abs(u + 0.25), 0, 1) ** 0.8 + 0.004
-        petal = np.exp(-((R - r0 - 0.04 * u * u) / wdt) ** 2) * (np.abs(u) < 1) * np.clip(1 - np.abs(u), 0, 1) ** 0.5
-        L += (petal * 1.1)[..., None] * BL + (petal * 0.5)[..., None] * WHT
-    save('mg_petals', L)
-
 def mg_runeorbs():  # 魔法陣の中の、六つの丸い光の玉(縁が明るく、中はやわらかい紫)
     L = np.zeros((N, N, 3), np.float32)
     for k in range(6):
@@ -386,11 +375,15 @@ def mg_runeorbs():  # 魔法陣の中の、六つの丸い光の玉(縁が明る
         L += (np.exp(-(d / 0.025) ** 2))[..., None] * WHT
     save('mg_runeorbs', L)
 
-def mg_lead():  # 飛んでいく光の玉(白い芯・紫の球・明るい縁・短い尾はアニメ側)
-    d = R / 0.5
-    L = (np.exp(-(R / 0.09) ** 2) * 1.7)[..., None] * WHT + (smooth(0.5, 0.0, R) * 0.7)[..., None] * VIO
-    L += (_line(R - 0.3, 0.035) * 0.9)[..., None] * LAV + (np.exp(-(R / 0.5) ** 2) * 0.35)[..., None] * VIO
-    save('mg_lead', L)
+def mg_drop():  # 魔法陣の六つの点から飛び出す、青紫の雫(玉)。頭は右、尾は左へ細くのびる(アニメ側で進む向きに回す)
+    wd = 0.115 * np.sqrt(np.clip((X + 0.95) / 1.25, 0, 1))
+    head = np.exp(-((X - 0.3) ** 2 + Y ** 2) / 0.11 ** 2)
+    body = np.exp(-(Y / np.maximum(wd, 1e-3)) ** 2) * smooth(-0.95, -0.2, X) * (X < 0.3) * (0.25 + 0.75 * smooth(-0.95, 0.25, X))
+    BL = col(110, 126, 255)
+    L = (body * 1.0 + head * 1.2)[..., None] * BL + (head * 0.45 + body * smooth(-0.2, 0.3, X) * 0.25)[..., None] * WHT
+    L += (np.exp(-((X - 0.15) ** 2 / 0.5 ** 2 + Y ** 2 / 0.18 ** 2)) * 0.3)[..., None] * VIO
+    L *= smooth(1.0, 0.8, R)[..., None]
+    save('mg_drop', L)
 
 def mg_orb():  # 発動側の光の玉(白い芯・紫の暈・短い光条)
     fib = polar_noise(360, 40, 40, (0.7, 2.5), 311)
@@ -470,7 +463,7 @@ def mg_dome():  # 発動の直前: 発動側に出る、白くにごった半透
     save('mg_dome', L)
 
 def magic():
-    mg_dome(); mg_ring(); mg_rim(); mg_petals(); mg_runeorbs(); mg_lead(); mg_orb(); mg_beam(); mg_glint(); mg_burst(); mg_smoke(); mg_arcs()
+    mg_dome(); mg_ring(); mg_rim(); mg_runeorbs(); mg_drop(); mg_orb(); mg_beam(); mg_glint(); mg_burst(); mg_smoke(); mg_arcs()
 
 if __name__ == '__main__':
     import sys
