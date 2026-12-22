@@ -1661,8 +1661,8 @@ function insertFinisher(evs) {
     out.push(...mains.map((x) => snap(x, unitsS)))
     const base = { ...last, units: unitsS } // 必殺の前半(球・鎌・雲)のあいだも、まだHPは減らさない(減るのは、後半の閃光とともに)
     const tgts = [...new Set(fins.map((x) => x.target))]
-    out.push(...tgts.map((target) => ({ type: 'finisher', target, units: base.units, logLen: base.logLen, mp: base.mp, ep: base.ep, amount: fins.filter((x) => x.target === target).reduce((a, x) => a + x.amount, 0), hasMain: mains.some((x) => x.target === target) })))
-    out.push(...fins.map(snap))
+    out.push(...tgts.map((target) => ({ ...base, type: 'finisher', target, amount: fins.filter((x) => x.target === target).reduce((a, x) => a + x.amount, 0), hasMain: mains.some((x) => x.target === target) })))
+    out.push(...fins.map((x) => snap(x)))
     i = t
   }
   return out
