@@ -1,3 +1,4 @@
+import { hold } from './fxhold.js'
 // 汎用の召喚の演出(参考動画「召喚汎用」を、30コマ/秒で1コマずつ見て作成。以前の召喚は SummonFx.jsx にそのまま残してある)
 // 質感は画像に焼き込んである(EFFECTS.md の3。作り方は tools/bake_summon_fx.py)。ここでは、その画像を重ねて transform と opacity だけを動かす。
 // ①0〜0.1秒: 出る場所に、白金の光の玉(細かい放射と、たなびく青白いもや)が現れ、ふくらむ。
@@ -10,9 +11,9 @@ const abs = { position: 'absolute', pointerEvents: 'none', willChange: 'transfor
 const L = (ms, delay, s0, s1, o = 1, late = false, extra = {}) => ({ '--s0': s0, '--s1': s1, '--o': o, opacity: 0, animation: `${late ? 'feel-sg-late' : 'feel-sg'} ${ms}ms cubic-bezier(0.15, 0.7, 0.3, 1) ${delay}ms both`, ...extra })
 const FX = '/fx/'
 // 画像(カード幅に対する%の大きさで、中心に置く)
-const Img = ({ src, w, dx = 0, dy = 0, style }) => <img src={`${FX}${src}.webp`} alt="" draggable={false} decoding="async" style={{ ...abs, left: `${50 + dx - w / 2}%`, top: '50%', width: `${w}%`, aspectRatio: '1', marginTop: `${-w / 2 + dy}%`, userSelect: 'none', ...style }} />
+const Img = ({ src, w, dx = 0, dy = 0, style }) => <img src={`${FX}${src}.webp`} alt="" draggable={false} decoding="sync" style={{ ...abs, left: `${50 + dx - w / 2}%`, top: '50%', width: `${w}%`, aspectRatio: '1', marginTop: `${-w / 2 + dy}%`, userSelect: 'none', ...style }} />
 const SPARKS = [[22, 70, 330, 3], [38, 60, 360, 2], [52, 74, 390, 3], [66, 62, 350, 2], [78, 72, 410, 3], [30, 46, 420, 2], [60, 40, 440, 2], [46, 52, 380, 3], [72, 50, 460, 2], [18, 56, 400, 2]]
-if (typeof Image !== 'undefined') ['sg_orb', 'sg_disc_cream', 'sg_disc_green', 'sg_burst', 'sg_core', 'sg_bubble', 'sg_arcs', 'sg_haze', 'sg_spark'].forEach((n) => { const i = new Image(); i.src = `${FX}${n}.webp`; if (i.decode) i.decode().catch(() => {}) }) // 最初の召喚で画像が間に合わないことがないよう、先に読んでおく
+if (typeof Image !== 'undefined') ['sg_orb', 'sg_disc_cream', 'sg_disc_green', 'sg_burst', 'sg_core', 'sg_bubble', 'sg_arcs', 'sg_haze', 'sg_spark'].forEach((n) => hold(`${FX}${n}.webp`)) // 最初の召喚で画像が間に合わないことがないよう、先に読んでおく
 
 export default function SummonFxGeneric({ big = false }) {
   return (

@@ -1,3 +1,4 @@
+import { hold } from './fxhold.js'
 // 【必殺】の演出(参考動画の再現。約1.0秒 / 60fps)。transform と opacity だけで動かす(web/EFFECTS.md)
 //  前半 FinisherA(0〜0.5秒): 対象に、鎌のマーク入りの黒紫の球が広がる → 鎌が回る → 球が暗くなる → 白い雲に変わる
 //  後半 FinisherB(0.5〜1.0秒): 白い閃光 → 輪と光の筋 → ガラスのような破片が飛び散る → 暗い紫のもやと星が走る
@@ -21,8 +22,8 @@ const STARS_A = Array.from({ length: 16 }, (_, n) => { const a = n * 2.39996; co
 
 // 質感は画像に焼き込んである(tools/bake_summon_fx.py → public/fx/fn_*.webp。EFFECTS.md の3)。ここでは重ねて、transform と opacity だけを動かす。
 // 輪郭を主役にしない: 球は「ほぼ黒の紫の中身+縁のにじむ光」、雲は「ふわっとした塊」。白い細い輪の線は使わない
-const FNImg = ({ src, w = 100, style }) => <img src={`${import.meta.env?.BASE_URL || '/'}fx/${src}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `${-w / 2}%`, marginTop: `${-w / 2}%`, pointerEvents: 'none', opacity: 0, willChange: 'transform, opacity', userSelect: 'none', ...style }} />
-if (typeof Image !== 'undefined') ['fn_orb_hot', 'fn_orb_dark', 'fn_pale', 'fn_burst', 'fn_shards', 'fn_mist'].forEach((n) => { const i = new Image(); i.src = `${import.meta.env?.BASE_URL || '/'}fx/${n}.webp`; if (i.decode) i.decode().catch(() => {}) }) // 先に読み込んで、描く準備(デコード)までしておく(初回のカクつき対策)
+const FNImg = ({ src, w = 100, style }) => <img src={`${import.meta.env?.BASE_URL || '/'}fx/${src}.webp`} alt="" draggable={false} decoding="sync" style={{ position: 'absolute', left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `${-w / 2}%`, marginTop: `${-w / 2}%`, pointerEvents: 'none', opacity: 0, willChange: 'transform, opacity', userSelect: 'none', ...style }} />
+if (typeof Image !== 'undefined') ['fn_orb_hot', 'fn_orb_dark', 'fn_pale', 'fn_burst', 'fn_shards', 'fn_mist'].forEach((n) => hold(`${import.meta.env?.BASE_URL || '/'}fx/${n}.webp`)) // 先に読み込んで、描く準備(デコード)までしておく(初回のカクつき対策)
 const fn = (name, ms, delay = 0, extra = {}) => ({ animation: `${name} ${ms}ms cubic-bezier(0.2, 0.7, 0.3, 1) ${delay}ms both`, ...extra })
 
 export function FinisherA() {

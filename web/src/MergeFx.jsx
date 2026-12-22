@@ -2,6 +2,7 @@
 // 玉が着いた瞬間、札の数字が増える(数字の切り替えは BattleScreen の CountBadge が、玉が着くまで待つ)。数が増える光(CountUpFx)は、数字が増えたときに CountBadge が出す。
 // 動かすのは transform と opacity だけ(EFFECTS.md)。玉の出発点は、古いカードが画面にいたときの位置(AMULET_POS)を覚えておく。
 import { useLayoutEffect, useRef } from 'react'
+import { hold } from './fxhold.js'
 
 export const AMULET_POS = {} // uid → 画面上の中心 { x, y }(UnitCard が、アミュレットの描画のたびに更新する)
 export const MERGE_HIT_MS = 560 // 玉が着く時刻(ms)。数字の切り替えもここに合わせる
@@ -80,8 +81,8 @@ export function CountUpFx() {
 // ①0〜0.17秒: ぎざぎざの白い爆発(外へ飛ぶ細かい光条つき) → ②0.11〜0.45秒: 太い放射の光条がある円盤(縁は橙がかったクリーム色・外へ細い光条)。数字はここで出る
 // → ③0.19〜0.6秒: 虹色の細長い光条が外へ伸びて消える → ④0.23〜0.75秒: 緑金のもやと小さな光の粒が残って薄れる。
 // 500以上(heavy): 全体が約1.3倍、光条の層が1つ増える。質感は画像に焼き込んである(tools/bake_summon_fx.py → public/fx/hb_*.webp)。動かすのは transform と opacity だけ
-const HBImg = ({ src, w, anim, style }) => <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `${-w / 2}%`, marginTop: `${-w / 2}%`, pointerEvents: 'none', opacity: 0, willChange: 'transform, opacity', animation: anim, ...style }} />
-if (typeof Image !== 'undefined') ['hb_splat', 'hb_disc', 'hb_prism', 'hb_haze'].forEach((n) => { const i = new Image(); i.src = `/fx/${n}.webp`; if (i.decode) i.decode().catch(() => {}) })
+const HBImg = ({ src, w, anim, style }) => <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="sync" style={{ position: 'absolute', left: '50%', top: '50%', width: `${w}%`, aspectRatio: '1', marginLeft: `${-w / 2}%`, marginTop: `${-w / 2}%`, pointerEvents: 'none', opacity: 0, willChange: 'transform, opacity', animation: anim, ...style }} />
+if (typeof Image !== 'undefined') ['hb_splat', 'hb_disc', 'hb_prism', 'hb_haze'].forEach((n) => hold(`/fx/${n}.webp`))
 const hb = (name, ms, delay, s0, s1, o = 1, extra = {}) => ({ '--s0': s0, '--s1': s1, '--o': o, animation: `${name} ${ms}ms cubic-bezier(0.15, 0.7, 0.3, 1) ${delay}ms both`, ...extra })
 export function HitBurstFx({ heavy = false }) {
   const k = heavy ? 1.3 : 1

@@ -1727,6 +1727,9 @@ const initialPlay = (st) => {
 }
 const SWAP_APPLY_MS = 300 // 攻撃力・体力の入れ替え(SwapFx): 青と赤の光が入れ替わり、閃光が出る時に、数字が切り替わる
 const BUFF_APPLY_MS = 50 // 強化の演出(BuffFx)で、カード全体が白く光る時(動画: 光ると同時に数字が変わる)。グループの始まりから数える
+// 次の演出へ進んだあとも、その演出が最後(音量0・透明)まで終わるまで、画面に残す長さ(ms。再生の速さには関係なく、演出そのものの長さ)。
+// これがないと、まとまりの時間(早送りや、すぐ次へ進む場合は特に短い)で、演出や数字が途中でいきなり消える。
+const LINGER_MS = { damage: 1700, heal: 1500, buff: 1300, keyword: 1300, summon: 1200, act: 700, countdown: 900, block: 900 }
 const LIGHT_FX = new Set(['heal', 'buff', 'keyword', 'countdown']) // 重ねて流してよい軽い演出
 const LIGHT_RATIO = 0.4
 const SEQ_HIT_MS = 300 // ランダムN回攻撃の1回ごとの間隔(ms)。数字・演出は、次の回に進んでも続く
@@ -2577,13 +2580,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
 
   const card = (u) => {
     // 軽い演出は、次の演出へ進んでも、本来の長さまで続ける(続いている間は、その演出の tick のまま = 途中から始め直さない)
-    let f = fxFor(u.uid); let tk = play ? play.i : 0
-    if (overlapOn) {
-      const now = Date.now()
-      if (f && (LIGHT_FX.has(f.kind) || (f.kind === 'damage' && f.seq)) && !f.die) lingerRef.current[u.uid] = { fx: f, tick: tk, until: now + (EVENT_MS[f.kind] ?? 800) * mult } // 1回ずつ区切った攻撃(seq)の数字も、次の1回へ進んだあと、本来の長さまで続ける
-      else if (f) delete lingerRef.current[u.uid]
-      else { const L = lingerRef.current[u.uid]; if (L && L.until > now && u.alive) { f = L.fx; tk = L.tick } else if (L) delete lingerRef.current[u.uid] }
-    }
+    let f = fxFor(u.uid); let tk = play ? play.i : 0; let rl = roleFor(u.uid)
+    const now = Date.now()
+    if (f && LINGER_MS[f.kind] && !f.die) lingerRef.current[u.uid] = { fx: f, tick: tk, role: rl, until: now + LINGER_MS[f.kind] } // 続いているあいだは、その演出の tick と役(相手/発動側)のまま = 途中から始め直さず、途中でも消えない
+    else if (f) delete lingerRef.current[u.uid]
+    else { const L = lingerRef.current[u.uid]; if (L && L.until > now && u.alive) { f = L.fx; tk = L.tick; rl = L.role } else if (L) delete lingerRef.current[u.uid] }
     return (
     <UnitCard
       key={u.uid}
@@ -2591,7 +2592,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       active={u.uid === view.active}
       fx={f}
       hl={hlFor(u.uid)}
-      role={roleFor(u.uid)}
+      role={rl}
       tick={tk}
       flagTick={flagFx[u.uid] || 0}
       loss={u.uid === focusId ? lossShown : 0}

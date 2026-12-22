@@ -4,17 +4,18 @@
 // 500以上(heavy): 爆発・もや・弧が約1.25倍、光条の層が1つ増える。画面の位置は、発動側と相手の実際の位置から測る(body に fixed で描く)。
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { hold } from './fxhold.js'
 
-if (typeof Image !== 'undefined') ['mg_dome', 'mg_rim', 'mg_runeorbs', 'mg_drop', 'mg_ring', 'mg_orb', 'mg_beam', 'mg_glint', 'mg_burst', 'mg_smoke', 'mg_arcs'].forEach((n) => { const i = new Image(); i.src = `/fx/${n}.webp`; if (i.decode) i.decode().catch(() => {}) })
+if (typeof Image !== 'undefined') ['mg_dome', 'mg_rim', 'mg_runeorbs', 'mg_drop', 'mg_ring', 'mg_orb', 'mg_beam', 'mg_glint', 'mg_burst', 'mg_smoke', 'mg_arcs'].forEach((n) => hold(`/fx/${n}.webp`))
 
 const Img = ({ src, w, h, x, y, anim, ms, delay, vars }) => (
-  <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h ?? w, willChange: 'transform, opacity', pointerEvents: 'none', ...vars, '--x': `${x}px`, '--y': `${y}px`, animation: `${anim} ${ms}ms cubic-bezier(0.15, 0.7, 0.3, 1) ${delay}ms both` }} />
+  <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="sync" style={{ position: 'absolute', left: 0, top: 0, width: w, height: h ?? w, willChange: 'transform, opacity', pointerEvents: 'none', ...vars, '--x': `${x}px`, '--y': `${y}px`, animation: `${anim} ${ms}ms cubic-bezier(0.15, 0.7, 0.3, 1) ${delay}ms both` }} />
 )
 
 // 魔法陣の面: 相手のほうへ向けて、楕円につぶす(短い軸が、発動側→相手の向き)。外側の枠は向きとつぶしだけ。中の画像が、回る・広がる・光る(transform と opacity のみ)
 const Disc = ({ src, w, x, y, rot, ky, ms, delay, anim = 'feel-mg-disc', vars }) => (
   <span style={{ position: 'absolute', left: 0, top: 0, width: w, height: w, transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${rot}rad) scale(1, ${ky})`, pointerEvents: 'none' }}>
-    <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', willChange: 'transform, opacity', opacity: 0, animation: `${anim} ${ms}ms linear ${delay}ms both`, ...vars }} />
+    <img src={`/fx/${src}.webp`} alt="" draggable={false} decoding="sync" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', willChange: 'transform, opacity', opacity: 0, animation: `${anim} ${ms}ms linear ${delay}ms both`, ...vars }} />
   </span>
 )
 // 魔法陣の六つの点から飛び出す雫(玉): 点 → 外へ大きく回り込む → 相手へ。進む向きに尾がのび、あとに残像(長く曲がる尾)を引いて、相手に着くころ(爆発)に消える。
@@ -39,7 +40,7 @@ const Drop = ({ w, P, Q, C, amp, ms, delay }) => {
     <>
       <style>{css}</style>
       {[[0, 1], [16, 0.5], [32, 0.3], [48, 0.16]].map(([lag, op], n) => ( // 残像(尾)
-        <span key={n} style={{ opacity: op }}><img src="/fx/mg_drop.webp" alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: 0, top: 0, width: w, height: w, willChange: 'transform, opacity', opacity: 0, pointerEvents: 'none', animation: `${id} ${ms}ms linear ${delay + lag}ms both` }} /></span>
+        <span key={n} style={{ opacity: op }}><img src="/fx/mg_drop.webp" alt="" draggable={false} decoding="sync" style={{ position: 'absolute', left: 0, top: 0, width: w, height: w, willChange: 'transform, opacity', opacity: 0, pointerEvents: 'none', animation: `${id} ${ms}ms linear ${delay + lag}ms both` }} /></span>
       ))}
     </>
   )
