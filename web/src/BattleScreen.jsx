@@ -1730,6 +1730,7 @@ const BUFF_APPLY_MS = 50 // 強化の演出(BuffFx)で、カード全体が白�
 // 次の演出へ進んだあとも、その演出が最後(音量0・透明)まで終わるまで、画面に残す長さ(ms。再生の速さには関係なく、演出そのものの長さ)。
 // これがないと、まとまりの時間(早送りや、すぐ次へ進む場合は特に短い)で、演出や数字が途中でいきなり消える。
 const LINGER_MS = { damage: 1700, heal: 1500, buff: 1300, keyword: 1300, summon: 1200, act: 700, countdown: 900, block: 900 }
+const SUMMON_ONCE_MS = 1500 // 召喚の演出が流れる長さ(これを過ぎたら、同じユニットの召喚の演出は流さない)
 const LIGHT_FX = new Set(['heal', 'buff', 'keyword', 'countdown']) // 重ねて流してよい軽い演出
 const LIGHT_RATIO = 0.4
 const SEQ_HIT_MS = 300 // ランダムN回攻撃の1回ごとの間隔(ms)。数字・演出は、次の回に進んでも続く
@@ -1905,6 +1906,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const fitOn = useRef(loadSettings().fitField !== false).current
   const overlapOn = useRef(loadSettings().overlap !== false).current
   MIX_LIGHT = overlapOn // 軽い演出は、終わるのを待たずに次を流す(試験)
+  const summonSeenRef = useRef({}) // uid → { tick, start }: 召喚の演出を流し始めた時刻(1体につき1回だけ流すため。新しい対戦で空にする)
   const lingerRef = useRef({}) // 次の演出へ進んだあとも、少しのあいだ続ける軽い演出: uid → { fx, tick, until }
   const FIT_MIN = 0.5
   const headRef = useRef(null), panelRef = useRef(null), boardRef = useRef(null)
@@ -2157,6 +2159,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     setLeaveAsk(false)
     setIntro(true) // 対戦の始まりに、ステージ説明を出す
     setIntroFirst(true)
+    summonSeenRef.current = {}; lingerRef.current = {}
     startShownRef.current = false // 新しい対戦: 戦闘開始の画面を、もう一度出せるように
     if (rewardApi) {
       rewardApi
@@ -2258,7 +2261,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     setNetMsg('')
     setOppOffline(false)
     setDeadlineAt(m.left != null ? Date.now() + m.left : null)
-    if (m.type === 'start') { setPlay(null); setState(m.state); return } // 再接続: 続きの状態にそろえる(演出は出さない)
+    if (m.type === 'start') { summonSeenRef.current = {}; lingerRef.current = {}; setPlay(null); setState(m.state); return } // 再接続: 続きの状態にそろえる(演出は出さない)
     commit(m.state)
   }, [inbox, play, startFx]) // eslint-disable-line react-hooks/exhaustive-deps
   const lastSeq = useRef(-1)
@@ -2582,6 +2585,12 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     // 軽い演出は、次の演出へ進んでも、本来の長さまで続ける(続いている間は、その演出の tick のまま = 途中から始め直さない)
     let f = fxFor(u.uid); let tk = play ? play.i : 0; let rl = roleFor(u.uid)
     const now = Date.now()
+    // 召喚の演出は、ユニット1体につき1回だけ(召喚されるのは1回きり)。流れている間は同じ tick のまま、流れ終えたあとは、何があっても流し直さない
+    if (f && f.kind === 'summon' && !f.die) {
+      const S = summonSeenRef.current[u.uid]
+      if (!S) summonSeenRef.current[u.uid] = { tick: tk, start: now }
+      else { tk = S.tick; if (now - S.start > SUMMON_ONCE_MS) f = null }
+    }
     if (f && LINGER_MS[f.kind] && !f.die) lingerRef.current[u.uid] = { fx: f, tick: tk, role: rl, ev: play ? play.events : null, until: now + LINGER_MS[f.kind] } // 続いているあいだは、その演出の tick と役(相手/発動側)のまま = 途中から始め直さず、途中でも消えない
     else if (f) delete lingerRef.current[u.uid]
     // 別の再生(次の行動)に入ったら、前の演出は続けない(tick の番号が重なって、前の演出が流れ直すため)
