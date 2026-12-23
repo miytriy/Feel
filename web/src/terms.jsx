@@ -4,6 +4,7 @@ import { CHAPTERS, KW1 } from './rulesData.js'
 import { C } from './ui.js'
 import { KEYWORDS } from './battle/engine.js'
 import { ALL_CHARACTERS } from './battle/characters/index.js'
+import { ABILITY_DETAILS } from './abilityDetails.js'
 import { ALL_SPELLS } from './battle/spells/index.js'
 
 // このゲーム特有の固有名詞(用語・キーワード・『カード名』)に、下点線をつける。押すと説明が出る。
@@ -25,6 +26,7 @@ function buildGlossary() {
   for (const [name, text] of KW1) if (name && text && text !== '(説明は準備中です)') put(name, text)
   for (const k of Object.values(KEYWORDS)) if (!g.has(k.label)) put(k.label, k.desc)
   for (const [k, v] of Object.entries(EXTRA)) put(k, v)
+  for (const [k, v] of ABILITY_DETAILS) g.set(k, v) // 能力詳細は、他の説明より優先(長さに関係なく上書き)
   return g
 }
 const GLOSS = buildGlossary()
