@@ -7,7 +7,7 @@ import { sfxForEvents, sfxResult, isHeavyHit, HEAVY_DAMAGE } from './sfx.js'
 import { bgmPlay, bgmStop } from './bgm.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
-import { actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, isActiveTrait, activeText, fusionFor, spellCostOf } from './battle/engine.js'
+import { EXPERIMENTAL, actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, isActiveTrait, activeText, fusionFor, spellCostOf } from './battle/engine.js'
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
 import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, loadCpuCharSetting, saveCpuCharSetting, isTestChar } from './battle/teams.js'
 import { enhanceDef } from './enhance.js'
@@ -913,6 +913,7 @@ function TeamStatus({ state, team, big = false, inline = false, flagFx = {}, onP
   const chips = [
     ['MP', `${state.mp[team]}/${state.mpMax[team]}`, true],
     ['EP', state.ep[team], true],
+    ['SEP', state.sep?.[team] ?? 0, EXPERIMENTAL.superEvolve],
     ['コンボ', state.comboCount?.[team] ?? 0, true],
     ['信仰', state.faith[team], state.faith[team] > 0],
     ['スペルブースト', state.boost?.[team] ?? 0, (state.boost?.[team] ?? 0) > 0],
@@ -1180,8 +1181,18 @@ function SideInfo({ state, team, flagFx = {}, onPick = null }) {
 }
 
 // MPの楕円(召喚物の段の横)
-function MpOval({ state, team }) {
-  return <div data-testid={`mp-oval-${team === ME ? 'me' : 'opp'}`} style={{ ...sideBox(), padding: '8px 18px', fontSize: 18, borderRadius: 999 }}><span style={{ color: C.mute }}>MP</span> {state.mp[team]}/{state.mpMax[team]}</div>
+function MpOval({ state, team, onExtra, canExtra }) {
+  const used = state.xmp?.[team]?.used
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+      <div data-testid={`mp-oval-${team === ME ? 'me' : 'opp'}`} style={{ ...sideBox(), padding: '8px 18px', fontSize: 18, borderRadius: 999 }}><span style={{ color: C.mute }}>MP</span> {state.mp[team]}/{state.mpMax[team]}</div>
+      {EXPERIMENTAL.extraMp && state.xmp && (
+        <button data-testid={`extra-mp-${team === ME ? 'me' : 'opp'}`} onClick={onExtra} disabled={!onExtra || !canExtra} style={{ ...goldBtn(!onExtra || !canExtra), width: 'auto', padding: '4px 12px', fontSize: 12 }}>
+          エクストラMP(+1){used ? ' 使用済み' : ''}
+        </button>
+      )}
+    </div>
+  )
 }
 
 // 盤面の左のボタン: ポーズ(バトルメニュー)・バトルログ
@@ -1864,6 +1875,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const [fuseMats, setFuseMats] = useState([]) // 選んだ素材(slot)
   const canEnd = legal.some((a) => a.type === 'endTurn')
   const canEvolve = legal.some((a) => a.type === 'evolve')
+  const canSuper = legal.some((a) => a.type === 'superEvolve')
   const isAccel = !!state && state.activeKind === 'accel'
   const accelActs = legal.filter((a) => a.type === 'accelerate')
   const chooseActs = legal.filter((a) => a.type === 'choose') // 効果の対象を選ぶ場面(ファンファーレなど)
@@ -2807,6 +2819,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
           </div>
         )
       })}
+      {EXPERIMENTAL.superEvolve && actor.evolvable && !actor.evolved && (
+        <button onClick={() => act({ type: 'superEvolve' })} disabled={!canSuper} style={goldBtn(!canSuper)}>
+          超進化<span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0, marginLeft: 6 }}>(SEP1){!canSuper ? ` ${(state.sep?.[ME] ?? 0) < 1 ? 'SEPなし' : state.round < 7 ? '7ラウンド目から' : ''}` : ''}</span>
+        </button>
+      )}
       {(actor.evolvable || actor.evolved) && (
         <button onClick={() => act({ type: 'evolve' })} disabled={!canEvolve} style={goldBtn(!canEvolve)}>
           進化<span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0, marginLeft: 6 }}>(EP1){!canEvolve ? ` ${actor.evolved ? '進化済み' : state.ep[ME] < 1 ? 'EPなし' : state.round < 5 ? '5ラウンド目から' : ''}` : ''}</span>
@@ -3003,7 +3020,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                 <SupportCard state={view} team={OPP()} />
                 <MpOval state={view} team={OPP()} />
                 {endBtn || <div aria-hidden="true" style={{ height: 40 }} />}
-                <MpOval state={view} team={ME} />
+                <MpOval state={view} team={ME} onExtra={playerTurn && !view.pending ? () => act({ type: 'extraMp' }) : null} canExtra={legal.some((a) => a.type === 'extraMp')} />
                 <SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} />
               </div>
             </div>

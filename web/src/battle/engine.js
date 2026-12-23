@@ -9,6 +9,15 @@ import EARTH_SHARD from './amulet/witch/1/witch_amulet_01.js' // 土の印がな
 // Feel Battle - バトルの処理(段階4: アーマー・墓場・召喚物・アミュレット・遺物 を追加。段階3までの進化・EP・信仰値・カウントダウン・クレスト・連携・奥義・アクセラレートを含む)
 // 画面やFirebaseには依存しません。「状態 + 行動 → 新しい状態」の形で作ってあります。
 
+// 試験的な要素(旧い動きは消していない。false にすると、旧い動きに戻る)
+//  dashNoAv: 【疾走】にラウンド開始時の行動順100%アップがない(新しい説明) / false なら、旧い「行動順100%アップ」あり
+//  superEvolve: 超進化(SEP2つ・7ラウンド目から) / extraMp: エクストラMP(1回押すとMP+1。6ラウンド目に1回だけ再使用できる)
+export const EXPERIMENTAL = { dashNoAv: true, superEvolve: true, extraMp: true }
+const SUPER_ROUND = 7 // 超進化できるラウンド(7ラウンド目から)
+const SEP_GRANT = 2 // バトル開始時に持っているSEPの数
+const SUPER_BONUS = 300 // 超進化で増える攻撃力・体力
+const SUPER_SPLASH = 100 // 超進化したフォロワーが、攻撃して相手のフォロワーを破壊したとき、相手のキャラクターに割りふるダメージ
+const EXTRA_MP_RESET_ROUND = 6 // 使用済みなら、このラウンドの開始時に、エクストラMPをもう一度使える
 const AV_BASE = 10000 // 初期行動値 = 10000 ÷ 速度
 const ROUND_AV = 100 // 行動値が100進むごとに1ラウンド
 const EPS = 1e-9
@@ -56,7 +65,7 @@ export const KEYWORDS = {
   aura: { label: 'オーラ', desc: '相手の能力で選ばれない' },
   intimidate: { label: '威圧', desc: '相手のフォロワーから攻撃されない' },
   rush: { label: '突進', desc: '場に出たターンでも召喚物を攻撃できる' },
-  dash: { label: '疾走', desc: '場に出たターンでもフォロワーを攻撃できる。ラウンド開始時に行動順100%アップ' },
+  dash: { label: '疾走', desc: EXPERIMENTAL.dashNoAv ? '場に出たターンでもフォロワーを攻撃できる' : '場に出たターンでもフォロワーを攻撃できる。ラウンド開始時に行動順100%アップ' },
   finisher: { label: '必殺', desc: '攻撃によって相手の召喚物にダメージを与えたとき、残り体力に関係なく破壊する' },
   drain: { label: 'ドレイン', desc: 'スキルで与えたダメージと同じだけ自身を回復' },
   noDamage: { label: 'ダメージ0', desc: '受けるダメージを0にする(HPは減らない)' },
@@ -82,7 +91,7 @@ export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); ret
 
 export const TRIGGER_LABELS = {
   fanfare: 'ファンファーレ', constant: '常時', active: 'アクティブ', lastWord: 'ラストワード',
-  onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
+  onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onSuperEvolve: '超進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
   support: '支援', directSummon: '直接召喚されたとき', roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', faithRule: '信仰に効果が足されたとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
 }
 
@@ -377,7 +386,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
   const startSummons = { A: units.filter((u) => u.team === 'A' && u.field === 'summon').length, B: units.filter((u) => u.team === 'B' && u.field === 'summon').length }
   const state = {
     units, classTrait, season: { A: newSeason(teamADefs, opts.season?.A), B: newSeason(teamBDefs, opts.season?.B) }, ctCarry: { A: { boost: 0, earth: 0 }, B: { boost: 0, earth: 0 } }, totalAV: 0, round: 0, turns: 0, actionsThisTurn: 0,
-    mp: { A: 0, B: 0 }, mpMax: { A: 0, B: 0 }, ep: { A: EP_GRANT, B: EP_GRANT },
+    mp: { A: 0, B: 0 }, mpMax: { A: 0, B: 0 }, ep: { A: EP_GRANT, B: EP_GRANT }, sep: { A: SEP_GRANT, B: SEP_GRANT }, xmp: { A: { used: false, count: 0 }, B: { used: false, count: 0 } }, evoThisTurn: false,
     support: { A: teamADefs.filter(isSupport), B: teamBDefs.filter(isSupport) }, evolveCount: { A: 0, B: 0 }, // 支援フィールド(まだ場に出ていない【支援】のキャラの定義)と、このバトル中のフォロワーの進化回数
     faith: { A: 0, B: 0 }, boost: { A: 0, B: 0 }, earth: { A: 0, B: 0 }, evidence: { A: 0, B: 0 }, crests: { A: [], B: [] }, graveyard: { A: 0, B: 0 },
     link: { A: 0, B: 0 }, traitCount: { A: 0, B: 0 }, summonSeq: Math.max(startSummons.A, startSummons.B), pending: null,
@@ -432,7 +441,9 @@ const SUMMON_MAX = 5 // 召喚物フィールドは最大5体
 const enemyUnitsOf = (state, u) => [...enemiesOf(state, u).filter(abilityTargetable), ...state.units.filter((x) => x.alive && x.field === 'summon' && x.team !== u.team && abilityTargetable(x) && !untargetable(x))]
 const enemiesSummonsOf = (state, u) => state.units.filter((x) => x.alive && x.field === 'summon' && x.team !== u.team)
 // 能力(スキル以外の効果・スペル)で破壊できないユニット: 土の印、または noAbilityDestroy を持つもの(ダメージで倒れるのは別)
-const abilityProof = (u) => hasKw(u, 'earthSign') || hasKw(u, 'noAbilityDestroy')
+// 超進化したフォロワーは、自分のターン中(自分のフォロワーのターン)、受けるダメージが0で、能力で破壊できない
+const superGuard = (state, u) => !!u.superEvolved && !!state && state.active != null && getUnit(state, state.active)?.team === u.team
+const abilityProof = (u, state) => hasKw(u, 'earthSign') || hasKw(u, 'noAbilityDestroy') || superGuard(state, u)
 const untargetable = (u) => hasKw(u, 'earthSign') || hasKw(u, 'evidence') // 土の印・証拠は、相手の能力で選ばれない
 const abilityTargetable = (u) => u.alive && !u.stealth && !hasKw(u, 'aura')
 // 単体を選ぶ能力の候補: 相手の場のキャラ + 相手のアミュレット(アミュレットは、単体指定の能力で消滅させられる)
@@ -667,7 +678,7 @@ function dealDamage(target, dmg, isTrue = false, dmgType = 'physical') {
 function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'physical') {
   if (!target.alive) return 0
   if (target.isAmulet) return 0 // アミュレットには体力がなく、ダメージを受けない(なくなるのは、破壊・消滅・カウントダウンだけ)
-  if (hasKw(target, 'noDamage')) { // 受けるダメージを0にする = 「0」という数値のダメージを受ける(ダメージを受けた扱い。HPは減らず、破壊もされない)
+  if (hasKw(target, 'noDamage') || superGuard(state, target)) { // 受けるダメージを0にする = 「0」という数値のダメージを受ける(ダメージを受けた扱い。HPは減らず、破壊もされない)
     state.log.push(`${target.name}は0ダメージを受けた`)
     emit(state, 'damage', { src: source.uid, target: target.uid, amount: 0, means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType })
     if (!state.noSurvive) surviveHit(state, target, source) // 【ダメージを受けて破壊されなかったとき】は、0ダメージでも働く
@@ -728,6 +739,39 @@ function loseHpOf(state, t, amount, source) {
   if (t.hp <= 0) { t.alive = false; t.killedBy = source?.uid }
   if (lost > 0) for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team !== t.team))) fire(state, 'enemyHpDown', a, { other: t })
   return lost
+}
+
+// 回復を割りふる: 自分のキャラクター(場の主キャラ)に、場の順に、それぞれ足りない体力の分まで回復する(余りは捨てる)
+function allocateHeal(state, team, amount) {
+  let left = Math.round(amount)
+  for (const u of state.units.filter((x) => x.alive && x.team === team && x.field === 'main' && !x.isAmulet)) {
+    if (left <= 0) break
+    const give = Math.min(left, Math.max(0, u.maxHp - u.hp))
+    if (give <= 0) continue
+    heal(state, u, give)
+    left -= give
+  }
+}
+
+// ダメージを割りふる: 召喚物の体力の値までを、場に出たのが古い召喚物から順に割りふる。余りは、対象にキャラクターが含まれていればキャラクターに(等分。端数は先頭)、含まれていなければ最後の召喚物に与える
+// scope: 'chars'(相手のキャラクターすべて) / 'all'(相手のキャラクターと召喚物)
+function allocateDamage(state, source, amount, scope = 'chars', dmgType = 'physical') {
+  const foes = state.units.filter((x) => x.alive && x.team !== source.team && !x.isAmulet)
+  const chars = foes.filter((x) => x.field === 'main')
+  const sums = scope === 'all' ? foes.filter((x) => x.field === 'summon') : [] // state.units は出た順(古いものが先)
+  let left = Math.round(amount)
+  for (const u of sums) {
+    if (left <= 0) break
+    const give = Math.min(left, Math.max(1, Math.round(u.hp)))
+    applyDamage(state, source, u, give, false, dmgType)
+    left -= give
+  }
+  if (left > 0) {
+    if (chars.length) {
+      const each = Math.floor(left / chars.length); let rest = left - each * chars.length
+      for (const u of chars) { const d = each + (rest > 0 ? 1 : 0); if (rest > 0) rest -= 1; if (d > 0) applyDamage(state, source, u, d, false, dmgType) }
+    } else if (sums.length) applyDamage(state, source, sums[sums.length - 1], left, false, dmgType)
+  }
 }
 
 function heal(state, unit, amount) {
@@ -1702,13 +1746,13 @@ function runEffectsInner(state, source, effects, ctx = {}) {
         case 'damage': {
           if (e.summonDestroy && t.field === 'summon') { // 相手が召喚物のときは、ダメージの代わりに破壊する(キャラクターなら、下のダメージ)
             if (e.logSummon && ctx.spell) noteAbility(state, 'スペル', source.team === 'A' ? '自分' : '相手', ctx.spellName || state.casting || '', e.desc || '', source.team, e.logSummon)
-            if (!abilityProof(t) && t.alive) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) }
+            if (!abilityProof(t, state) && t.alive) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) }
             break
           }
           if (e.logChar && ctx.spell) noteAbility(state, 'スペル', source.team === 'A' ? '自分' : '相手', ctx.spellName || state.casting || '', e.desc || '', source.team, e.logChar) // 相手がキャラクターのときのログ
           if (e.perDestroyed != null && !(ctx.destroyed > 0)) break // perDestroyed: 破壊した数 X につき、ダメージが perDestroyed ずつ増える(1つも破壊しなかったら何もしない)
           if (e.perMpSpent != null && !(ctx.mpSpent > 0)) break // perMpSpent: 消費したMP1つにつき、倍率が perMpSpent ずつ増える(MPを使わなかったら何もしない)
-          if (e.destroyIfSummon && t.alive && t.field === 'summon' && !abilityProof(t)) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`); break } // ターゲットが召喚物なら、ダメージは与えず破壊だけ(破壊のエフェクトを2回出さない)
+          if (e.destroyIfSummon && t.alive && t.field === 'summon' && !abilityProof(t, state)) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`); break } // ターゲットが召喚物なら、ダメージは与えず破壊だけ(破壊のエフェクトを2回出さない)
           const ar = ctx.spell ? 1 : (source.abilityRate ?? 1) // 能力のダメージ数値は、スキルレベルで強さが変わる(スペルは変わらない)
           const skill = { stat: e.stat || 'atk', mult: ar * (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1), add: ar * ((e.split && (e.add != null || e.perCrest != null) ? ((e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) / splitN : (e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e)), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
           // スペルはプレイヤーの能力: ユニットが与えたダメージではない(そのユニットのクリティカル・与ダメ増減・クラス特性・潜伏・撃破の記録は関係しない)
@@ -1718,7 +1762,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           state.hitSeq = false
           if (ctx.spell) { if (!t.alive) t.killedBy = null } else loseStealth(source) // 能力でダメージを与えたら潜伏を失う(スペルは失わない)
           if (dealt > 0) state.log.push(ctx.spell ? `スペルで${t.name}に${Math.round(dealt)}ダメージ` : `${source.name}の効果で${t.name}に${Math.round(dealt)}ダメージ`)
-          if (e.destroyIfSummon && t.alive && t.field === 'summon' && !abilityProof(t)) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) } // ターゲットが召喚物だったときは、それを破壊する
+          if (e.destroyIfSummon && t.alive && t.field === 'summon' && !abilityProof(t, state)) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) } // ターゲットが召喚物だったときは、それを破壊する
           break
         }
         case 'finisherSpread': { // 必殺ダメージの割り振り: 対象の総最大HP ÷ 対象の人数 = 平均最大HP の15%を、全員に必殺ダメージとして与える(防御無視)
@@ -1903,7 +1947,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           vanishUnit(state, t, true, !!e.blast)
           break
         case 'destroy': // 破壊する(召喚物の「自身を破壊」など)
-          if (abilityProof(t)) break // 土の印・「能力によって破壊できない」は、能力で破壊できない
+          if (abilityProof(t, state)) break // 土の印・「能力によって破壊できない」は、能力で破壊できない
           if (t.alive) { t.hp = 0; t.alive = false; nDestroyed++; state.log.push(`${t.name}は破壊された`) }
           if (e.settle) resolveDeaths(state, ctx.opts) // settle: 破壊の処理(ラストワード・倒された記録)を、次の効果より先に済ませる
           break
@@ -2176,8 +2220,10 @@ export function legalActions(state) {
       for (const target of traitTargets(state, actor, tr)) actions.push({ type: 'trait', trait: tr.id, target, ...(tr.fusion ? { fusion: true } : {}) })
       if (tr.fusion) for (const sp of state.spells[actor.team]) if (!sp.used) actions.push({ type: 'trait', trait: tr.id, target: null, spell: sp.slot, fusion: true }) // 【融合】の素材: 手札のスペル(使わずに消える)
     }
-    if (actor.evolvable && !actor.evolved && state.ep[actor.team] >= 1 && state.round >= EP_GRANT_ROUND) actions.push({ type: 'evolve' })
+    if (actor.evolvable && !actor.evolved && !state.evoThisTurn && state.ep[actor.team] >= 1 && state.round >= EP_GRANT_ROUND) actions.push({ type: 'evolve' }) // 進化・超進化は、1ターンに合わせて1回
+    if (EXPERIMENTAL.superEvolve && actor.evolvable && !actor.evolved && !state.evoThisTurn && state.sep[actor.team] >= 1 && state.round >= SUPER_ROUND) actions.push({ type: 'superEvolve' })
   }
+  if (EXPERIMENTAL.extraMp && !state.xmp[actor.team].used && state.xmp[actor.team].count < 2 && actions.length > 0) actions.push({ type: 'extraMp' }) // エクストラMP: 行動を消費しない(ほかに選べる行動があるとき。なにもできないターンは、自動で終わる)
   actions.push(...spellActions(state, actor)) // スペルはキャラの行動を消費しない
   actions.push(...artifactActions(state, actor)) // アーティファクトの【融合】・場に出す(これもキャラの行動を消費しない)
   actions.push({ type: 'endTurn' }) // ターン終了(スキル攻撃ができるときも、攻撃せずに終えられる。CPUは、攻撃できるなら攻撃を選ぶ)
@@ -2201,9 +2247,11 @@ function startRound(state, opts) {
     state.mp[team] = state.mpMax[team]
   }
   if (state.round === EP_GRANT_ROUND) state.log.push(`ラウンド${EP_GRANT_ROUND}: 進化できるようになった`)
+  if (state.round === SUPER_ROUND && EXPERIMENTAL.superEvolve) state.log.push(`ラウンド${SUPER_ROUND}: 超進化できるようになった`)
+  if (state.round === EXTRA_MP_RESET_ROUND) for (const t of ['A', 'B']) if (state.xmp[t].used) { state.xmp[t].used = false; state.log.push('エクストラMPをもう一度使えるようになった') } // 使用済みなら、再使用できる
   const waiting0 = new Set(state.units.filter((u) => u.alive && u.curAV < WAIT_AV).map((u) => u.uid)) // ラウンドの頭にすでに待っていた者(疾走の人どうしは、これまでどおり速度で並ぶ)
   for (const u of state.units) {
-    if (u.alive && hasKw(u, 'dash')) { advanceAV(state, u, u.baseAV, waiting0); emit(state, 'av', { target: u.uid, dir: 'up', pct: 100 }) } // 疾走: 行動順100%アップ
+    if (u.alive && !EXPERIMENTAL.dashNoAv && hasKw(u, 'dash')) { advanceAV(state, u, u.baseAV, waiting0); emit(state, 'av', { target: u.uid, dir: 'up', pct: 100 }) } // 疾走: 行動順100%アップ
   }
   for (const team of ['A', 'B']) {
     fireCrests(state, team, 'roundStart', null, opts)
@@ -2215,6 +2263,7 @@ function startRound(state, opts) {
 function beginTurn(state, unit, opts) {
   state.handoff = null
   state.actionsThisTurn = 0
+  state.evoThisTurn = false
   state.turnSeq = (state.turnSeq || 0) + 1 // ターンの通し番号(oncePerTurn の能力が、ターンごとに1回までを数えるため)
   emit(state, 'turn', { uid: unit.uid, name: unit.name, team: unit.team })
   if (state.evolveReadyShown && !state.evolveReadyShown[unit.team] && state.round >= EP_GRANT_ROUND) {
@@ -2276,6 +2325,7 @@ function takeOver(state) {
   nu.usedTraits = []
   nu.skillsThisTurn = 0
   state.actionsThisTurn = 0
+  state.evoThisTurn = false
   recalc(state)
   return nu
 }
@@ -2551,7 +2601,7 @@ function doSkill(state, actor, targetUid, opts) {
       state.log.push(`${actor.name}の「${skill.name}」!`)
     }
     const total = dealt + finDealt
-    if (hasKw(actor, 'drain') || seasonDrain(state, actor)) heal(state, actor, total)
+    if (hasKw(actor, 'drain') || seasonDrain(state, actor)) allocateHeal(state, actor.team, total) // ドレイン: 自分のキャラクターに割りふって回復
   } else {
     state.log.push(`${actor.name}の「${skill.name}」!`)
   }
@@ -2563,6 +2613,12 @@ function doSkill(state, actor, targetUid, opts) {
       state.log.push(`【必殺】${target.name}は破壊された`)
       for (const e of state.events) if (e.type === 'damage' && e.target === target.uid && e.src === actor.uid) e.noNum = true // 必殺の破壊が働いたときは、ダメージの数字を画面に出さない(計算・ログは、そのまま)
     }
+  }
+  if (actor.superEvolved && !target.alive && target.uid !== actor.uid) { // 超進化: 攻撃して相手のフォロワーを破壊したとき(必殺などの能力で破壊したときも)、相手のキャラクターに100ダメージを割りふる
+    state.log.push(`【超進化】${target.name}を破壊したので、相手のキャラクターに${SUPER_SPLASH}ダメージを割りふる`)
+    const keep = state.means; state.means = '超進化'
+    allocateDamage(state, actor, SUPER_SPLASH, 'chars', 'true')
+    state.means = keep
   }
   { // シーズン補正②: ビショップの装破ダメージ(防御力の75%。防御・アーマー・耐性を無視)・ロイヤルの次回強化・ウィッチの耐性ダウン
     const pierce = seasonPierce(state, actor, target)
@@ -2744,9 +2800,30 @@ function directSummon(state, team, def, opts) {
   return u
 }
 
+// 超進化: SEPを1つ消費して、攻撃力・体力+300。場に出たターンでも攻撃できる。自分のターン中は、受けるダメージが0で、能力で破壊されない。攻撃して相手のフォロワーを破壊したとき、相手のキャラクターに100ダメージを割りふる
+function doSuperEvolve(state, actor, opts) {
+  noteAbility(state, '超進化', actor.name, '', `攻撃力・体力+${SUPER_BONUS}。自分のターン中、受けるダメージを0にして、能力によって破壊できない。`, actor.team)
+  state.sep[actor.team] -= 1
+  state.evoThisTurn = true
+  actor.evolved = true
+  actor.superEvolved = true // 超進化したフォロワーは、進化したフォロワーとしても扱う
+  if (!actor.isAmulet) state.evolveCount[actor.team] = (state.evolveCount[actor.team] || 0) + 1
+  actor.maxHp += SUPER_BONUS
+  actor.hp += SUPER_BONUS
+  actor.buffs.push({ stat: 'atk', pct: 0, flat: SUPER_BONUS, turns: null })
+  state.log.push(`${actor.name}は超進化した!(攻撃力・体力+${SUPER_BONUS})`)
+  recalc(state)
+  emit(state, 'evolve', { target: actor.uid, super: true })
+  fire(state, 'onEvolve', actor, { opts, allowPending: true }) // 【進化時】は、超進化でも働く
+  if (!state.pending) fire(state, 'onSuperEvolve', actor, { opts, allowPending: true })
+  if (!state.pending) fire(state, 'onEvolved', actor, { opts, allowPending: true })
+  if (!state.pending) resolveDeaths(state, opts)
+  emit(state, 'sync')
+}
+
 function doEvolve(state, actor, opts, free = false) { // free: 能力の効果で進化する(EPは使わない。死亡の処理は、呼び出し元がまとめて行う)
   noteAbility(state, '進化', actor.name, '', '攻撃力・体力+200、【突進】を得る。', actor.team) // 能力の表示は、数値が変わる前の盤面で出す(演出の前に強くならないように)
-  if (!free) state.ep[actor.team] -= 1
+  if (!free) { state.ep[actor.team] -= 1; state.evoThisTurn = true }
   actor.evolved = true
   if (!actor.isAmulet) state.evolveCount[actor.team] = (state.evolveCount[actor.team] || 0) + 1
   actor.maxHp += EVOLVE_BONUS
@@ -2881,9 +2958,18 @@ function applyActionInner(prev, action, opts = {}) {
     endTurn(state, actor)
     return advance(state, opts)
   }
-  if (action.type === 'trait' || action.type === 'evolve') {
+  if (action.type === 'extraMp') { // エクストラMP: そのターン中に使えるMPを1増やす(ターンは消費しない)
+    const x = state.xmp[actor.team]
+    x.used = true; x.count += 1
+    state.mp[actor.team] += 1
+    state.log.push(`${actor.name}はエクストラMPを使った(MP+1)`)
+    emit(state, 'sync')
+    return state
+  }
+  if (action.type === 'trait' || action.type === 'evolve' || action.type === 'superEvolve') {
     state.actionsThisTurn += 1
     if (action.type === 'trait') doTrait(state, actor, action, opts)
+    else if (action.type === 'superEvolve') doSuperEvolve(state, actor, opts)
     else doEvolve(state, actor, opts)
     if (checkWinner(state)) return advance(state, opts)
     if (!actor.alive) return afterVanishedActor(state, opts)
