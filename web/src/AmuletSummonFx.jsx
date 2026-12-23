@@ -15,7 +15,7 @@ const DUST = [[44, 40, 10, 3], [58, 36, 40, 2], [36, 56, 70, 3], [64, 52, 20, 2]
 export default function AmuletSummonFx({ big = false }) {
   const bw = big ? 2 : 1.5
   return (
-    <span aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8, overflow: 'visible' }}>
+    <span aria-hidden="true" data-testid="fx-amulet-summon" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 8, overflow: 'visible' }}>
       {/* ガラスの玉(うすく白い膜) */}
       <span style={{ ...abs, left: '50%', top: '50%', width: '124%', aspectRatio: '1', marginLeft: '-62%', marginTop: '-62%', borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,252,240,0.16) 0%, rgba(255,250,232,0.3) 58%, rgba(255,255,255,0.46) 80%, rgba(255,255,255,0) 100%)', boxShadow: `0 0 18px 3px rgba(255,248,226,0.5), inset 0 0 20px 2px rgba(255,255,255,0.45)`, opacity: 0, animation: ani('feel-am-bubble', 480, 0, 'ease-out') }} />
       {/* 虹色の縁 */}

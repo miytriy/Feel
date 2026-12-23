@@ -1,7 +1,11 @@
 // 演出の再発チェック: 「1つの出来事 = 1回の演出」が守られているかを、本物の BattleScreen を動かして調べる。
-//   使い方: node web/tools/fxcheck/check.mjs   (web で npm install 済みであること。ブラウザは playwright)
+//   使い方: node web/tools/fxcheck/check.mjs        (早い版: 決まった2場面 + 全キャラのうち一部)
+//           node web/tools/fxcheck/check.mjs --all  (全キャラを3体ずつ。数分かかる。演出の仕組みを触ったあとは、こちらを流す)   (web で npm install 済みであること。ブラウザは playwright)
 //   環境変数: FX_PLAYWRIGHT=playwright の読み込み先(既定 'playwright') / FX_STUB_FIREBASE, FX_REACT_DIR (vite.config.mjs 参照) / FX_OUT=出力先
-// 調べること(シナリオごと):
+// 調べること(すべての場面で):
+//   C. 【全般】演出(data-testid が fx- で始まる)が出たとき、その出来事に関係ないユニット(target/src/uid のどれでもない)に出ていないか(=要らん演出が流れる)
+//      と、1つのまとまりの中で、同じユニットに同じ演出が、関係する出来事の数より多く出ていないか(=同じ演出が流れ直す)。召喚・攻撃・回復・強化・カウントダウンなど、種類は問わない
+// 場面ごとに特に数えるもの:
 //   A. 召喚(summon)の出来事の数 = 召喚の演出(feel-sg)が始まった回数(1体につき1回。右の召喚物だけ流し直される、が起きていないか)
 //   B. 数字つきのダメージの出来事の数 = ダメージの数字が出た回数(全体攻撃の最後の1体だけ、途中で消えて流れ直す、が起きていないか)
 // 注意: 元の不具合は、この環境では再現できなかった。再現できていない不具合は、このチェックでも見つからない。演出の表示・消し方・残す仕組み(LINGER_MS / sessRef / summonSeenRef / lingerRef)を触ったら、必ず流すこと。
@@ -13,36 +17,74 @@ const out = process.env.FX_OUT || '/tmp/fxcheck_dist'
 execSync(`npx vite build -c ${path.join(here, 'vite.config.mjs')}`, { cwd: path.join(here, '../..'), stdio: 'inherit', env: { ...process.env, FX_OUT: out } })
 const { chromium } = await import(process.env.FX_PLAYWRIGHT || 'playwright')
 const MIME = { '.webp': 'image/webp', '.js': 'text/javascript', '.html': 'text/html', '.mp3': 'audio/mpeg', '.png': 'image/png', '.json': 'application/json', '.css': 'text/css' }
-const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); let f = path.join(out, u === '/' ? 'index.html' : u); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f)) }).listen(0)
+const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); let f = path.join(out, u === '/' ? 'index.html' : u); if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r) }).listen(0)
+await new Promise((r) => srv.on('listening', r))
 const port = srv.address().port
-const b = await chromium.launch(); let bad = 0
-for (const name of ['summon2', 'aoe_on_summons']) {
+const b = await chromium.launch()
+const ALL = process.argv.includes('--all')
+const WAIT = Number(process.env.FX_WAIT_MS || 22000)
+
+async function run(label, query) {
   const p = await b.newPage({ viewport: { width: 430, height: 900 } })
-  p.on('pageerror', (e) => console.log('pageerror', e.message))
+  const errs = []
+  p.on('pageerror', (e) => errs.push(e.message))
   await p.addInitScript(() => {
-    window.__st = { log: [], groups: 0, summons: 0, dmg: 0, sg: new Map(), floats: 0 }
+    const st = (window.__st = { log: [], summons: 0, dmg: 0, floats: 0, sg: new Map(), cur: null, pend: { s: 0, d: 0 }, groups: 0, viol: [], per: new Map() })
     let last = ''
-    window.__feelGroup = (i, evs) => { const k = i + '|' + evs.map((x) => `${x.type}:${x.target || ''}<${x.src || ''}=${x.amount ?? ''}`).join(' '); if (k === last) return; last = k; if (i < 0) return; window.__st.log.push(Math.round(performance.now()) + ' ' + k)
-      for (const x of evs) { if (x.type === 'summon') window.__st.summons++; if (x.type === 'damage' && x.amount > 0 && !x.noNum) window.__st.dmg++ } }
-    const t0 = performance.now(); const seen = new WeakSet()
-    new MutationObserver((ms) => { for (const m of ms) m.addedNodes.forEach((n) => { if (n.nodeType !== 1) return
-      for (const el of [n, ...n.querySelectorAll('*')]) { if (seen.has(el)) continue; seen.add(el); const an = getComputedStyle(el).animationName
-        if (an === 'feel-sg' && el.closest('[data-testid=fx-summon-generic]')) { const uid = el.closest('[data-uid]')?.dataset.uid || '?'; // 物理の被弾(HitBurst)も同じ動き(feel-sg)を使うので、召喚の演出の中のものだけ数える
-          const arr = window.__st.sg.get(uid) || []; if (!arr.length || performance.now() - arr[arr.length - 1] > 300) { arr.push(performance.now()); window.__st.log.push(Math.round(performance.now()) + '   ★召喚の演出が始まった ' + uid) }; window.__st.sg.set(uid, arr) }
-        if (/feel-float/.test(an) && /^\d/.test(el.textContent || '')) window.__st.floats++ } }) }).observe(document, { childList: true, subtree: true })
+    window.__feelGroup = (i, evs) => {
+      const k = i + '|' + evs.map((x) => `${x.type}:${x.target || ''}<${x.src || ''}=${x.amount ?? ''}`).join(' ')
+      if (k === last) return; last = k; if (i < 0) return
+      st.groups++
+      const n = new Map() // ユニットごとに、この出来事のまとまりの中で、そのユニットに関係する出来事がいくつあるか
+      for (const x of evs) for (const u of new Set([x.target, x.src, x.uid].filter(Boolean))) n.set(u, (n.get(u) || 0) + 1)
+      st.snap = { f: st.floats, sg: [...st.sg].map(([k, v]) => [k, v.length]) }
+      st.cur = { i, n, types: evs.map((x) => x.type).join(','), cnt: new Map() }
+      st.summons += st.pend.s; st.dmg += st.pend.d; st.pend = { s: 0, d: 0 } // 数えるのは、1つ前までのまとまり(いまのまとまりは、まだ演出が出ている途中かもしれない)
+      for (const x of evs) { if (x.type === 'summon') st.pend.s++; if (x.type === 'damage' && x.amount > 0 && !x.noNum) st.pend.d++ }
+    }
+    const seen = new WeakSet()
+    new MutationObserver((ms) => { for (const m of ms) m.addedNodes.forEach((nd) => { if (nd.nodeType !== 1) return
+      for (const el of [nd, ...nd.querySelectorAll('*')]) { if (seen.has(el)) continue; seen.add(el)
+        const tid = el.getAttribute('data-testid') || ''
+        if (tid.startsWith('fx-') && !/idle|probe|^fx-av-|^fx-barrier$/.test(tid) && st.cur) { // C. 全般
+          const uid = el.closest('[data-uid]')?.getAttribute('data-uid')
+          if (uid) { const c = st.cur; const allow = c.n.get(uid) || 0; const key = uid + '|' + tid; const k2 = (c.cnt.get(key) || 0) + 1; c.cnt.set(key, k2)
+            if (!allow) st.viol.push(`関係ないユニット: ${tid} → ${uid} (出来事 #${c.i}: ${c.types})`)
+            else if (k2 > allow) st.viol.push(`同じ演出が多い: ${tid} → ${uid} ×${k2} / 出来事${allow}つ (#${c.i}: ${c.types})`) } }
+        const an = getComputedStyle(el).animationName
+        if (tid === 'fx-summon-generic' || tid === 'fx-amulet-summon') { const uid = el.closest('[data-uid]')?.dataset.uid || '?' // 召喚の演出の根。ユニット1体につき、何回始まったか
+          const arr = st.sg.get(uid) || []; arr.push(performance.now()); st.sg.set(uid, arr) }
+        if (/feel-float/.test(an) && /^\d/.test(el.textContent || '')) st.floats++ } }) }).observe(document, { childList: true, subtree: true })
   })
-  await p.goto(`http://localhost:${port}/?s=${name}`); await p.waitForTimeout(1500)
+  await p.goto(`http://localhost:${port}/?${query}`); await p.waitForTimeout(1500)
   const start = p.getByRole('button', { name: '対戦開始' }); if (await start.count()) await start.first().click()
   const auto = p.getByRole('button', { name: 'オート' }); if (await auto.count()) await auto.first().click() // 自分の番も自動で進める
-  await p.waitForTimeout(22000)
-  const st = await p.evaluate(() => ({ log: window.__st.log, summons: window.__st.summons, dmg: window.__st.dmg, floats: window.__st.floats, sg: [...window.__st.sg].map(([k, v]) => [k, v.length]) }))
-  if (process.env.FX_DEBUG) console.log(st.log.join('\n'))
-  const sgTotal = st.sg.reduce((a, [, n]) => a + n, 0); const dup = st.sg.filter(([, n]) => n > 1)
-  const okA = sgTotal === st.summons && dup.length === 0; const okB = st.floats === st.dmg
-  console.log(`[${name}] 召喚の出来事 ${st.summons} / 召喚の演出 ${sgTotal}${dup.length ? ' (2回以上: ' + dup.map(([k, n]) => k + '×' + n).join(',') + ')' : ''} → ${okA ? 'OK' : 'NG'} | ダメージの出来事 ${st.dmg} / 数字 ${st.floats} → ${okB ? 'OK' : 'NG'}`)
-  if (!okA || !okB) bad++
+  await p.waitForTimeout(WAIT)
+  const st = await p.evaluate(() => ({ summons: window.__st.summons, dmg: window.__st.dmg, floats: window.__st.snap ? window.__st.snap.f : 0, groups: window.__st.groups, viol: window.__st.viol, sg: window.__st.snap ? window.__st.snap.sg : [] })) // 演出の数は、最後のまとまりが始まった時点のもの(出来事の数と、同じ範囲にそろえる)
   await p.close()
+  const sgTotal = st.sg.reduce((a, [, n]) => a + n, 0); const dup = st.sg.filter(([, n]) => n > 1)
+  const probs = []
+  if (sgTotal !== st.summons || dup.length) probs.push(`召喚の出来事 ${st.summons} / 召喚の演出 ${sgTotal}${dup.length ? ' (2回以上: ' + dup.map(([k, n]) => k + '×' + n).join(',') + ')' : ''}`)
+  if (st.floats !== st.dmg) probs.push(`ダメージの出来事 ${st.dmg} / 数字 ${st.floats}`)
+  probs.push(...[...new Set(st.viol)].slice(0, 6))
+  if (errs.length) probs.push('pageerror: ' + errs[0].slice(0, 120))
+  console.log(`[${label}] 出来事のまとまり ${st.groups} / 召喚 ${st.summons} / ダメージ数字 ${st.dmg} → ${probs.length ? 'NG' : 'OK'}`)
+  for (const x of probs) console.log('    ' + x)
+  return probs.length ? 1 : 0
 }
+
+// 決まった場面(複数召喚・全体攻撃のあとに召喚物)
+let bad = 0
+for (const name of ['summon2', 'aoe_on_summons']) bad += await run(name, `s=${name}`)
+// 全キャラ: 3体ずつのチームで、ダミー3体と戦う
+const probe = await b.newPage(); await probe.goto(`http://localhost:${port}/?s=summon2`); await probe.waitForTimeout(800)
+const ids = await probe.evaluate(() => window.__feelIds); await probe.close()
+const teams = []; for (let i = 0; i < ids.length; i += 3) teams.push(ids.slice(i, i + 3))
+const pick = ALL ? teams : teams.filter((_, i) => i % 8 === 0) // 早い版は、8チームに1つ(全体の約1/8)
+console.log(`全キャラ ${ids.length}体 → ${pick.length}/${teams.length} チームを流す`)
+const PAR = Number(process.env.FX_PAR || 5); let next = 0
+const rs = await Promise.all(Array.from({ length: PAR }, async () => { let n = 0; while (next < pick.length) { const t = pick[next++]; n += await run('team ' + t.join('+'), `s=team&ids=${t.join(',')}`) } return n })) // 並べて流すので、数は最後にまとめて足す
+bad += rs.reduce((a, n) => a + n, 0)
 await b.close(); srv.close()
-console.log(bad ? `NG: ${bad} シナリオで「1回の出来事が2回以上/0回」の演出があった` : 'OK: すべてのシナリオで「1つの出来事 = 1回の演出」')
+console.log(bad ? `NG: ${bad} 場面で「要らん演出・同じ演出の流れ直し・数の食い違い」があった` : 'OK: すべての場面で「1つの出来事 = 1回の演出」(関係ないユニットにも出ていない)')
 process.exit(bad ? 1 : 0)
