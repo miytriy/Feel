@@ -51,20 +51,20 @@ export function classTraitOf(defs) {
 const hasTypeName = (u, name) => String(u.type || '').split('/').includes(name)
 
 export const KEYWORDS = {
-  guard: { label: '守護', desc: '相手は守護を持つキャラ以外を攻撃できない' },
-  stealth: { label: '潜伏', desc: '相手の特性で選ばれず、攻撃もされない。攻撃するか能力でダメージを与えると失う' },
+  guard: { label: '守護', desc: '相手の場のフォロワーは守護を持つフォロワー以外を攻撃できない' },
+  stealth: { label: '潜伏', desc: '相手の能力で選ばれず、相手のフォロワーから攻撃されない。攻撃するか能力によってダメージを与えたとき、潜伏を失う' },
   aura: { label: 'オーラ', desc: '相手の能力で選ばれない' },
-  intimidate: { label: '威圧', desc: '相手のスキルで選ばれない' },
-  rush: { label: '突進', desc: '場に出たターンでも、召喚物にはスキルを発動できる' },
-  dash: { label: '疾走', desc: '場に出たターンでも、だれにでもスキルを発動できる。ラウンド開始時に行動順100%アップ' },
-  finisher: { label: '必殺', desc: 'スキルでダメージを与えるとき、ターゲットに対象の最大HP15%分の必殺ダメージを与える。そのターゲットが召喚物だったとき、それを破壊する' },
+  intimidate: { label: '威圧', desc: '相手のフォロワーから攻撃されない' },
+  rush: { label: '突進', desc: '場に出たターンでも召喚物を攻撃できる' },
+  dash: { label: '疾走', desc: '場に出たターンでもフォロワーを攻撃できる。ラウンド開始時に行動順100%アップ' },
+  finisher: { label: '必殺', desc: '攻撃によって相手の召喚物にダメージを与えたとき、残り体力に関係なく破壊する' },
   drain: { label: 'ドレイン', desc: 'スキルで与えたダメージと同じだけ自身を回復' },
   noDamage: { label: 'ダメージ0', desc: '受けるダメージを0にする(HPは減らない)' },
-  barrier: { label: 'バリア', desc: '攻撃を一回0ダメージにして壊れる' },
+  barrier: { label: 'バリア', desc: '受けるダメージを0にする。その後バリアを失う' },
   noAttackChar: { label: 'キャラクターを攻撃できない', desc: 'スキルでキャラクターを攻撃できない(召喚物だけを攻撃できる)' },
   noAttackFollower: { label: 'フォロワーを攻撃できない', desc: 'スキルでフォロワー(キャラ・召喚物)を攻撃できない(攻撃できる相手がいないので、スキルを発動できない)' },
   silence: { label: 'スキル発動不可', desc: 'スキルを発動できない' },
-  evidence: { label: '証拠', desc: '証拠を持つアミュレットをアクトすることで、最も近い味方1体の行動順が5%アップする。自分の場の証拠の数は合算され、これは相手の能力で選ばれない' },
+  evidence: { label: '証拠', desc: '証拠を持つアミュレットをアクトすることで、最も近い味方1体の行動順が10%アップする。自分の場の証拠の数は合算され、これは相手の能力で選ばれない' },
   noAbilityDestroy: { label: '能力で破壊できない', desc: '能力(スペル・ほかのユニットの効果)で破壊されない。ダメージで倒れることはある' },
   earthSign: { label: '土の印', desc: '自分の場の土の印の数は合算される。土の印は土の秘術によって消費される。これは能力で破壊できず、相手の能力で選ばれない' },
 }
@@ -2540,19 +2540,8 @@ function doSkill(state, actor, targetUid, opts) {
   emit(state, 'attack', { src: actor.uid, target: target.uid, skill: skill.name })
   state.means = skill.name // これから与えるダメージの攻撃手段(攻撃時の能力が働いたあとに決める)
   const { damage, isCrit } = calcDamage(actor, target, skill, { ...opts, bySkill: true })
-  // 必殺は、スキルのダメージより先に入る(最大HPの15%。防御は無視)。バリア・アミュレット相手は、ダメージが入らないので必殺も働かない
-  let finDealt = 0
-  const willHit = damage > 0 && target.alive && !target.isAmulet && !(target.barrier > 0)
-  if (hasKw(actor, 'finisher') && willHit) {
-    const fixed = Math.floor(target.maxHp * FINISHER_RATE)
-    if (fixed > 0) {
-      dealDamage(target, fixed, true)
-      emit(state, 'damage', { src: actor.uid, target: target.uid, amount: fixed, means: '必殺', dmgType: 'finisher' })
-      if (!target.alive) target.killedBy = actor.uid
-      finDealt = fixed
-      state.log.push(`【必殺】${target.name}に${fixed}の必殺ダメージ`)
-    }
-  }
+  // 必殺: 攻撃で相手の召喚物にダメージを与えたとき、残り体力に関係なく破壊する(最大HPの割合ダメージはない)
+  const finDealt = 0
   const dealt = applyDamage(state, actor, target, damage, skill.type === 'true', skill.type)
   if (dealt > 0 || finDealt > 0) {
     if (dealt > 0) {
@@ -2562,18 +2551,18 @@ function doSkill(state, actor, targetUid, opts) {
       state.log.push(`${actor.name}の「${skill.name}」!`)
     }
     const total = dealt + finDealt
-    // 召喚物(アミュレットではない)がターゲットなら、そのまま破壊する
-    if (hasKw(actor, 'finisher') && finDealt > 0 && target.field === 'summon' && !target.isAmulet) { // ダメージで先に倒れていても、必殺の破壊が働いた扱い(数字を出さない)
-      const wasAlive = target.alive
-      target.hp = 0
-      target.alive = false
-      target.killedBy = target.killedBy || actor.uid
-      if (wasAlive) state.log.push(`【必殺】${target.name}は破壊された`)
-      for (const e of state.events) if (e.type === 'damage' && e.target === target.uid && e.src === actor.uid) e.noNum = true // 必殺の破壊が働いたときは、ダメージの数字を画面に出さない(計算・ログは、そのまま)
-    }
     if (hasKw(actor, 'drain') || seasonDrain(state, actor)) heal(state, actor, total)
   } else {
     state.log.push(`${actor.name}の「${skill.name}」!`)
+  }
+  if (hasKw(actor, 'finisher') && target.field === 'summon' && !target.isAmulet) { // 必殺: ダメージが0でも、相手の召喚物は破壊される
+    if (target.alive) {
+      target.hp = 0
+      target.alive = false
+      target.killedBy = target.killedBy || actor.uid
+      state.log.push(`【必殺】${target.name}は破壊された`)
+      for (const e of state.events) if (e.type === 'damage' && e.target === target.uid && e.src === actor.uid) e.noNum = true // 必殺の破壊が働いたときは、ダメージの数字を画面に出さない(計算・ログは、そのまま)
+    }
   }
   { // シーズン補正②: ビショップの装破ダメージ(防御力の75%。防御・アーマー・耐性を無視)・ロイヤルの次回強化・ウィッチの耐性ダウン
     const pierce = seasonPierce(state, actor, target)
