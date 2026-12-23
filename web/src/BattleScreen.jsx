@@ -2496,6 +2496,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     }
   }
   const groupEvs = play ? play.events.slice(gStart, gEnd + 1) : []
+  if (typeof window !== 'undefined' && window.__feelGroup) window.__feelGroup(play ? play.i : -1, groupEvs) // 演出の再発チェック用(tools/fxcheck)。通常は何もしない
   const avFx = (() => { const m = {}; for (const x of groupEvs) if (x.type === 'av') m[x.target] = { dir: x.dir }; return Object.keys(m).length ? { ...m, tick: play ? play.i : 0 } : null })() // 行動順の上昇・下降: アクションバーの該当ユニットに出す
   const fxFor0 = (uid) => {
     const mine = groupEvs.filter((x) => x.target === uid) // まとまった出来事の中から、この人に起きたものを探す
