@@ -1,6 +1,6 @@
-// 進化時に相手のフォロワーへ与える能力: ターン終了時、自分の場すべてに100の確定ダメージを割り振る
+// 進化時に相手のフォロワーへ与える能力: ターン終了時、自分の場すべてに100の確定ダメージを割りふる
 const spread = {
-  name: 'ターン終了時', trigger: 'turnEnd', desc: 'ターン終了時、自分の場すべてに100の確定ダメージを割り振る。',
+  name: 'ターン終了時', trigger: 'turnEnd', desc: 'ターン終了時、自分の場すべてに100の確定ダメージを割りふる。',
   effects: [{ type: 'damage', stat: 'atk', mult: 0, add: 100, split: true, dmgType: 'true', target: 'allyFollowers' }],
 }
 
@@ -18,7 +18,7 @@ export default {
       ],
     },
     {
-      name: '進化時', trigger: 'onEvolve', desc: '相手の場のフォロワー2体を選ぶ。それは「ターン終了時、自分の場すべてに100の確定ダメージを割り振る。」を持つ。',
+      name: '進化時', trigger: 'onEvolve', desc: '相手の場のフォロワー2体を選ぶ。それは「ターン終了時、自分の場すべてに100の確定ダメージを割りふる。」を持つ。',
       effects: [
         { type: 'gainPassive', passive: spread, target: 'enemyFollowerOne', choose: true },
         { type: 'gainPassive', passive: spread, target: 'enemyFollowerOne2', choose: true },

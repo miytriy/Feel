@@ -30,7 +30,7 @@ const slot = (S) => ({ slot: 'sp0', id: S.id, name: S.name, cost: S.cost, baseDe
   E.fireTrigger(t, 'onEvolve', mine(t, L.name)[0], { opts: {} })
   assert.equal(mine(t, W.name).filter((u) => u.alive).length, 1, '白の章が出る')
 }
-// 3) 黒の章 ⇄ 白の章: カウントダウン_1 なので、自分のターン開始で破壊 → ラストワード(黒: 相手のキャラ全員に合計100を割り振る / 白: 味方に合計100ヒール)→ もう一方を召喚、を繰り返す
+// 3) 黒の章 ⇄ 白の章: カウントダウン_1 なので、自分のターン開始で破壊 → ラストワード(黒: 相手のキャラ全員に合計100を割りふる / 白: 味方に合計100ヒール)→ もう一方を召喚、を繰り返す
 {
   const foes = [dm('敵1', 1000), dm('敵2', 1000)]
   const t = E.createBattle([dm('味方'), K], foes, {}); t.round = 10

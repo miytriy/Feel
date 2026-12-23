@@ -7,10 +7,10 @@ export default {
   passives: [
     {
       name: 'ファンファーレ', trigger: 'fanfare',
-      desc: '相手の場のキャラクター1体を選ぶ。それに250の物理ダメージ。自分の場のキャラクターに500のヒールを割り振る。',
+      desc: '相手の場のキャラクター1体を選ぶ。それに250の物理ダメージ。自分の場のキャラクターに500のヒールを割りふる。',
       effects: [
         { type: 'damage', stat: 'atk', mult: 0, add: 250, dmgType: 'physical', target: 'enemyOne', choose: true }, // 相手の場のキャラクター1体
-        { type: 'heal', flat: 500, split: true, target: 'allies' }, // 「割り振る」= 合計500を、自分の場のキャラクターの人数で等分する
+        { type: 'heal', flat: 500, split: true, target: 'allies' }, // 「割りふる」= 合計500を、自分の場のキャラクターの人数で等分する
       ],
     },
   ],

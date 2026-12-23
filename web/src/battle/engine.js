@@ -1714,7 +1714,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
     let targets = resolveTargets(state, source, e.target || 'self', { ...ctx, only: e, followers: e.followers, units: e.units })
     const tf = filterOf(e, EFFECT_FILTER_KEYS) // 指定のクラス・タイプ・名前・場(main / summon)だけ
     if (hasFilter(tf)) targets = targets.filter((t) => matchUnit(t, tf))
-    targets = targets.filter((t) => t && (t.alive || t.uid === source.uid)) // 破壊されたキャラ・召喚物は、割り振り・ランダム・効果の対象に含めない(ラストワードなど、倒れた本人が自分に使う効果だけは残す)
+    targets = targets.filter((t) => t && (t.alive || t.uid === source.uid)) // 破壊されたキャラ・召喚物は、割りふり・ランダム・効果の対象に含めない(ラストワードなど、倒れた本人が自分に使う効果だけは残す)
     if (e.samePrev) targets = (ctx.prevTargets || []).map((id) => getUnit(state, id)).filter((x) => x && x.alive) // 「そのフォロワー」: 直前の効果と同じ対象(ランダムに選んだ同じ相手に、続けて別の効果を与える)
     const eCount = e.countCrests ? (state.crests?.[source.team]?.length || 0) : e.count // countCrests: 「Xは自分のクレストの数」
     if (e.exceptPrev) targets = targets.filter((t) => !(ctx.prevTargets || []).includes(t.uid)) // 「それ以外」: 直前の効果の対象は除く
@@ -1734,9 +1734,9 @@ function runEffectsInner(state, source, effects, ctx = {}) {
       targets = []
       while (targets.length < (eCount ?? 1) && pool.length) targets.push(pool.splice(Math.floor(rng() * pool.length), 1)[0])
     }
-    // 「割り振る」(split)の人数 = 実際に受けとれる対象の数(生きている者。アミュレットは体力がなくダメージも回復も受けないので数えない)。対象が1人だけなら、合計がすべてその1人に入る
+    // 「割りふる」(split)の人数 = 実際に受けとれる対象の数(生きている者。アミュレットは体力がなくダメージも回復も受けないので数えない)。対象が1人だけなら、合計がすべてその1人に入る
     const splitN = Math.max(1, targets.filter((x) => x && x.alive && !x.isAmulet).length)
-    let spreadEach = null // 必殺ダメージ割り振りの1人あたりの数字
+    let spreadEach = null // 必殺ダメージ割りふりの1人あたりの数字
     let nDestroyed = 0 // この効果で破壊した数。あとの効果の perDestroyed(damage)で使う(「Xはアミュレットを破壊した総数」)
     const ownDefer = e.type === 'damage' && !state.deferSurvive
     if (ownDefer) state.deferSurvive = []
@@ -1765,9 +1765,9 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           if (e.destroyIfSummon && t.alive && t.field === 'summon' && !abilityProof(t, state)) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`) } // ターゲットが召喚物だったときは、それを破壊する
           break
         }
-        case 'finisherSpread': { // 必殺ダメージの割り振り: 対象の総最大HP ÷ 対象の人数 = 平均最大HP の15%を、全員に必殺ダメージとして与える(防御無視)
+        case 'finisherSpread': { // 必殺ダメージの割りふり: 対象の総最大HP ÷ 対象の人数 = 平均最大HP の15%を、全員に必殺ダメージとして与える(防御無視)
           if (!t.alive || t.isAmulet) break
-          if (spreadEach == null) { // 最初に1回だけ計算(途中で倒れても、割り振りの数字は変わらない)
+          if (spreadEach == null) { // 最初に1回だけ計算(途中で倒れても、割りふりの数字は変わらない)
             const live = targets.filter((x) => x && x.alive && !x.isAmulet)
             spreadEach = Math.floor((live.reduce((a, x) => a + x.maxHp, 0) / Math.max(1, live.length)) * FINISHER_RATE) // 総最大HP÷人数 を「最大HP」とみなし、その15%(必殺)
           }
@@ -1781,7 +1781,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           const hb = (st, tt, n) => heal(st, tt, n * (1 + (source.healUp || 0) / 100)) // 治癒量%(遺物)
           if (e.pctMax != null) hb(state, t, (t.maxHp * e.pctMax) / 100) // 回復される本人の最大HPの○%
           else if (e.pctPerSummon != null) hb(state, t, (t.maxHp * e.pctPerSummon * summonsOf(state, source).length) / 100) // 回復する本人の最大HPの(pctPerSummon×召喚物の数)%
-          else if (e.split && e.flat != null) hb(state, t, e.flat / splitN) // 回復量を、対象の人数で等分に割り振る(全体で合計 flat)
+          else if (e.split && e.flat != null) hb(state, t, e.flat / splitN) // 回復量を、対象の人数で等分に割りふる(全体で合計 flat)
           else hb(state, t, (e.flat ?? (e.stat === 'maxHp' ? source.maxHp : source.atk) * (e.mult ?? 1)) + perAmount(state, source, e))
           break
         }

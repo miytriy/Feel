@@ -12,10 +12,10 @@ export default {
         type: 'crest',
         crest: {
           name: '天弓の賦・サヴェル',
-          desc: '自分の場の元の速度最小のキャラクターのターン終了時、相手の場のフォロワーすべてに必殺ダメージを割り振る。',
+          desc: '自分の場の元の速度最小のキャラクターのターン終了時、相手の場のフォロワーすべてに必殺ダメージを割りふる。',
           passives: [{
             name: 'ターン終了時', trigger: 'allyTurnEnd', condition: { lowestBaseSpd: true },
-            desc: '相手の場のフォロワーすべてに必殺ダメージを割り振る。',
+            desc: '相手の場のフォロワーすべてに必殺ダメージを割りふる。',
             effects: [{ type: 'finisherSpread', target: 'enemyFollowers' }],
           }],
         },

@@ -13,14 +13,14 @@ export default {
         type: 'crest',
         crest: {
           name: '新たなる少女・エース', countdown: 3, // 【カウントダウン_3】
-          desc: '【カウントダウン_3】自分のターン終了時、自分の場の生存しているキャラクターが5体未満なら、最も近い味方1体の行動順+10%。5体なら、自分の場のキャラクターすべてに100のヒールを割り振る。',
+          desc: '【カウントダウン_3】自分のターン終了時、自分の場の生存しているキャラクターが5体未満なら、最も近い味方1体の行動順+10%。5体なら、自分の場のキャラクターすべてに100のヒールを割りふる。',
           passives: [
             {
               name: 'ターン終了時', trigger: 'turnEnd',
-              desc: '自分の場の生存しているキャラクターが5体未満なら、最も近い味方1体の行動順+10%。5体なら、自分の場のキャラクターすべてに100のヒールを割り振る。',
+              desc: '自分の場の生存しているキャラクターが5体未満なら、最も近い味方1体の行動順+10%。5体なら、自分の場のキャラクターすべてに100のヒールを割りふる。',
               effects: [
                 { type: 'advance', pct: 10, target: 'nearestAlly', condition: { fieldCharsBelow: 5 } },
-                { type: 'heal', flat: 100, split: true, target: 'allies', condition: { fieldCharsAtLeast: 5 } }, // 割り振る = 合計100を、場のキャラクターの人数で等分
+                { type: 'heal', flat: 100, split: true, target: 'allies', condition: { fieldCharsAtLeast: 5 } }, // 割りふる = 合計100を、場のキャラクターの人数で等分
               ],
             },
           ],

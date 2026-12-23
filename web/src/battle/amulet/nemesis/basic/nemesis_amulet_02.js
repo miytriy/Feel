@@ -7,10 +7,10 @@ export default {
   passives: [
     {
       name: 'ラストワード', trigger: 'lastWord',
-      desc: '相手のキャラクターすべてに100物理ダメージを割り振る。『新約・白の章』1つを自分の場に召喚。',
-      log: '相手のキャラクターすべてに100物理ダメージを割り振る。『新約・白の章』1つを自分の場に召喚。',
+      desc: '相手のキャラクターすべてに100物理ダメージを割りふる。『新約・白の章』1つを自分の場に召喚。',
+      log: '相手のキャラクターすべてに100物理ダメージを割りふる。『新約・白の章』1つを自分の場に召喚。',
       effects: [
-        { type: 'damage', stat: 'atk', mult: 0, add: 100, split: true, dmgType: 'physical', target: 'enemies' }, // 「割り振る」= 合計100を、人数で等分する
+        { type: 'damage', stat: 'atk', mult: 0, add: 100, split: true, dmgType: 'physical', target: 'enemies' }, // 「割りふる」= 合計100を、人数で等分する
         { type: 'summon', count: 1, unitId: 'nemesis_amulet_03' },
       ],
     },

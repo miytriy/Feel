@@ -8,8 +8,8 @@ export default {
   passives: [
     {
       name: 'ファンファーレ', trigger: 'fanfare',
-      desc: '相手の場のフォロワーすべてに500ダメージ。自分のキャラクターすべてに500のヒールを割り振る。',
-      log: '相手の場のフォロワーすべてに500ダメージ。自分のキャラクターすべてに500のヒールを割り振る。',
+      desc: '相手の場のフォロワーすべてに500ダメージ。自分のキャラクターすべてに500のヒールを割りふる。',
+      log: '相手の場のフォロワーすべてに500ダメージ。自分のキャラクターすべてに500のヒールを割りふる。',
       effects: [
         { type: 'damage', stat: 'atk', mult: 0, add: 500, dmgType: 'physical', target: 'enemyFollowers' },
         { type: 'heal', flat: 500, split: true, target: 'allies' },

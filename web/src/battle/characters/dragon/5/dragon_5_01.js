@@ -8,12 +8,12 @@ export default {
     'guard', // 【守護】
     {
       name: '常時', trigger: 'turnEnd',
-      desc: '自身のターン終了時、これが進化前なら、相手の場のフォロワーからランダム2体に400物理ダメージ。自分の場のキャラクターすべてに400ヒールを割り振る。進化後なら、相手の場のキャラクターすべてに400物理ダメージを割り振る。',
-      log: '相手の場のフォロワーからランダム2体に400物理ダメージ。自分の場のキャラクターすべてに400ヒールを割り振る。',
-      logIf: [{ condition: { evolved: true }, log: '相手の場のキャラクターすべてに400物理ダメージを割り振る。' }], // 進化後は、置き換わる
+      desc: '自身のターン終了時、これが進化前なら、相手の場のフォロワーからランダム2体に400物理ダメージ。自分の場のキャラクターすべてに400ヒールを割りふる。進化後なら、相手の場のキャラクターすべてに400物理ダメージを割りふる。',
+      log: '相手の場のフォロワーからランダム2体に400物理ダメージ。自分の場のキャラクターすべてに400ヒールを割りふる。',
+      logIf: [{ condition: { evolved: true }, log: '相手の場のキャラクターすべてに400物理ダメージを割りふる。' }], // 進化後は、置き換わる
       effects: [
         { type: 'damage', stat: 'atk', mult: 0, add: 400, dmgType: 'physical', target: 'enemyFollowerRandom', count: 2, condition: { evolved: false } }, // 重ならないランダム2体
-        { type: 'heal', flat: 400, split: true, target: 'allies', condition: { evolved: false } }, // 「割り振る」= 合計400を、人数で等分する
+        { type: 'heal', flat: 400, split: true, target: 'allies', condition: { evolved: false } }, // 「割りふる」= 合計400を、人数で等分する
         { type: 'damage', stat: 'atk', mult: 0, add: 400, split: true, dmgType: 'physical', target: 'enemies', condition: { evolved: true } },
       ],
     },

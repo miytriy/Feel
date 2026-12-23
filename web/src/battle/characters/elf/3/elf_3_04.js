@@ -9,7 +9,7 @@ export default {
     // 「HP」の減少 = 現在HPの減少(loseHp)。最大HPは変わらない。0以下になったら倒れる
     { name: 'ファンファーレ', trigger: 'fanfare', desc: '相手の場のフォロワーすべては-0/-200する。', log: '相手の場のフォロワーすべては-0/-200する。', effects: [{ type: 'loseHp', amount: 200, target: 'enemyFollowers' }] },
     // enemyHpDown: 相手のフォロワーの現在HPが場で減らされたとき(-0/-200・クレストの-100/-100など。ダメージは含まない)。oncePerTurn: ターンごとに1回
-    { name: '常時', trigger: 'enemyHpDown', oncePerTurn: true, desc: '相手のフォロワーのHPが場で-されたとき、そのターンごとに1回、自分の場のフォロワーすべてに100のヒールを割り振る。', log: '自分の場のフォロワーすべてに100のヒールを割り振る。', effects: [{ type: 'heal', flat: 100, split: true, target: 'allyFollowers' }] },
+    { name: '常時', trigger: 'enemyHpDown', oncePerTurn: true, desc: '相手のフォロワーのHPが場で-されたとき、そのターンごとに1回、自分の場のフォロワーすべてに100のヒールを割りふる。', log: '自分の場のフォロワーすべてに100のヒールを割りふる。', effects: [{ type: 'heal', flat: 100, split: true, target: 'allyFollowers' }] },
     {
       name: '進化時', trigger: 'onEvolve',
       desc: '相手は『クレスト:不殺の継承者・クルル』を持つ。',

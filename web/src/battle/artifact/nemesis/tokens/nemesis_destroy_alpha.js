@@ -8,8 +8,8 @@ export default {
   passives: [
     {
       name: '常時', trigger: 'turnEnd',
-      desc: '自分のターン終了時、自分の場のキャラクターすべてに300のヒールを割り振る。',
-      log: '自分の場のキャラクターすべてに300のヒールを割り振る。',
+      desc: '自分のターン終了時、自分の場のキャラクターすべてに300のヒールを割りふる。',
+      log: '自分の場のキャラクターすべてに300のヒールを割りふる。',
       effects: [{ type: 'heal', flat: 300, split: true, target: 'allies' }],
     },
   ],

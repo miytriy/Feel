@@ -6,8 +6,8 @@ export default {
   passives: [
     {
       name: 'ラストワード', trigger: 'lastWord',
-      desc: '自分のキャラクターすべてに100ヒールを割り振る。『新約・黒の章』1つを自分の場に召喚。',
-      log: '自分のキャラクターすべてに100ヒールを割り振る。『新約・黒の章』1つを自分の場に召喚。',
+      desc: '自分のキャラクターすべてに100ヒールを割りふる。『新約・黒の章』1つを自分の場に召喚。',
+      log: '自分のキャラクターすべてに100ヒールを割りふる。『新約・黒の章』1つを自分の場に召喚。',
       effects: [
         { type: 'heal', flat: 100, split: true, target: 'allies' },
         { type: 'summon', count: 1, unitId: 'nemesis_amulet_02' },

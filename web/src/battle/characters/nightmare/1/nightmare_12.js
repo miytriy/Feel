@@ -4,7 +4,7 @@ export default {
   tags: ['範囲攻撃', '大ダメージ', 'メインアタッカー'],
   skill: { name: '攻撃', stat: 'atk', type: 'physical', mult: 1.0 }, // 相手単体に攻撃力100%分の物理ダメージ
   passives: [
-    { name: 'ファンファーレ', trigger: 'fanfare', desc: '相手の場のフォロワーすべてに700の物理ダメージを割り振る。',
+    { name: 'ファンファーレ', trigger: 'fanfare', desc: '相手の場のフォロワーすべてに700の物理ダメージを割りふる。',
       effects: [{ type: 'damage', stat: 'atk', mult: 0, add: 700, split: true, dmgType: 'physical', target: 'enemies' }] },
     { name: '進化時', trigger: 'onEvolve', desc: '場のすべてのフォロワーに300の物理ダメージ。',
       effects: [

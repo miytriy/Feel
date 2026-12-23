@@ -3,11 +3,11 @@
 export default {
   id: 'dragon_spell_04', name: '栄弦の奏楽', class: 'ドラゴン/スペル', rarity: 'silver',
   cost: 3, // MP
-  desc: '最も近い味方1体の行動順20%アップ。【覚醒】なら、自分の場のフォロワーすべてに200のヒールを割り振る。',
+  desc: '最も近い味方1体の行動順20%アップ。【覚醒】なら、自分の場のフォロワーすべてに200のヒールを割りふる。',
   log: '最も近い味方1体の行動順20%アップ。',
-  logIf: [{ condition: { awaken: true }, log: '最も近い味方1体の行動順20%アップ。自分の場のフォロワーすべてに200のヒールを割り振る。' }], // 【覚醒】のときは、ヒールも
+  logIf: [{ condition: { awaken: true }, log: '最も近い味方1体の行動順20%アップ。自分の場のフォロワーすべてに200のヒールを割りふる。' }], // 【覚醒】のときは、ヒールも
   effects: [
     { type: 'advance', pct: 20, target: 'nearestAlly' },
-    { type: 'heal', flat: 200, split: true, target: 'allyFollowers', condition: { awaken: true } }, // 200を人数で割り振る
+    { type: 'heal', flat: 200, split: true, target: 'allyFollowers', condition: { awaken: true } }, // 200を人数で割りふる
   ],
 }
