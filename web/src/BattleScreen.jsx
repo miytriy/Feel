@@ -1180,17 +1180,22 @@ function SideInfo({ state, team, flagFx = {}, onPick = null }) {
   )
 }
 
+// エクストラMPのボタン(PCは、MPの下 / スマホは、自分のステータスの横)。もう一度押すと取り消せる
+function ExtraMpButton({ state, team, onExtra, canExtra, canceling }) {
+  if (!EXPERIMENTAL.extraMp || !state.xmp) return null
+  const used = state.xmp[team]?.used
+  return (
+    <button data-testid={`extra-mp-${team === ME ? 'me' : 'opp'}`} onClick={(e) => { e.stopPropagation(); onExtra?.() }} disabled={!onExtra || !canExtra} style={{ ...goldBtn(!onExtra || !canExtra), width: 'auto', padding: '4px 12px', fontSize: 12 }}>
+      {canceling ? 'エクストラMP 取り消し' : `エクストラMP(+1)${used ? ' 使用済み' : ''}`}
+    </button>
+  )
+}
 // MPの楕円(召喚物の段の横)
 function MpOval({ state, team, onExtra, canExtra, canceling }) {
-  const used = state.xmp?.[team]?.used
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
       <div data-testid={`mp-oval-${team === ME ? 'me' : 'opp'}`} style={{ ...sideBox(), padding: '8px 18px', fontSize: 18, borderRadius: 999 }}><span style={{ color: C.mute }}>MP</span> {state.mp[team]}/{state.mpMax[team]}</div>
-      {EXPERIMENTAL.extraMp && state.xmp && (
-        <button data-testid={`extra-mp-${team === ME ? 'me' : 'opp'}`} onClick={onExtra} disabled={!onExtra || !canExtra} style={{ ...goldBtn(!onExtra || !canExtra), width: 'auto', padding: '4px 12px', fontSize: 12 }}>
-          {canceling ? 'エクストラMP 取り消し' : `エクストラMP(+1)${used ? ' 使用済み' : ''}`}
-        </button>
-      )}
+      <ExtraMpButton state={state} team={team} onExtra={onExtra} canExtra={canExtra} canceling={canceling} />
     </div>
   )
 }
@@ -3076,7 +3081,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       <Row tight title="相手の召喚物" color={C.enemy}>{summonCards(enemySummons)}</Row>
 
       <Row tight title="自分の召喚物" color={C.player}>{summonCards(playerSummons)}</Row>
-      <Row extra={<><TeamStatus state={view} team={ME} inline flagFx={flagFx} onPick={pickCrest} /><SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} /></>} title="自分" color={C.player}>{players.map(card)}</Row>
+      <Row extra={<><TeamStatus state={view} team={ME} inline flagFx={flagFx} onPick={pickCrest} /><ExtraMpButton state={view} team={ME} onExtra={playerTurn && !view.pending ? () => act({ type: legal.some((a) => a.type === 'cancelExtraMp') ? 'cancelExtraMp' : 'extraMp' }) : null} canExtra={legal.some((a) => a.type === 'extraMp' || a.type === 'cancelExtraMp')} canceling={legal.some((a) => a.type === 'cancelExtraMp')} /><SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} /></>} title="自分" color={C.player}>{players.map(card)}</Row>
       {spellsBlock && <div aria-hidden="false" style={{ height: SPELL_PEEK + 8 }} />}{/* 画面の下に固定する札のぶんの余白 */}
       {artifactBlock && <div style={{ marginTop: 8 }}>{artifactBlock}</div>}
         </div>
