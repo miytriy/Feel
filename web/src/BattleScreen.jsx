@@ -1316,6 +1316,24 @@ function SideLogItem({ it, big, leaving, onGone, setRef }) {
 export function SideLog({ items, big = false, onGone }) {
   const els = useRef(new Map())
   const tops = useRef(new Map())
+  const [fit, setFit] = useState(SIDE_LOG_MAX) // PC: 盤面の下の空きに収まる数(盤面に重ならない)
+  const [wid, setWid] = useState(320)
+  const boxRef = useRef(null)
+  useLayoutEffect(() => {
+    if (!big) return undefined
+    const measure = () => { // 盤面(カード)のいちばん下から画面の下までの空きに、いくつ入るか(最低1つ)
+      const rs = [...document.querySelectorAll('[data-uid]')].map((n) => n.getBoundingClientRect()).filter((q) => q.width > 0 && q.left < 360)
+      const bottomEdge = rs.length ? Math.max(...rs.map((q) => q.bottom)) : 0
+      const one = (boxRef.current?.firstElementChild?.getBoundingClientRect().height || 66) + 6
+      const n = Math.floor((window.innerHeight - 12 - bottomEdge - 8) / one)
+      setFit(Math.max(1, Math.min(SIDE_LOG_MAX, n)))
+      const left = rs.length ? Math.min(...rs.map((q) => q.left)) : 360 // 下に入りきらないときは、盤面の左の空きに収まる幅にする(重ならない)
+      setWid(n >= 1 ? 320 : Math.max(150, Math.min(320, Math.floor(left - 18 - 10))))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [big, items.length])
   const setRef = (k, el) => { if (el) els.current.set(k, el); else els.current.delete(k) }
   useLayoutEffect(() => {
     const next = new Map()
@@ -1334,9 +1352,9 @@ export function SideLog({ items, big = false, onGone }) {
     tops.current = next
   }, [items])
   if (!items.length) return null
-  const over = Math.max(0, items.length - SIDE_LOG_MAX) // 最大数を超えた、古いもの(消えている最中)
+  const over = Math.max(0, items.length - (big ? fit : SIDE_LOG_MAX)) // 最大数を超えた、古いもの(消えている最中)
   return (
-    <div data-testid="side-log" aria-live="polite" style={{ position: 'fixed', left: big ? 18 : 6, bottom: big ? '38%' : 'calc(min(168px, 30vh) + 8px + env(safe-area-inset-bottom))', zIndex: 8, width: big ? 320 : 'min(230px, 56vw)', display: 'flex', flexDirection: 'column', gap: 6, pointerEvents: 'none' }}>
+    <div ref={boxRef} data-testid="side-log" aria-live="polite" style={{ position: 'fixed', left: big ? 18 : 6, bottom: big ? 12 : 'calc(min(168px, 30vh) + 8px + env(safe-area-inset-bottom))', zIndex: 8, width: big ? wid : 'min(230px, 56vw)', display: 'flex', flexDirection: 'column', gap: 6, pointerEvents: 'none' }}>
       {items.map((it, i) => <SideLogItem key={it.k} it={it} big={big} leaving={i < over} onGone={onGone} setRef={setRef} />)}
     </div>
   )
