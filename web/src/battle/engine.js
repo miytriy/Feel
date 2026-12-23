@@ -2223,7 +2223,9 @@ export function legalActions(state) {
     if (actor.evolvable && !actor.evolved && !state.evoThisTurn && state.ep[actor.team] >= 1 && state.round >= EP_GRANT_ROUND) actions.push({ type: 'evolve' }) // 進化・超進化は、1ターンに合わせて1回
     if (EXPERIMENTAL.superEvolve && actor.evolvable && !actor.evolved && !state.evoThisTurn && state.sep[actor.team] >= 1 && state.round >= SUPER_ROUND) actions.push({ type: 'superEvolve' })
   }
-  if (EXPERIMENTAL.extraMp && !state.xmp[actor.team].used && state.xmp[actor.team].count < 2 && actions.length > 0) actions.push({ type: 'extraMp' }) // エクストラMP: 行動を消費しない(ほかに選べる行動があるとき。なにもできないターンは、自動で終わる)
+  if (EXPERIMENTAL.extraMp && !state.xmp[actor.team].used && state.xmp[actor.team].count < 2 && actions.length > 0) actions.push({ type: 'extraMp' })
+  { const x = EXPERIMENTAL.extraMp && state.xmp[actor.team]; if (x && x.used && x.uid === actor.uid && x.at === state.actionsThisTurn && x.mpAfter === state.mp[actor.team]) actions.push({ type: 'cancelExtraMp' }) } // もう一度押すと取り消せる(MPを使うまで・行動するまで)
+  // エクストラMP: 行動を消費しない(ほかに選べる行動があるとき。なにもできないターンは、自動で終わる)
   actions.push(...spellActions(state, actor)) // スペルはキャラの行動を消費しない
   actions.push(...artifactActions(state, actor)) // アーティファクトの【融合】・場に出す(これもキャラの行動を消費しない)
   actions.push({ type: 'endTurn' }) // ターン終了(スキル攻撃ができるときも、攻撃せずに終えられる。CPUは、攻撃できるなら攻撃を選ぶ)
@@ -2962,7 +2964,16 @@ function applyActionInner(prev, action, opts = {}) {
     const x = state.xmp[actor.team]
     x.used = true; x.count += 1
     state.mp[actor.team] += 1
+    x.uid = actor.uid; x.at = state.actionsThisTurn; x.mpAfter = state.mp[actor.team]
     state.log.push(`${actor.name}はエクストラMPを使った(MP+1)`)
+    emit(state, 'sync')
+    return state
+  }
+  if (action.type === 'cancelExtraMp') { // エクストラMPの取り消し(使った分を戻し、回数も戻す)
+    const x = state.xmp[actor.team]
+    x.used = false; x.count = Math.max(0, x.count - 1); x.uid = null
+    state.mp[actor.team] -= 1
+    state.log.push(`${actor.name}はエクストラMPを取り消した(MP-1)`)
     emit(state, 'sync')
     return state
   }

@@ -1181,14 +1181,14 @@ function SideInfo({ state, team, flagFx = {}, onPick = null }) {
 }
 
 // MPの楕円(召喚物の段の横)
-function MpOval({ state, team, onExtra, canExtra }) {
+function MpOval({ state, team, onExtra, canExtra, canceling }) {
   const used = state.xmp?.[team]?.used
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
       <div data-testid={`mp-oval-${team === ME ? 'me' : 'opp'}`} style={{ ...sideBox(), padding: '8px 18px', fontSize: 18, borderRadius: 999 }}><span style={{ color: C.mute }}>MP</span> {state.mp[team]}/{state.mpMax[team]}</div>
       {EXPERIMENTAL.extraMp && state.xmp && (
         <button data-testid={`extra-mp-${team === ME ? 'me' : 'opp'}`} onClick={onExtra} disabled={!onExtra || !canExtra} style={{ ...goldBtn(!onExtra || !canExtra), width: 'auto', padding: '4px 12px', fontSize: 12 }}>
-          エクストラMP(+1){used ? ' 使用済み' : ''}
+          {canceling ? 'エクストラMP 取り消し' : `エクストラMP(+1)${used ? ' 使用済み' : ''}`}
         </button>
       )}
     </div>
@@ -3020,7 +3020,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                 <SupportCard state={view} team={OPP()} />
                 <MpOval state={view} team={OPP()} />
                 {endBtn || <div aria-hidden="true" style={{ height: 40 }} />}
-                <MpOval state={view} team={ME} onExtra={playerTurn && !view.pending ? () => act({ type: 'extraMp' }) : null} canExtra={legal.some((a) => a.type === 'extraMp')} />
+                <MpOval state={view} team={ME} onExtra={playerTurn && !view.pending ? () => act({ type: legal.some((a) => a.type === 'cancelExtraMp') ? 'cancelExtraMp' : 'extraMp' }) : null} canExtra={legal.some((a) => a.type === 'extraMp' || a.type === 'cancelExtraMp')} canceling={legal.some((a) => a.type === 'cancelExtraMp')} />
                 <SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} />
               </div>
             </div>
