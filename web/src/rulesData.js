@@ -1,4 +1,5 @@
 // ルールの文章(章・用語・キーワード)。ルール画面と、用語の下点線の説明(terms.jsx)で共有する
+import { ABILITY_DETAILS } from './abilityDetails.js'
 export const M = (n) => `/rules/${n}`
 
 // 章 = [章の題, [ [節の題, [[用語, 説明], ...] | 'KW1' ], ... ]]
@@ -524,7 +525,7 @@ export const CHAPTERS = [
 ]
 
 // 7-2 の能力: [名前, 説明, 'GIFファイル|キャプション' | null]
-export const KW1 = [
+const KW1_RAW = [
  [
   "疾走",
   "場に出たターンでもフォロワーを攻撃できます。さらにラウンド開始時に行動順が100%アップします。",
@@ -586,3 +587,5 @@ export const KW1 = [
   null
  ]
 ]
+// 説明の文は、能力詳細(abilityDetails.js)を正とする。ここの文より優先して使う
+export const KW1 = KW1_RAW.map((e) => { const d = ABILITY_DETAILS.find(([k]) => k === e[0]); return d ? [e[0], d[1], ...e.slice(2)] : e })

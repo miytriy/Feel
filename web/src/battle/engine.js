@@ -1,4 +1,5 @@
 import { applyRelics } from './relicRules.js'
+import { ABILITY_DETAILS } from '../abilityDetails.js'
 import { growStats, skillRate } from '../growth.js'
 import { SEASON_BONUS, newSeason, seasonMods, seasonComboUp, seasonComboReset, seasonEnter, seasonEnhance, setSeasonRng, seasonInit, seasonSummonMax, seasonDrain, seasonFairies, seasonConv, seasonSkillHit, seasonPierce, seasonNightmareHit, seasonMpExtra, seasonBoost, seasonMpMax, seasonGrave, seasonDestroyed, seasonHealed, seasonCountdown, seasonArtifact } from './season.js'
 // 実装されているキャラの一覧(ローテーション別の「ランダムに配置」で使う)。画面は characters/index.js、サーバーは registry.js が、読み込んだあとに渡す
@@ -76,6 +77,10 @@ export const KEYWORDS = {
   evidence: { label: '証拠', desc: '証拠を持つアミュレットをアクトすることで、最も近い味方1体の行動順が10%アップする。自分の場の証拠の数は合算され、これは相手の能力で選ばれない' },
   noAbilityDestroy: { label: '能力で破壊できない', desc: '能力(スペル・ほかのユニットの効果)で破壊されない。ダメージで倒れることはある' },
   earthSign: { label: '土の印', desc: '自分の場の土の印の数は合算される。土の印は土の秘術によって消費される。これは能力で破壊できず、相手の能力で選ばれない' },
+}
+for (const k of Object.values(KEYWORDS)) { // 説明の文は、能力詳細を正とする(疾走は、試験的フラグが切れているときだけ旧文)
+  const d = ABILITY_DETAILS.find(([n]) => n === k.label)
+  if (d && (k.label !== '疾走' || EXPERIMENTAL.dashNoAv)) k.desc = d[1]
 }
 // 能力名を【】でかこむ。『ファンファーレ【コンボ_3】』のように中に【】があるときは、【ファンファーレ】【コンボ_3】と分けて並べる
 // エンハンスは『【エンハンス_N】MPNを消費すると、』が説明の頭に入っている。表示ではタイトル【エンハンス_N】+中身だけにする
@@ -2128,8 +2133,9 @@ export function attackableTargets(state, actor) {
   // 場に出たターンの攻撃: 【疾走】と進化したフォロワーは、だれでも攻撃できる。【突進】だけのときは、召喚物しか攻撃できない
   const enterOnly = !actor.hasActed && !hasKw(actor, 'dash') && !actor.evolved
   const pool = enterOnly ? candidates.filter((u) => u.field === 'summon') : candidates
-  const guards = pool.filter((u) => hasKw(u, 'guard'))
-  return guards.length ? guards : pool
+  // 守護は、突進だけの攻撃でも有効: 守護がいるなら、守護しか攻撃できない(守護が場のキャラで、突進では届かないなら、攻撃できる相手はいない)
+  const guards = candidates.filter((u) => hasKw(u, 'guard'))
+  return guards.length ? guards.filter((u) => pool.includes(u)) : pool
 }
 
 function traitTargets(state, actor, trait) {
