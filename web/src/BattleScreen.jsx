@@ -2808,7 +2808,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       })}
       {(actor.evolvable || actor.evolved) && (
         <button onClick={() => act({ type: 'evolve' })} disabled={!canEvolve} style={goldBtn(!canEvolve)}>
-          進化<span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0, marginLeft: 6 }}>(EP1){!canEvolve ? ` ${actor.evolved ? '進化済み' : state.ep[ME] < 1 ? 'EPなし' : ''}` : ''}</span>
+          進化<span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0, marginLeft: 6 }}>(EP1){!canEvolve ? ` ${actor.evolved ? '進化済み' : state.ep[ME] < 1 ? 'EPなし' : state.round < 5 ? '5ラウンド目から' : ''}` : ''}</span>
         </button>
       )}
       {mode && <div style={{ fontSize: 12, color: C.mute, textAlign: 'center' }}>{selected ? `対象: ${getUnit(state, selected)?.name}` : `【${modeTrait?.name}】の対象をタップ(光っているキャラ)`}</div>}

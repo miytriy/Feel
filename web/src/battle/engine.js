@@ -16,8 +16,8 @@ const COMBO_RESET_K = 150 // コンボリセットの行動値 Tr = K × N (N = 
 const MP_CAP = 10 // MPの最大値の上限
 const AWAKEN_MP = 7 // 【覚醒】: 自分のMP最大値がこれ以上のとき(数字を変えるときは、ここだけ直す)
 const EP_MAX = 2 // EPの最大ストック
-const EP_GRANT_ROUND = 5 // このラウンドの開始時にEPをもらう
-const EP_GRANT = 2 // もらえるEPの数
+const EP_GRANT_ROUND = 5 // このラウンドから進化できる(進化可能ラウンド)。EPは、バトル開始時に持っている
+const EP_GRANT = 2 // バトル開始時に持っているEPの数
 const CREST_MAX = 5 // クレストを置ける数
 const ULTIMATE_GAUGE = 10 // 奥義ゲージがこの値以上のとき【奥義】が働く
 const LIBERATION_GAUGE = 15 // 奥義ゲージがこの値以上のとき【解放奥義】が働く
@@ -377,7 +377,7 @@ export function createBattle(teamADefs, teamBDefs, opts = {}) {
   const startSummons = { A: units.filter((u) => u.team === 'A' && u.field === 'summon').length, B: units.filter((u) => u.team === 'B' && u.field === 'summon').length }
   const state = {
     units, classTrait, season: { A: newSeason(teamADefs, opts.season?.A), B: newSeason(teamBDefs, opts.season?.B) }, ctCarry: { A: { boost: 0, earth: 0 }, B: { boost: 0, earth: 0 } }, totalAV: 0, round: 0, turns: 0, actionsThisTurn: 0,
-    mp: { A: 0, B: 0 }, mpMax: { A: 0, B: 0 }, ep: { A: 0, B: 0 },
+    mp: { A: 0, B: 0 }, mpMax: { A: 0, B: 0 }, ep: { A: EP_GRANT, B: EP_GRANT },
     support: { A: teamADefs.filter(isSupport), B: teamBDefs.filter(isSupport) }, evolveCount: { A: 0, B: 0 }, // 支援フィールド(まだ場に出ていない【支援】のキャラの定義)と、このバトル中のフォロワーの進化回数
     faith: { A: 0, B: 0 }, boost: { A: 0, B: 0 }, earth: { A: 0, B: 0 }, evidence: { A: 0, B: 0 }, crests: { A: [], B: [] }, graveyard: { A: 0, B: 0 },
     link: { A: 0, B: 0 }, traitCount: { A: 0, B: 0 }, summonSeq: Math.max(startSummons.A, startSummons.B), pending: null,
@@ -2173,7 +2173,7 @@ export function legalActions(state) {
       for (const target of traitTargets(state, actor, tr)) actions.push({ type: 'trait', trait: tr.id, target, ...(tr.fusion ? { fusion: true } : {}) })
       if (tr.fusion) for (const sp of state.spells[actor.team]) if (!sp.used) actions.push({ type: 'trait', trait: tr.id, target: null, spell: sp.slot, fusion: true }) // 【融合】の素材: 手札のスペル(使わずに消える)
     }
-    if (actor.evolvable && !actor.evolved && state.ep[actor.team] >= 1) actions.push({ type: 'evolve' })
+    if (actor.evolvable && !actor.evolved && state.ep[actor.team] >= 1 && state.round >= EP_GRANT_ROUND) actions.push({ type: 'evolve' })
   }
   actions.push(...spellActions(state, actor)) // スペルはキャラの行動を消費しない
   actions.push(...artifactActions(state, actor)) // アーティファクトの【融合】・場に出す(これもキャラの行動を消費しない)
@@ -2196,9 +2196,8 @@ function startRound(state, opts) {
     seasonMpExtra(state, team, mm1, state.mpMax[team], MP_CAP) // シーズン補正②(ドラゴン)
     seasonMpMax(state, team, mm1, state.mpMax[team], AWAKEN_MP) // シーズン補正(ドラゴン)。この後の recalc で反映される
     state.mp[team] = state.mpMax[team]
-    if (state.round === EP_GRANT_ROUND) state.ep[team] = Math.min(EP_MAX, state.ep[team] + EP_GRANT)
   }
-  if (state.round === EP_GRANT_ROUND) state.log.push(`ラウンド${EP_GRANT_ROUND}: 両チームにEP${EP_GRANT}が与えられた(進化できる)`)
+  if (state.round === EP_GRANT_ROUND) state.log.push(`ラウンド${EP_GRANT_ROUND}: 進化できるようになった`)
   const waiting0 = new Set(state.units.filter((u) => u.alive && u.curAV < WAIT_AV).map((u) => u.uid)) // ラウンドの頭にすでに待っていた者(疾走の人どうしは、これまでどおり速度で並ぶ)
   for (const u of state.units) {
     if (u.alive && hasKw(u, 'dash')) { advanceAV(state, u, u.baseAV, waiting0); emit(state, 'av', { target: u.uid, dir: 'up', pct: 100 }) } // 疾走: 行動順100%アップ
