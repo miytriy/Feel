@@ -1906,6 +1906,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const fitOn = useRef(loadSettings().fitField !== false).current
   const overlapOn = useRef(loadSettings().overlap !== false).current
   MIX_LIGHT = overlapOn // 軽い演出は、終わるのを待たずに次を流す(試験)
+  const sessRef = useRef({}) // uid → { ev, fx, tick, role, start, evs }: 出来事ごとの演出の1回分
   const summonSeenRef = useRef({}) // uid → { tick, start }: 召喚の演出を流し始めた時刻(1体につき1回だけ流すため。新しい対戦で空にする)
   const lingerRef = useRef({}) // 次の演出へ進んだあとも、少しのあいだ続ける軽い演出: uid → { fx, tick, until }
   const FIT_MIN = 0.5
@@ -2159,7 +2160,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     setLeaveAsk(false)
     setIntro(true) // 対戦の始まりに、ステージ説明を出す
     setIntroFirst(true)
-    summonSeenRef.current = {}; lingerRef.current = {}
+    summonSeenRef.current = {}; sessRef.current = {}; lingerRef.current = {}
     startShownRef.current = false // 新しい対戦: 戦闘開始の画面を、もう一度出せるように
     if (rewardApi) {
       rewardApi
@@ -2261,7 +2262,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     setNetMsg('')
     setOppOffline(false)
     setDeadlineAt(m.left != null ? Date.now() + m.left : null)
-    if (m.type === 'start') { summonSeenRef.current = {}; lingerRef.current = {}; setPlay(null); setState(m.state); return } // 再接続: 続きの状態にそろえる(演出は出さない)
+    if (m.type === 'start') { summonSeenRef.current = {}; sessRef.current = {}; lingerRef.current = {}; setPlay(null); setState(m.state); return } // 再接続: 続きの状態にそろえる(演出は出さない)
     commit(m.state)
   }, [inbox, play, startFx]) // eslint-disable-line react-hooks/exhaustive-deps
   const lastSeq = useRef(-1)
@@ -2590,6 +2591,17 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       const S = summonSeenRef.current[u.uid]
       if (!S) summonSeenRef.current[u.uid] = { tick: tk, start: now }
       else { tk = S.tick; if (now - S.start > SUMMON_ONCE_MS) f = null }
+    }
+    // 出来事ごとの「演出の1回分」: 同じ出来事(イベントそのもの)の演出は、流れ始めた時の tick・役のまま、本来の長さのあいだ途切れず続け、そのあと流し直さない。
+    // 再生位置・まとまりの切れ目がずれても、途中でいったん消えて頭から流れ直す(全体攻撃の最後の1体・複数召喚の最後の1体だけが2回流れる)ことがないようにする
+    {
+      const sig = play && f && f.kind !== 'none' && !f.die ? groupEvs.find((x) => x.target === u.uid) : null
+      const S = sessRef.current[u.uid]
+      const life = (k) => LINGER_MS[k] ?? 1200
+      if (sig) {
+        if (!S || S.ev !== sig) sessRef.current[u.uid] = { ev: sig, fx: f, tick: tk, role: rl, start: now, evs: play.events }
+        else { tk = S.tick; rl = S.role; if (now - S.start > life(S.fx.kind)) f = null; else f = S.fx }
+      } else if (!f && S && play && S.evs === play.events && u.alive && now - S.start <= life(S.fx.kind)) { f = S.fx; tk = S.tick; rl = S.role }
     }
     if (f && LINGER_MS[f.kind] && !f.die) lingerRef.current[u.uid] = { fx: f, tick: tk, role: rl, ev: play ? play.events : null, until: now + LINGER_MS[f.kind] } // 続いているあいだは、その演出の tick と役(相手/発動側)のまま = 途中から始め直さず、途中でも消えない
     else if (f) delete lingerRef.current[u.uid]
