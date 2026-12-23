@@ -91,7 +91,7 @@ export function TermText({ text, tone = 'dark' }) {
       {parts.map((p, i) => (typeof p === 'string' ? p : (
         <span key={i}>{p.pre}<button type="button" data-testid="term" onClick={(e) => { e.stopPropagation(); setOpen(p) }} style={{ all: 'unset', cursor: 'pointer', color, textDecoration: 'underline dotted', textUnderlineOffset: 3 }}>{p.shown}</button>{p.post}</span>
       )))}
-      {open && <TermModal title={open.card ? `『${open.key}』` : open.key} body={explain(open.key, open.card) || '(説明は準備中です)'} onClose={() => setOpen(null)} auto={tone !== 'dark'} />}
+      {open && <TermModal title={open.card ? `『${open.key}』` : open.key} body={explain(open.key, open.card) || '(説明は準備中です)'} onClose={() => setOpen(null)} auto={false} />}
     </>
   )
 }
