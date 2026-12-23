@@ -64,12 +64,13 @@ export function Chip({ children }) {
 }
 
 // 読み込み画面: 左下に TIPS(ゲームのルールのひとこと)、下に進み具合の線
+import { BATTLE_TIPS } from './tipsData.js'
 const TIPS = [
   ['MPのこと', 'MPはターンが進むごとに最大値が+1され、全回復します。味方全体で共有します。'],
-  ['EPと進化', '進化にはEPが1必要です。戦闘開始から5ターン目に、EPが2つもらえます。'],
   ['入場したターン', '入場した最初のターンは、スキルで攻撃できません。【突進】【疾走】は例外です。'],
   ['編成のきまり', '編成は同じクラス同士で組みます。ニュートラルだけは、どのクラスとも組めます。'],
   ['行動順', '行動順は10000÷速度で決まります。速度が高いほど、ターンが早く回ってきます。'],
+  ...BATTLE_TIPS,
 ]
 // 読み込みバーの進み具合。ロード画面が続けて出ても、0からやり直さず、つづきから進める(1秒以内に出し直したとき)
 let lastProgress = (() => { try { const j = JSON.parse(sessionStorage.getItem('feel-load') || 'null'); if (j) return j } catch {} return { v: 0, t: 0 } })() // 再読み込みされても続きから進める
@@ -104,9 +105,9 @@ export function LoadingScreen({ note, duration, progress }) {
   useChromeStyle()
   const [i, setI] = useState(() => Math.floor(Math.random() * TIPS.length))
   useEffect(() => {
-    const t = setInterval(() => setI((n) => (n + 1) % TIPS.length), 4500)
-    return () => clearInterval(t)
-  }, [])
+    const t = setTimeout(() => setI((n) => (n + 1) % TIPS.length), 4500 + TIPS[i][1].length * 25) // 長い説明は、読む時間を長めに
+    return () => clearTimeout(t)
+  }, [i])
   const pct = useLoadProgress(duration, progress)
   const [title, body] = TIPS[i]
   return (
