@@ -55,8 +55,8 @@ export const KEYWORDS = {
   stealth: { label: '潜伏', desc: '相手の特性で選ばれず、攻撃もされない。攻撃するか能力でダメージを与えると失う' },
   aura: { label: 'オーラ', desc: '相手の能力で選ばれない' },
   intimidate: { label: '威圧', desc: '相手のスキルで選ばれない' },
-  rush: { label: '突進', desc: '場に出たターンでもスキルを発動できる' },
-  dash: { label: '疾走', desc: '場に出たターンでもスキルを発動できる。ラウンド開始時に行動順100%アップ' },
+  rush: { label: '突進', desc: '場に出たターンでも、召喚物にはスキルを発動できる' },
+  dash: { label: '疾走', desc: '場に出たターンでも、だれにでもスキルを発動できる。ラウンド開始時に行動順100%アップ' },
   finisher: { label: '必殺', desc: 'スキルでダメージを与えるとき、ターゲットに対象の最大HP15%分の必殺ダメージを与える。そのターゲットが召喚物だったとき、それを破壊する' },
   drain: { label: 'ドレイン', desc: 'スキルで与えたダメージと同じだけ自身を回復' },
   noDamage: { label: 'ダメージ0', desc: '受けるダメージを0にする(HPは減らない)' },
@@ -2081,8 +2081,11 @@ export function attackableTargets(state, actor) {
   const candidates = state.units.filter(
     (u) => u.alive && u.team !== actor.team && !u.isAmulet && !u.stealth && !hasKw(u, 'intimidate') && !(hasKw(actor, 'noAttackChar') && u.field === 'main')
   )
-  const guards = candidates.filter((u) => hasKw(u, 'guard'))
-  return guards.length ? guards : candidates
+  // 場に出たターンの攻撃: 【疾走】と進化したフォロワーは、だれでも攻撃できる。【突進】だけのときは、召喚物しか攻撃できない
+  const enterOnly = !actor.hasActed && !hasKw(actor, 'dash') && !actor.evolved
+  const pool = enterOnly ? candidates.filter((u) => u.field === 'summon') : candidates
+  const guards = pool.filter((u) => hasKw(u, 'guard'))
+  return guards.length ? guards : pool
 }
 
 function traitTargets(state, actor, trait) {
@@ -2159,7 +2162,7 @@ export function legalActions(state) {
   // 「1ターンにN回スキルを発動できる」(skillLimit)。2回目以降に必要なMPは nextSkillMp
   const skillsDone = actor.skillsThisTurn || 0
   const moreOk = skillsDone >= 1 && skillsDone < skillLimit(state, actor) && state.mp[actor.team] >= nextSkillMp(state, actor, skillsDone)
-  const canUseSkill = !actor.isAmulet && !hasKw(actor, 'silence') && (actor.hasActed || hasKw(actor, 'rush') || hasKw(actor, 'dash')) && (skillsDone === 0 || moreOk)
+  const canUseSkill = !actor.isAmulet && !hasKw(actor, 'silence') && (actor.hasActed || hasKw(actor, 'rush') || hasKw(actor, 'dash') || actor.evolved) && (skillsDone === 0 || moreOk)
   const targets = attackableTargets(state, actor)
   if (canUseSkill) for (const t of targets) actions.push({ type: 'skill', target: t.uid })
 
@@ -2760,7 +2763,6 @@ function doEvolve(state, actor, opts, free = false) { // free: 能力の効果�
   actor.maxHp += EVOLVE_BONUS
   actor.hp += EVOLVE_BONUS
   actor.buffs.push({ stat: 'atk', pct: 0, flat: EVOLVE_BONUS, turns: null })
-  if (!actor.keywords.includes('rush')) actor.keywords.push('rush')
   state.log.push(`${actor.name}は進化した!(攻撃力・体力+${EVOLVE_BONUS})`)
   recalc(state)
   emit(state, 'evolve', { target: actor.uid }) // 進化の演出(盤面の数字も、ここで進化後になる)
