@@ -7,7 +7,7 @@ import { sfx, sfxForEvents, sfxResult, isHeavyHit, HEAVY_DAMAGE } from './sfx.js
 import { bgmPlay, bgmStop } from './bgm.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
-import { EXPERIMENTAL, actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, isActiveTrait, activeText, fusionFor, spellCostOf } from './battle/engine.js'
+import { EXPERIMENTAL, refStatValue, actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, isActiveTrait, activeText, fusionFor, spellCostOf } from './battle/engine.js'
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
 import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, loadCpuCharSetting, saveCpuCharSetting, isTestChar } from './battle/teams.js'
 import { enhanceDef } from './enhance.js'
@@ -894,7 +894,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       <div style={{ marginTop: 2, color: C.mute, ...(dying && !unit.isAmulet ? { animation: `feel-d-fade2 ${vanishing ? '0.03s ease-in 0.04s' : '0.2s ease-in 0.3s'} forwards`, willChange: 'opacity' } : {}) }}>
         {unit.isAmulet ? (unit.alive ? (unit.earthCount > 0 || unit.evidenceCount > 0 ? '' : '体力なし') : '消えた') : unit.alive || dying ? (
           <>
-            <div data-testid="unit-atk" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 6, gap: 2 }}><SI k="atk" /><span style={unit.atk > unit.base?.atk ? { color: UP_GREEN, fontWeight: 700 } : undefined}><AnimNum value={Math.round(unit.atk)} ms={300} /></span></div>
+            <div data-testid="unit-atk" data-stat={unit.skill?.stat === 'mag' ? 'mag' : 'atk'} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 6, gap: 2 }}>{/* 魔力で攻撃するユニットは、攻撃力ではなく魔力を出す */}{unit.skill?.stat === 'mag' ? <><SI k="mag" /><span style={refStatValue(unit, unit.skill) > refStatValue(unit.base || unit, unit.skill) ? { color: UP_GREEN, fontWeight: 700 } : undefined}><AnimNum value={Math.round(refStatValue(unit, unit.skill))} ms={300} /></span></> : <><SI k="atk" /><span style={unit.atk > unit.base?.atk ? { color: UP_GREEN, fontWeight: 700 } : undefined}><AnimNum value={Math.round(unit.atk)} ms={300} /></span></>}</div>
             <div data-testid="unit-hp" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 6, gap: 2 }}><SI k="hp" /><span style={hpStyle(hpShown, unit, true)}><AnimNum value={Math.ceil(unit.alive || vanishing ? hpShown : 0)} ms={300} /></span></div>
           </>
         ) : ''}
