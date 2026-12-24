@@ -174,6 +174,10 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     .tip:hover .tip-box, .tip:focus-visible .tip-box { opacity: 1; transform: none; }
     @keyframes feel-sel-glow { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
     @keyframes feel-note-in { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+    @keyframes feel-xmp-ring { 0% { opacity: 0; transform: scale(0.25); } 12% { opacity: 1; } 100% { opacity: 0; transform: scale(1.7); } }
+    @keyframes feel-xmp-glow { 0% { opacity: 0; transform: scale(0.4); } 18% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.5); } }
+    @keyframes feel-awk-ring { 0% { opacity: 0; transform: scale(0.2); } 10% { opacity: 1; } 55% { opacity: 0.9; } 100% { opacity: 0; transform: scale(1.8); } }
+    @keyframes feel-awk-text { 0% { opacity: 0; transform: scale(0.6); } 20% { opacity: 1; transform: scale(1.15); } 35% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
     @keyframes feel-log-in { from { opacity: 0; transform: translateX(-110%); } 35% { opacity: 1; } to { opacity: 1; transform: translateX(0); } }
 @keyframes feel-log-out { from { opacity: 1; } to { opacity: 0; } }
     @keyframes feel-d-frame { 0% { } 100% { background: transparent; border-color: transparent; box-shadow: none; } }

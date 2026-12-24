@@ -3,7 +3,7 @@ import { seasonOpts } from './seasonOverride.js'
 import MergeFx, { CountUpFx, HitBurstFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
 import MagicHitFx from './MagicHitFx.jsx'
 import { addEvents, buildMatch, newStats } from './career.js'
-import { sfxForEvents, sfxResult, isHeavyHit, HEAVY_DAMAGE } from './sfx.js'
+import { sfx, sfxForEvents, sfxResult, isHeavyHit, HEAVY_DAMAGE } from './sfx.js'
 import { bgmPlay, bgmStop } from './bgm.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
@@ -1180,14 +1180,43 @@ function SideInfo({ state, team, flagFx = {}, onPick = null }) {
   )
 }
 
+// 覚醒(MP最大値が7以上になった瞬間): 橙の光が輪になって広がり、「覚醒」の文字が出る。自分は左下、相手は左上。transform と opacity だけ(EFFECTS.md)
+function AwakenFx({ state }) {
+  const [fx, setFx] = useState({ A: 0, B: 0 })
+  const prev = useRef(null)
+  useEffect(() => {
+    const cur = { A: state.mpMax?.A ?? 0, B: state.mpMax?.B ?? 0 }
+    const p = prev.current; prev.current = cur
+    if (!p) return
+    for (const t of ['A', 'B']) if (p[t] < 7 && cur[t] >= 7) { setFx((f) => ({ ...f, [t]: f[t] + 1 })); sfx('awaken') }
+  }, [state.mpMax?.A, state.mpMax?.B]) // eslint-disable-line react-hooks/exhaustive-deps
+  return ['A', 'B'].map((t) => fx[t] > 0 && (
+    <span key={`${t}${fx[t]}`} aria-hidden="true" data-testid="awaken-fx" style={{ position: 'fixed', left: '20%', top: t === ME ? '68%' : '24%', width: 0, height: 0, zIndex: 20, pointerEvents: 'none' }}>
+      <i style={{ position: 'absolute', width: 180, height: 180, margin: -90, borderRadius: '50%', border: '5px solid #ffb02e', background: 'radial-gradient(circle, rgba(255,226,140,0.7) 0%, rgba(255,150,30,0.3) 50%, rgba(255,120,20,0) 70%)', animation: 'feel-awk-ring 1.1s cubic-bezier(0.15, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
+      <i style={{ position: 'absolute', width: 130, height: 130, margin: -65, borderRadius: '50%', border: '2px solid #fff1c2', animation: 'feel-awk-ring 1.3s 0.1s cubic-bezier(0.15, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
+      <b style={{ position: 'absolute', width: 160, margin: '-18px -80px', textAlign: 'center', fontSize: 26, letterSpacing: 6, color: '#fff3d0', textShadow: '0 0 10px #ff9a1f, 0 0 22px #ff7a00', animation: 'feel-awk-text 1.3s ease-out both', willChange: 'transform, opacity' }}>覚醒</b>
+    </span>
+  ))
+}
+
 // エクストラMPのボタン(PCは、MPの下 / スマホは、自分のステータスの横)。もう一度押すと取り消せる
 function ExtraMpButton({ state, team, onExtra, canExtra, canceling }) {
+  const [fx, setFx] = useState(0) // 押すたびに増える。増えると、輪と光が1回流れる
   if (!EXPERIMENTAL.extraMp || !state.xmp) return null
   const used = state.xmp[team]?.used
   return (
-    <button data-testid={`extra-mp-${team === ME ? 'me' : 'opp'}`} onClick={(e) => { e.stopPropagation(); onExtra?.() }} disabled={!onExtra || !canExtra} style={{ ...goldBtn(!onExtra || !canExtra), width: 'auto', padding: '4px 12px', fontSize: 12 }}>
-      {canceling ? 'エクストラMP 取り消し' : `エクストラMP(+1)${used ? ' 使用済み' : ''}`}
-    </button>
+    <span style={{ position: 'relative', display: 'inline-block' }}>
+      <button data-testid={`extra-mp-${team === ME ? 'me' : 'opp'}`} onClick={(e) => { e.stopPropagation(); if (!canceling) { setFx((k) => k + 1); sfx('extraMp') } onExtra?.() }} disabled={!onExtra || !canExtra} style={{ ...goldBtn(!onExtra || !canExtra), width: 'auto', padding: '4px 12px', fontSize: 12 }}>
+        {canceling ? 'エクストラMP 取り消し' : `エクストラMP(+1)${used ? ' 使用済み' : ''}`}
+      </button>
+      {fx > 0 && ( // 参考動画: 金色の輪が広がり、光がぱっと広がる。transform と opacity だけで動かす(EFFECTS.md)
+        <span key={fx} aria-hidden="true" data-testid="extra-mp-fx" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+          <i style={{ position: 'absolute', left: '50%', top: '50%', width: 150, height: 150, margin: -75, borderRadius: '50%', border: '4px solid #ffcf5a', background: 'radial-gradient(circle, rgba(255,214,110,0.55) 0%, rgba(255,160,40,0.18) 55%, rgba(255,160,40,0) 70%)', animation: 'feel-xmp-ring 0.62s cubic-bezier(0.15, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
+          <i style={{ position: 'absolute', left: '50%', top: '50%', width: 110, height: 110, margin: -55, borderRadius: '50%', border: '2px solid #fff4c8', animation: 'feel-xmp-ring 0.8s 0.08s cubic-bezier(0.15, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
+          <i style={{ position: 'absolute', left: '50%', top: '50%', width: 260, height: 60, margin: '-30px -130px', borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(190,255,170,0.9) 0%, rgba(120,255,120,0.35) 45%, rgba(120,255,120,0) 70%)', animation: 'feel-xmp-glow 0.7s ease-out both', willChange: 'transform, opacity' }} />
+        </span>
+      )}
+    </span>
   )
 }
 // MPの楕円(召喚物の段の横)
@@ -3023,7 +3052,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         {speedBar}
         {errBox}
         <ActionBar state={view} big avFx={avFx} />
-        {selInfo}
+        {selInfo}<AwakenFx state={view} />
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
@@ -3064,7 +3093,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // ---- スマホ: 1列。上に行動バーを固定、下に操作パネルを固定して、盤面をスクロールで見る ----
   return (
     <div style={{ ...wrap, display: 'flex', flexDirection: 'column', minHeight: '100dvh' }} onClick={dismissInfo}>{/* 内容が短くても、操作パネルを画面の下に付ける(下に黒い余白が出ないように) */}
-      {selInfo}
+      {selInfo}<AwakenFx state={view} />
       <SideLog items={sideLog} onGone={dropSideLog} />
       <div ref={headRef} style={{ position: 'sticky', top: 0, zIndex: 9, background: C.paper, margin: '-12px -12px 0', padding: '8px 12px 2px', borderBottom: `1px solid ${C.line}` }}>
         {hud}
