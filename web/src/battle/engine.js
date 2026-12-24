@@ -2133,10 +2133,17 @@ export function attackableTargets(state, actor) {
   )
   // 場に出たターンの攻撃: 【疾走】と進化したフォロワーは、だれでも攻撃できる。【突進】だけのときは、召喚物しか攻撃できない
   const enterOnly = !actor.hasActed && !hasKw(actor, 'dash') && !actor.evolved
+<<<<<<< HEAD
   const pool = enterOnly ? candidates.filter((u) => u.field === 'summon') : candidates
   // 守護は、突進だけの攻撃でも有効: 守護がいるなら、守護しか攻撃できない(守護が場のキャラで、突進では届かないなら、攻撃できる相手はいない)
   const guards = candidates.filter((u) => hasKw(u, 'guard'))
   return guards.length ? guards.filter((u) => pool.includes(u)) : pool
+=======
+  // 【守護】は、突進だけのときでも効く: 守護を持つフォロワーがいるなら、それ以外は攻撃できない。その守護が召喚物でなければ(キャラなら)、突進だけの攻撃は、どれも攻撃できない
+  const guards = candidates.filter((u) => hasKw(u, 'guard'))
+  if (guards.length) return enterOnly ? guards.filter((u) => u.field === 'summon') : guards
+  return enterOnly ? candidates.filter((u) => u.field === 'summon') : candidates
+>>>>>>> dd2e74b (突進でも守護が効くように修正(守護のキャラがいると突進だけの攻撃はできない)/攻撃できない操作のヒントを追加(アミュレット・場に出たばかり・相手に守護)/演出チェックの数え方を直す)
 }
 
 function traitTargets(state, actor, trait) {

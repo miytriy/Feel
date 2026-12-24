@@ -2370,7 +2370,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (!playerTurn || !actor || actor.team !== ME || choosing || isAccel || mode || modePicking || !aimTarget || !aimTarget.alive || aimTarget.team === ME) return null
     if (aimTarget.isAmulet) return 'アミュレットには攻撃できません。'
     if (selectableSet.includes(aimTarget.uid)) return null
-    if (!actor.hasActed && !actor.evolved && !(actor.keywords || []).includes('dash')) return '場に出たばかりフォロワーです。' // 出場ターン(突進は召喚物にだけ。守護や、場のキャラには届かない)
+    const kws = actor.keywords || []
+    const entered = !actor.hasActed && !actor.evolved && !kws.includes('dash') // 出場ターン(突進は召喚物にだけ。疾走・進化は、場のキャラにも届く)
+    if (entered && !kws.includes('rush')) return '場に出たばかりのフォロワーです。'
+    if (state.units.some((x) => x.alive && x.team !== actor.team && !x.isAmulet && (x.keywords || []).includes('guard'))) return '相手の場に守護を持つフォロワーがいます。' // 守護以外は攻撃できない(突進でも同じ)
+    if (entered) return '場に出たばかりのフォロワーです。'
     return '攻撃できません。'
   })()
   const [hint, setHint] = useState(null)

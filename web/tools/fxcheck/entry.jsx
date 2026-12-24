@@ -18,5 +18,6 @@ const q = new URLSearchParams(location.search)
 const byId = (id) => ALL_CHARACTERS.find((c) => c.id === id)
 SCENARIOS.team = { mine: (q.get('ids') || '').split(',').map(byId).filter(Boolean), foe: [dummy, { ...dummy, id: 'dum2' }, { ...dummy, id: 'dum3' }] }
 window.__feelIds = ALL_CHARACTERS.filter((c) => !c.token).map((c) => c.id) // check.mjs が全キャラを3体ずつに分けるための一覧
+SCENARIOS.hint = { mine: [{ ...dummy, id: 'me', name: 'ミー', stats: { hp: 999, atk: 10, def: 10, spd: 999 } }], foe: [{ ...dummy, id: 'gd', name: 'ガード', passives: ['guard'] }, { ...dummy, id: 'pl', name: 'ふつう' }] } // 攻撃できない操作のヒントを確かめる
 const sc = SCENARIOS[q.get('s')] || SCENARIOS.summon2
 createRoot(document.getElementById('r')).render(<BattleScreen format="rotation" cpuDelay={700} levelInit={1} teamInit={sc.mine} spellsInit={[]} testInit={{ team: sc.foe, spells: [] }} onExit={() => {}} />)
