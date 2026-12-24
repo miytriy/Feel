@@ -2589,6 +2589,10 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       winner: null, active, lastAbility,
     }
   }
+  // クレストが増えたら(置かれたら)、設置の音を鳴らす。最初に画面を開いたときや、減ったときは鳴らさない
+  const crestCount = view ? (view.crests?.A?.length || 0) + (view.crests?.B?.length || 0) : 0
+  const crestPrev = useRef(null)
+  useEffect(() => { if (crestPrev.current != null && crestCount > crestPrev.current) sfx('crestSet'); crestPrev.current = crestCount }, [crestCount])
   const groupEvs = play ? play.events.slice(gStart, gEnd + 1) : []
   if (typeof window !== 'undefined' && window.__feelGroup) window.__feelGroup(play ? play.i : -1, groupEvs) // 演出の再発チェック用(tools/fxcheck)。通常は何もしない
   const avFx = (() => { const m = {}; for (const x of groupEvs) if (x.type === 'av') m[x.target] = { dir: x.dir }; return Object.keys(m).length ? { ...m, tick: play ? play.i : 0 } : null })() // 行動順の上昇・下降: アクションバーの該当ユニットに出す

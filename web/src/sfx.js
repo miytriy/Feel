@@ -78,7 +78,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      for (const n of ['amulet_summon', 'evidence_break', 'finisher', 'summon', 'act', 'evolve', 'flag_glow', 'buff', 'mp_max', 'awaken', 'countdown', 'vanish', 'hit', 'hit_heavy', 'magic_hit', 'magic_hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
+      for (const n of ['amulet_summon', 'evidence_break', 'finisher', 'summon', 'act', 'evolve', 'flag_glow', 'buff', 'mp_max', 'awaken', 'countdown', 'vanish', 'hit', 'hit_heavy', 'magic_hit', 'magic_hit_heavy', 'summon_generic', 'crest_set']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -403,6 +403,7 @@ const SOUNDS = {
   // アミュレットの【アクト】(参考動画12/19 222628。「ピコン」がアクト音。0.38〜0.56秒の縦スジ=「ピラっ」は別の音なので入れない)。
   // 動画の0.10秒に一瞬の広帯域の立ち上がり(「ピ」)。1.16kHzの澄んだ音が約0.7秒のこり、2.4k・5.9k・8.7k・12.4kの高い線が0.35秒ほどで消える。低音は0.45秒まで。
   act: (t) => playBuf(t, 'act', 0.3, (u) => SOUNDS.actSynth(u)),
+  crestSet: (t) => playBuf(t, 'crest_set', 0.5, () => {}), // クレストを置いたとき(参考動画の音のうち、高い音のほう。録音が間に合わなければ、鳴らさない)
   actSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 1.9; bus.connect(master); bus.connect(reverbBus())
     out = bus
