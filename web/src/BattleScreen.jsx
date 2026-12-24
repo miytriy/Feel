@@ -2381,8 +2381,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   useEffect(() => {
     if (!aimHint) { setHint(null); return undefined }
     setHint({ text: aimHint, k: `${aimUid || selected}${aimHint}` })
-    if (aimUid) return undefined // ドラッグ中は、重ねている間ずっと出す
-    const t = setTimeout(() => setHint(null), 2200)
+    const t = setTimeout(() => setHint(null), 1000) // 1秒で消える(操作はじゃましない: pointer-events なし)
     return () => clearTimeout(t)
   }, [aimHint, aimUid, selected]) // eslint-disable-line react-hooks/exhaustive-deps
   const arrowRef = useRef(null), arrowPath = useRef(null), arrowHead = useRef(null)
