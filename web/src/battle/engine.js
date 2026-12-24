@@ -1699,6 +1699,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
       seasonMpExtra(state, source.team, mm0, state.mpMax[source.team], MP_CAP)
       if (seasonMpMax(state, source.team, mm0, state.mpMax[source.team], AWAKEN_MP)) recalc(state)
       state.log.push(`MP最大値が${state.mpMax[source.team]}になった`)
+      if (state.mpMax[source.team] > mm0) emit(state, 'mpMax', { team: source.team, amount: state.mpMax[source.team] - mm0 }) // 最大値が増えた(音)
       continue
     }
     if (e.type === 'refreshSpells') { // 使用済みのスペルを、すべてもう一度使える状態に戻す(使える回数は増えない)

@@ -450,10 +450,10 @@ const SOUNDS = {
       shapedTone(t + 0.04, [[0, 0.002], [0.04, 0.028], [0.28, 0.002]], up ? { f: 1320, to: 1760 } : { f: 1760, to: 990 }) // 数が変わる小さな音
     } finally { out = null }
   },
-  // エクストラMP(MPブースト): 「コーン」。参考動画(12/24 10:50、MPブーストだけを録ったもの)の帯域別の音量を、0.025秒ごとに測って作った。
+  // MP最大値が増えたとき(エクストラMPではない): 「コーン」。参考動画(12/24 10:50、MPブーストだけを録ったもの)の帯域別の音量を、0.025秒ごとに測って作った。
   // 約0.1秒前から、約3.9kHzと0.8kHzが小さく立ち上がり(ため)→ 打音: 約280Hzと550Hzが最初に鳴り、約0.07秒あとに1.37kHzが最大になる → そのあと 約280・656・796・1367Hz が、録音の終わり(約0.45秒ぶん)まで落ちずに伸びる(動画はそこで切れている。続きは、前の動画の1367Hzが約0.5秒で消えていたことから、約1.2秒で消えるとした)。
   // 背景の音楽が混ざっているので、音の形(高さ・順番・長さ)だけを写した合成音。聞き比べて直す前提
-  extraMp: (t) => {
+  mpMaxUp: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
     out = bus
     try {
@@ -483,6 +483,7 @@ const SOUNDS = {
       shapedTone(t, [[0, 0.0005], [0.03, 0.05], [0.25, 0.02], [0.5, 0.0005]], { f: 110, to: 82 }) // 薄い低音
     } finally { out = null }
   },
+  extraMp: (t) => { shapedTone(t, [[0, 0.0005], [0.004, 0.06], [0.05, 0.02], [0.16, 0.0005]], { f: 880, to: 1175 }); shapedTone(t + 0.05, [[0, 0.0005], [0.004, 0.04], [0.12, 0.0005]], { f: 1760 }) }, // エクストラMPのボタン: 小さな「ピッ」(MP最大値の「コーン」は、mpMaxUp)
   spell: (t) => { noise(t, { dur: 0.32, vol: 0.12, f: 1200, to: 6000, q: 2, a: 0.04 }); tone(t, { f: 523, to: 1568, type: 'triangle', dur: 0.32, vol: 0.18 }); arp(t + 0.16, [1568, 2093, 2637], 0.06, { dur: 0.35, vol: 0.1 }) }, // スペル発動: シャララーン
   ability: (t) => { tone(t, { f: 740, dur: 0.07, vol: 0.06 }) }, // 能力の表示: ごく小さなポッ
   // 緑旗が光る音(参考動画「緑旗発動時」の最初の音だけ。そのあとの大きな音は攻撃なので使わない)。
@@ -538,6 +539,7 @@ export function sfxForEvents(grp) {
       case 'summon': once(e.amulet ? 'summonAmulet' : 'summon'); break
       case 'evolve': once('evolveFull'); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
       case 'evolveReady': once('evolveReady'); break
+      case 'mpMax': once('mpMaxUp'); break
       case 'evidence': once('evidence', 0, e.amount); break
       case 'act': once('act'); break
       case 'finisher': once('finisherCharge'); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす
