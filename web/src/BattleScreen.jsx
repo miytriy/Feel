@@ -1115,23 +1115,26 @@ function CrestGlow({ tick, id }) {
 }
 
 // クレストの能力が働いたとき: そのクレストの丸のまわりに、白い光の円が広がる「波紋」(参考動画「クレスト発動」: 丸のすぐ外が白く光り、円の縁がはっきり見えたまま約2倍に広がって、約0.35秒で消える。カードを引く動きは関係ない)。transform と opacity だけ
+const CREST_FX_IMGS = ['ripple', 'flash', 'streak'].map((n) => `/fx/crest/${n}.webp`)
+if (typeof Image !== 'undefined') for (const u of CREST_FX_IMGS) { const im = new Image(); im.src = u } // 先に読み込んでおく(出るときに、ぱっと出る)
 function CrestRipple() {
   return (
     <span data-testid="crest-ripple" style={{ position: 'absolute', inset: 0, zIndex: 4 }}>
-      <i style={{ position: 'absolute', left: '50%', top: '50%', width: 60, height: 60, margin: -30, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.9) 62%, rgba(255,255,255,0.95) 78%, rgba(255,255,255,0) 100%)', boxShadow: '0 0 10px 2px rgba(255,255,255,0.7)', animation: 'feel-crest-ripple 0.38s cubic-bezier(0.15, 0.7, 0.25, 1) both', willChange: 'transform, opacity' }} />
-      <i style={{ position: 'absolute', left: '50%', top: '50%', width: 60, height: 60, margin: -30, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.95)', animation: 'feel-crest-ripple 0.46s 0.07s cubic-bezier(0.15, 0.7, 0.25, 1) both', willChange: 'transform, opacity' }} />
+      <img alt="" src={CREST_FX_IMGS[0]} draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 84, height: 84, margin: -42, animation: 'feel-crest-ripple 0.4s cubic-bezier(0.15, 0.7, 0.25, 1) both', willChange: 'transform, opacity' }} />
+      <img alt="" src={CREST_FX_IMGS[0]} draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 84, height: 84, margin: -42, animation: 'feel-crest-ripple2 0.5s 0.08s cubic-bezier(0.15, 0.7, 0.25, 1) both', willChange: 'transform, opacity' }} />
     </span>
   )
 }
+
 // クレストが置かれたとき: 水色がかった白い光がぱっと広がり、横へ光の筋が走り、光の粒が舞って消える(約0.45秒。参考動画「クレスト設置」: 0.05〜0.2秒で最大、0.35秒でほぼ消え、粒が0.45秒まで残る)。transform と opacity だけ
 const CREST_SPARKS = [[-26, -18, 0.0], [-10, -30, 0.04], [14, -26, 0.08], [30, -10, 0.02], [24, 16, 0.06], [4, 28, 0.1], [-22, 18, 0.05], [-34, 2, 0.09]]
 function CrestPlaceFx() {
   return (
     <span data-testid="crest-place-fx" style={{ position: 'absolute', inset: 0, zIndex: 5 }}>
-      <i style={{ position: 'absolute', left: '50%', top: '50%', width: 64, height: 64, margin: -32, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(190,245,255,0.7) 38%, rgba(120,220,255,0) 70%)', animation: 'feel-crest-flash 0.42s cubic-bezier(0.1, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
-      <i style={{ position: 'absolute', left: '50%', top: '50%', width: 240, height: 6, margin: '-3px -120px', borderRadius: 3, background: 'linear-gradient(90deg, rgba(170,240,255,0), rgba(255,255,255,0.95) 50%, rgba(170,240,255,0))', animation: 'feel-crest-ray 0.4s cubic-bezier(0.1, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
+      <img alt="" src={CREST_FX_IMGS[1]} draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 120, height: 120, margin: -60, animation: 'feel-crest-flash 0.46s cubic-bezier(0.1, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
+      <img alt="" src={CREST_FX_IMGS[2]} draggable={false} style={{ position: 'absolute', left: '50%', top: '50%', width: 300, height: 28, margin: '-14px -150px', animation: 'feel-crest-ray 0.42s cubic-bezier(0.1, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
       {CREST_SPARKS.map(([x, y, d], i) => (
-        <i key={i} style={{ position: 'absolute', left: '50%', top: '50%', width: 4, height: 4, margin: -2, borderRadius: '50%', background: '#f4ffff', boxShadow: '0 0 5px 1px rgba(150,235,255,0.9)', '--x': `${x}px`, '--y': `${y}px`, animation: `feel-crest-spark 0.45s ${d}s ease-out both`, willChange: 'transform, opacity' }} />
+        <i key={i} style={{ position: 'absolute', left: '50%', top: '50%', width: 3 + (i % 3), height: 3 + (i % 3), margin: -2, borderRadius: '50%', background: '#f4ffff', boxShadow: '0 0 6px 2px rgba(150,235,255,0.85)', '--x': `${x}px`, '--y': `${y}px`, animation: `feel-crest-spark 0.5s ${d}s ease-out both`, willChange: 'transform, opacity' }} />
       ))}
     </span>
   )
@@ -2156,12 +2159,15 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   }
   // 効果音: 再生のまとまりが始まるたびに1回だけ鳴らす(演出と同じ区切り)。設定でオフにできる
   const sfxRef = useRef(null)
+  const [crestRev, setCrestRev] = useState(null)
   useEffect(() => {
     if (!play || logOpen || intro || startFx || play.i >= play.events.length) return
     if (sfxRef.current && sfxRef.current.events === play.events && sfxRef.current.i === play.i) return // 設定画面や実況の開閉で、同じまとまりを2度鳴らさない
     sfxRef.current = { events: play.events, i: play.i }
     const grp = play.events.slice(play.i, groupEnd(play.events, play.i) + 1)
     sfxForEvents(grp)
+    const crestEvs = grp.filter((x) => x.type === 'crest')
+    if (crestEvs.length) setCrestRev((r) => ({ events: play.events, keys: new Set([...(r && r.events === play.events ? r.keys : []), ...crestEvs.map((x) => `${x.team}:${x.name}`)]) })) // この瞬間に、クレストの丸が出る
     for (const ev of grp) if (ev.type === 'crest') setTimeout(() => window.dispatchEvent(new CustomEvent('feel-crest-placed', { detail: `crest:${ev.team}:${ev.name}` })), 30) // 置かれたクレストの丸に、設置の演出
     if (grp.some(isHeavyHit)) shakeBoard() // 500以上の物理ダメージ: 画面が揺れる(参考動画)
   }, [play, logOpen, intro, startFx]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -2581,6 +2587,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // ---- バトル中 ----
   // 再生中は、その時点の盤面(体力・状態)と、その時点までのログを見せる
   let view = state
+  if (play && state?.crests) { // まだ再生していない「クレストを置く」出来事のクレストは、丸に出さない(置いた演出と同時に出す)
+    const shown = crestRev && crestRev.events === play.events ? crestRev.keys : null // もう置く演出を流したクレスト
+    const later = new Set(play.events.filter((x) => x.type === 'crest' && !(shown && shown.has(`${x.team}:${x.name}`))).map((x) => `${x.team}:${x.name}`))
+    if (later.size) view = { ...state, crests: { A: state.crests.A.filter((c) => !later.has(`A:${c.name}`)), B: state.crests.B.filter((c) => !later.has(`B:${c.name}`)) } }
+  }
   let ev = null
   let gStart = 0
   let gEnd = 0
@@ -2601,7 +2612,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       if (e.type === 'ability') lastAbility = { seq: k, kind: e.kind, owner: e.owner, name: e.name, desc: e.desc, team: e.team }
     }
     view = {
-      ...state,
+      ...view, // (まだ置かれていないクレストを除いたもの)
       units: state.units.filter((u) => ev.units[u.uid]).map((u) => {
         const sn = ev.units[u.uid]
         const out = { ...u, ...sn, accel: u.accel && sn.accelAV != null ? { ...u.accel, curAV: sn.accelAV } : u.accel }
@@ -2619,7 +2630,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       totalAV: ev.totalAV ?? state.totalAV,
       comboReset: ev.comboReset ?? state.comboReset,
       fate: ev.fate ?? state.fate,
-      crests: ev.crestSlots ? Object.fromEntries(['A', 'B'].map((t) => [t, (state.crests?.[t] || []).map((c, ci) => ({ ...c, ...(ev.crestSlots[t][ci] || {}) }))])) : state.crests,
+      crests: ev.crestSlots ? Object.fromEntries(['A', 'B'].map((t) => [t, (view.crests?.[t] || []).map((c, ci) => ({ ...c, ...(ev.crestSlots[t][ci] || {}) }))])) : view.crests,
       log: state.log.slice(0, ev.logLen),
       mp: { ...state.mp, ...ev.mp }, ep: { ...state.ep, ...ev.ep }, comboCount: { ...state.comboCount, ...ev.comboCount },
       winner: null, active, lastAbility,

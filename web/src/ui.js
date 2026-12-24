@@ -179,10 +179,11 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-awk-ring { 0% { opacity: 0; transform: scale(0.2); } 10% { opacity: 1; } 55% { opacity: 0.9; } 100% { opacity: 0; transform: scale(1.8); } }
     @keyframes feel-awk-text { 0% { opacity: 0; transform: scale(0.6); } 20% { opacity: 1; transform: scale(1.15); } 35% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
     @keyframes feel-hint-in { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes feel-crest-flash { 0% { opacity: 0; transform: scale(0.3); } 18% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: scale(2.6); } }
+    @keyframes feel-crest-flash { 0% { opacity: 0; transform: scale(0.35) rotate(0deg); } 16% { opacity: 1; transform: scale(1.05) rotate(8deg); } 100% { opacity: 0; transform: scale(1.4) rotate(20deg); } }
     @keyframes feel-crest-ray { 0% { opacity: 0; transform: scaleX(0.2); } 20% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1.5); } }
     @keyframes feel-crest-spark { 0% { opacity: 0; transform: translate(0, 0) scale(0.5); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--x), var(--y)) scale(1); } }
-    @keyframes feel-crest-ripple { 0% { opacity: 0; transform: scale(0.7); } 14% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(2.3); } }
+    @keyframes feel-crest-ripple { 0% { opacity: 0; transform: scale(0.72); } 14% { opacity: 1; transform: scale(1.08); } 100% { opacity: 0; transform: scale(2.3); } }
+    @keyframes feel-crest-ripple2 { 0% { opacity: 0; transform: scale(0.72); } 18% { opacity: 0.6; transform: scale(1.1); } 100% { opacity: 0; transform: scale(2.9); } }
     @keyframes feel-log-in { from { opacity: 0; transform: translateX(-110%); } 35% { opacity: 1; } to { opacity: 1; transform: translateX(0); } }
 @keyframes feel-log-out { from { opacity: 1; } to { opacity: 0; } }
     @keyframes feel-d-frame { 0% { } 100% { background: transparent; border-color: transparent; box-shadow: none; } }
