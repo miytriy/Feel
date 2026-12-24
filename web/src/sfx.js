@@ -544,6 +544,7 @@ export function sfxForEvents(grp) {
       case 'evolve': once('evolveFull'); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
       case 'evolveReady': once('evolveReady'); break
       case 'mpMax': once('mpMaxUp'); break
+      case 'crest': once('crestSet'); break
       case 'evidence': once('evidence', 0, e.amount); break
       case 'act': once('act'); break
       case 'finisher': once('finisherCharge'); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす

@@ -1228,22 +1228,6 @@ function AwakenFx({ state }) {
   ))
 }
 
-// クレストが増えたら(置かれたら)、設置の音を鳴らす。最初に画面を開いたときや、減ったときは鳴らさない。
-// (フックは、画面の早い戻り(return)より前でしか呼べない。BattleScreen 本体に置くと「フックの数が変わる」エラー(React #310)になるので、小さな部品にした)
-function CrestSetSound({ view }) {
-  const crestCount = view ? (view.crests?.A?.length || 0) + (view.crests?.B?.length || 0) : 0
-  const crestPrev = useRef(null)
-  const crestNames = useRef(null)
-  const names = view ? ['A', 'B'].flatMap((t) => (view.crests?.[t] || []).map((c) => `crest:${t}:${c.name}`)).join('|') : ''
-  useEffect(() => {
-    const cur = names ? names.split('|') : []
-    if (crestNames.current) for (const n of cur) if (!crestNames.current.includes(n)) window.dispatchEvent(new CustomEvent('feel-crest-placed', { detail: n })) // 置かれたクレストの丸に、設置の演出
-    crestNames.current = cur
-  }, [names])
-  useEffect(() => { if (crestPrev.current != null && crestCount > crestPrev.current) sfx('crestSet'); crestPrev.current = crestCount }, [crestCount])
-  return null
-}
-
 // 攻撃できない相手に合わせたときのヒント(画面の真ん中。opacity だけで出し入れする)
 function AimHint({ hint }) {
   if (!hint) return null
@@ -1404,17 +1388,19 @@ export function SideLog({ items, big = false, onGone }) {
   const tops = useRef(new Map())
   const [fit, setFit] = useState(SIDE_LOG_MAX) // PC: 盤面の下の空きに収まる数(盤面に重ならない)
   const [wid, setWid] = useState(320)
+  const [bot, setBot] = useState(12)
   const boxRef = useRef(null)
   useLayoutEffect(() => {
     if (!big) return undefined
-    const measure = () => { // 盤面(カード)のいちばん下から画面の下までの空きに、いくつ入るか(最低1つ)
-      const rs = [...document.querySelectorAll('[data-uid]')].map((n) => n.getBoundingClientRect()).filter((q) => q.width > 0 && q.left < 360)
-      const bottomEdge = rs.length ? Math.max(...rs.map((q) => q.bottom)) : 0
+    const measure = () => { // 左の列(盤面の左の空き)に収める。クレスト枠(5つの丸)と記録ボタンには重ならない: その上、タイムラインの下まで
+      const cards = [...document.querySelectorAll('[data-uid]')].map((n) => n.getBoundingClientRect()).filter((q) => q.width > 0 && q.left < 360)
+      const slots = document.querySelector('[data-testid="crest-slots-me"]')?.getBoundingClientRect()
+      const boardLeft = cards.length ? Math.min(...cards.map((q) => q.left)) : 360
       const one = (boxRef.current?.firstElementChild?.getBoundingClientRect().height || 66) + 6
-      const n = Math.floor((window.innerHeight - 12 - bottomEdge - 8) / one)
-      setFit(Math.max(1, Math.min(SIDE_LOG_MAX, n)))
-      const left = rs.length ? Math.min(...rs.map((q) => q.left)) : 360 // 下に入りきらないときは、盤面の左の空きに収まる幅にする(重ならない)
-      setWid(n >= 1 ? 320 : Math.max(150, Math.min(320, Math.floor(left - 18 - 10))))
+      const anchor = slots && slots.width > 0 ? Math.round(slots.top - 108) : window.innerHeight - 12 // 記録ボタン(約48px)の上
+      setBot(Math.max(12, window.innerHeight - anchor))
+      setFit(Math.max(1, Math.min(SIDE_LOG_MAX, Math.floor((anchor - 135) / one))))
+      setWid(Math.max(150, Math.min(320, Math.floor(boardLeft - 18 - 10))))
     }
     measure()
     window.addEventListener('resize', measure)
@@ -1440,7 +1426,7 @@ export function SideLog({ items, big = false, onGone }) {
   if (!items.length) return null
   const over = Math.max(0, items.length - (big ? fit : SIDE_LOG_MAX)) // 最大数を超えた、古いもの(消えている最中)
   return (
-    <div ref={boxRef} data-testid="side-log" aria-live="polite" style={{ position: 'fixed', left: big ? 18 : 6, bottom: big ? 12 : 'calc(min(168px, 30vh) + 8px + env(safe-area-inset-bottom))', zIndex: 8, width: big ? wid : 'min(230px, 56vw)', display: 'flex', flexDirection: 'column', gap: 6, pointerEvents: 'none' }}>
+    <div ref={boxRef} data-testid="side-log" aria-live="polite" style={{ position: 'fixed', left: big ? 18 : 6, bottom: big ? bot : 'calc(min(168px, 30vh) + 8px + env(safe-area-inset-bottom))', zIndex: 8, width: big ? wid : 'min(230px, 56vw)', display: 'flex', flexDirection: 'column', gap: 6, pointerEvents: 'none' }}>
       {items.map((it, i) => <SideLogItem key={it.k} it={it} big={big} leaving={i < over} onGone={onGone} setRef={setRef} />)}
     </div>
   )
@@ -2171,6 +2157,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     sfxRef.current = { events: play.events, i: play.i }
     const grp = play.events.slice(play.i, groupEnd(play.events, play.i) + 1)
     sfxForEvents(grp)
+    for (const ev of grp) if (ev.type === 'crest') setTimeout(() => window.dispatchEvent(new CustomEvent('feel-crest-placed', { detail: `crest:${ev.team}:${ev.name}` })), 30) // 置かれたクレストの丸に、設置の演出
     if (grp.some(isHeavyHit)) shakeBoard() // 500以上の物理ダメージ: 画面が揺れる(参考動画)
   }, [play, logOpen, intro, startFx]) // eslint-disable-line react-hooks/exhaustive-deps
   const resultSfx = useRef(false)
@@ -3126,7 +3113,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         {speedBar}
         {errBox}
         <ActionBar state={view} big avFx={avFx} />
-        {selInfo}<AwakenFx state={view} /><CrestSetSound view={view} /><AimHint hint={hint} />
+        {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
@@ -3167,7 +3154,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // ---- スマホ: 1列。上に行動バーを固定、下に操作パネルを固定して、盤面をスクロールで見る ----
   return (
     <div style={{ ...wrap, display: 'flex', flexDirection: 'column', minHeight: '100dvh' }} onClick={dismissInfo}>{/* 内容が短くても、操作パネルを画面の下に付ける(下に黒い余白が出ないように) */}
-      {selInfo}<AwakenFx state={view} /><CrestSetSound view={view} /><AimHint hint={hint} />
+      {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />
       <SideLog items={sideLog} onGone={dropSideLog} />
       <div ref={headRef} style={{ position: 'sticky', top: 0, zIndex: 9, background: C.paper, margin: '-12px -12px 0', padding: '8px 12px 2px', borderBottom: `1px solid ${C.line}` }}>
         {hud}

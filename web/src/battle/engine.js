@@ -1043,6 +1043,7 @@ function placeCrest(state, source, def, onEnemy = false) {
   crest.originDef = source.charDef // 置いたキャラの元の定義(「置いたキャラと同じキャラを召喚」のため)
   area.push(crest)
   state.log.push(`クレスト【${def.name}】を置いた`)
+  emit(state, 'crest', { team: holder, name: def.name }) // 置かれた(演出と音は、この出来事で流す)
   if (def.formation) { state.formations[holder] = { ...def.formation }; state.log.push(`${holder === 'A' ? '自分' : '相手'}の編成が【${def.formation.name}】になった`) } // 【〇〇編成】: 「ランダムなユニットを配置する」は、この編成のユニットから選ぶ
   if (def.fateVictory && state.fate?.[holder]?.kind === 'reaper') { state.fate[holder].kind = 'victory'; state.log.push(`${holder === 'A' ? '自分' : '相手'}のタイムラインの死神ユニットが勝利ユニットに変身した`) } // 行動値はそのまま
 }
