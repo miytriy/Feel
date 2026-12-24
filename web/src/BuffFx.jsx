@@ -19,7 +19,7 @@ export default function BuffFx({ big = false }) {
   return (
     <span aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 7, overflow: 'visible' }}>
       {/* カードの上のほうの、うっすらした白い光 */}
-      <span style={{ ...abs, left: '-6%', right: '-6%', top: '-6%', height: '70%', borderRadius: '50%', background: 'radial-gradient(ellipse at 50% 35%, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.1) 55%, rgba(255,255,255,0) 78%)', opacity: 0, animation: ani('feel-buff-veil', 460, 0, 'ease-out') }} />
+      <span style={{ ...abs, left: '-6%', right: '-6%', top: '-6%', height: '70%', borderRadius: '50%', background: 'radial-gradient(ellipse at 50% 35%, rgba(190,255,175,0.34) 0%, rgba(150,255,140,0.12) 55%, rgba(150,255,140,0) 78%)', opacity: 0, animation: ani('feel-buff-veil', 460, 0, 'ease-out') }} />
       {/* 輪: 細い円が、弧を描きながら回って、外へふくらんで消える(動画 11/28)。外側でつぶして楕円にし、内側の円を回すので、軌道が楕円になる */}
       {RINGS.map(([w, k, tilt, d, dir, arc], n) => (
         <span key={n} style={{ ...abs, left: `${50 - w / 2}%`, top: '50%', width: `${w}%`, aspectRatio: '1', transform: `translateY(-50%) rotate(${tilt}deg) scaleY(${k})` }}>
@@ -31,7 +31,7 @@ export default function BuffFx({ big = false }) {
         <span key={n} style={{ ...abs, left: "6%", width: "88%", top: "-4%", height: "108%", rotate: `${ang}deg`, backgroundImage: `url(${FXB}streaks.webp)`, backgroundSize: '100% 100%', scale: `${flip} 1`, opacity: 0, ['--o']: o, animation: ani('feel-buff-rise', 500, d, 'ease-out') }} />
       ))}
       {SPARKS.map(([x, y, d, z], n) => (
-        <span key={n} style={{ ...abs, left: `${x}%`, top: `${y}%`, width: z + (big ? 1 : 0), height: z + (big ? 1 : 0), borderRadius: '50%', background: '#fff', boxShadow: '0 0 5px 1px rgba(255,255,255,0.95)', opacity: 0, animation: ani('feel-buff-spark', 380, d) }} />
+        <span key={n} style={{ ...abs, left: `${x}%`, top: `${y}%`, width: z + (big ? 1 : 0), height: z + (big ? 1 : 0), borderRadius: '50%', background: '#f4fff0', boxShadow: '0 0 5px 1px rgba(170,255,150,0.95)', opacity: 0, animation: ani('feel-buff-spark', 380, d) }} />
       ))}
     </span>
   )
