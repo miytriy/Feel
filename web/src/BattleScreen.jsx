@@ -1108,15 +1108,20 @@ function CrestGlow({ tick, id }) {
   }, [tick])
   return (
     <span aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-      {bursts.map((bid) => <span key={bid}><FlagBurst size={38} /><CrestActCard /></span>)}
+      {bursts.map((bid) => <CrestRipple key={bid} />)}
       {placed > 0 && <CrestPlaceFx key={placed} />}
     </span>
   )
 }
 
-// クレストの能力が働いたとき: 丸から、斜めに傾いたカードが飛び出し、左へ滑りながら起き上がって消える(参考動画「クレスト発動」: 指導者の横から傾いたカードが出て、カードの列にすべり込む)。transform と opacity だけ
-function CrestActCard() {
-  return <i data-testid="crest-act-card" style={{ position: 'absolute', left: '50%', top: '50%', width: 22, height: 30, margin: '-15px -11px', borderRadius: 3, boxSizing: 'border-box', border: '1.5px solid #f4ecc0', background: 'linear-gradient(150deg, #7a8be0 0%, #4a58b8 45%, #c9b8ff 100%)', boxShadow: '0 0 8px 1px rgba(200,230,255,0.8)', animation: 'feel-crest-card 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both', willChange: 'transform, opacity', zIndex: 4 }} />
+// クレストの能力が働いたとき: そのクレストの丸のまわりに、白い光の円が広がる「波紋」(参考動画「クレスト発動」: 丸のすぐ外が白く光り、円の縁がはっきり見えたまま約2倍に広がって、約0.35秒で消える。カードを引く動きは関係ない)。transform と opacity だけ
+function CrestRipple() {
+  return (
+    <span data-testid="crest-ripple" style={{ position: 'absolute', inset: 0, zIndex: 4 }}>
+      <i style={{ position: 'absolute', left: '50%', top: '50%', width: 60, height: 60, margin: -30, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.9) 62%, rgba(255,255,255,0.95) 78%, rgba(255,255,255,0) 100%)', boxShadow: '0 0 10px 2px rgba(255,255,255,0.7)', animation: 'feel-crest-ripple 0.38s cubic-bezier(0.15, 0.7, 0.25, 1) both', willChange: 'transform, opacity' }} />
+      <i style={{ position: 'absolute', left: '50%', top: '50%', width: 60, height: 60, margin: -30, borderRadius: '50%', border: '2px solid rgba(255,255,255,0.95)', animation: 'feel-crest-ripple 0.46s 0.07s cubic-bezier(0.15, 0.7, 0.25, 1) both', willChange: 'transform, opacity' }} />
+    </span>
+  )
 }
 // クレストが置かれたとき: 水色がかった白い光がぱっと広がり、横へ光の筋が走り、光の粒が舞って消える(約0.45秒。参考動画「クレスト設置」: 0.05〜0.2秒で最大、0.35秒でほぼ消え、粒が0.45秒まで残る)。transform と opacity だけ
 const CREST_SPARKS = [[-26, -18, 0.0], [-10, -30, 0.04], [14, -26, 0.08], [30, -10, 0.02], [24, 16, 0.06], [4, 28, 0.1], [-22, 18, 0.05], [-34, 2, 0.09]]

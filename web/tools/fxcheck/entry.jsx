@@ -20,6 +20,6 @@ SCENARIOS.team = { mine: (q.get('ids') || '').split(',').map(byId).filter(Boolea
 window.__feelIds = ALL_CHARACTERS.filter((c) => !c.token).map((c) => c.id) // check.mjs が全キャラを3体ずつに分けるための一覧
 SCENARIOS.hint = { mine: [{ ...dummy, id: 'me', name: 'ミー', stats: { hp: 999, atk: 10, def: 10, spd: 999 } }], foe: [{ ...dummy, id: 'gd', name: 'ガード', passives: ['guard'] }, { ...dummy, id: 'pl', name: 'ふつう' }] } // 攻撃できない操作のヒントを確かめる
 const w9 = ALL_CHARACTERS.find((c) => c.id === 'witch_9_03')
-SCENARIOS.crest = { mine: [{ ...w9, stats: { ...w9.stats, spd: 999 }, passives: w9.passives.map((p) => (p.trigger === 'onEvolve' ? { ...p, trigger: 'fanfare' } : p)) }], foe: [dummy] } // クレストを置く(置いたときの演出を確かめる。ファンファーレで置くように変えたもの)
+SCENARIOS.crest = { mine: [{ ...w9, stats: { ...w9.stats, spd: 999 }, passives: [...w9.passives.filter((p) => p.trigger === 'onEvolve').map((p) => ({ ...p, trigger: 'fanfare' })), ...w9.passives.filter((p) => p.trigger !== 'onEvolve')] }], foe: [dummy] } // クレストを置く(置いたときの演出を確かめる。ファンファーレで置くように変えたもの)
 const sc = SCENARIOS[q.get('s')] || SCENARIOS.summon2
 createRoot(document.getElementById('r')).render(<BattleScreen format="rotation" cpuDelay={700} levelInit={1} teamInit={sc.mine} spellsInit={[]} testInit={{ team: sc.foe, spells: [] }} onExit={() => {}} />)
