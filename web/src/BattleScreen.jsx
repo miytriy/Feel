@@ -1199,6 +1199,15 @@ function AwakenFx({ state }) {
   ))
 }
 
+// クレストが増えたら(置かれたら)、設置の音を鳴らす。最初に画面を開いたときや、減ったときは鳴らさない。
+// (フックは、画面の早い戻り(return)より前でしか呼べない。BattleScreen 本体に置くと「フックの数が変わる」エラー(React #310)になるので、小さな部品にした)
+function CrestSetSound({ view }) {
+  const crestCount = view ? (view.crests?.A?.length || 0) + (view.crests?.B?.length || 0) : 0
+  const crestPrev = useRef(null)
+  useEffect(() => { if (crestPrev.current != null && crestCount > crestPrev.current) sfx('crestSet'); crestPrev.current = crestCount }, [crestCount])
+  return null
+}
+
 // 攻撃できない相手に合わせたときのヒント(画面の真ん中。opacity だけで出し入れする)
 function AimHint({ hint }) {
   if (!hint) return null
@@ -2588,10 +2597,6 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       winner: null, active, lastAbility,
     }
   }
-  // クレストが増えたら(置かれたら)、設置の音を鳴らす。最初に画面を開いたときや、減ったときは鳴らさない
-  const crestCount = view ? (view.crests?.A?.length || 0) + (view.crests?.B?.length || 0) : 0
-  const crestPrev = useRef(null)
-  useEffect(() => { if (crestPrev.current != null && crestCount > crestPrev.current) sfx('crestSet'); crestPrev.current = crestCount }, [crestCount])
   const groupEvs = play ? play.events.slice(gStart, gEnd + 1) : []
   if (typeof window !== 'undefined' && window.__feelGroup) window.__feelGroup(play ? play.i : -1, groupEvs) // 演出の再発チェック用(tools/fxcheck)。通常は何もしない
   const avFx = (() => { const m = {}; for (const x of groupEvs) if (x.type === 'av') m[x.target] = { dir: x.dir }; return Object.keys(m).length ? { ...m, tick: play ? play.i : 0 } : null })() // 行動順の上昇・下降: アクションバーの該当ユニットに出す
@@ -3085,7 +3090,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         {speedBar}
         {errBox}
         <ActionBar state={view} big avFx={avFx} />
-        {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />
+        {selInfo}<AwakenFx state={view} /><CrestSetSound view={view} /><AimHint hint={hint} />
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
@@ -3126,7 +3131,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // ---- スマホ: 1列。上に行動バーを固定、下に操作パネルを固定して、盤面をスクロールで見る ----
   return (
     <div style={{ ...wrap, display: 'flex', flexDirection: 'column', minHeight: '100dvh' }} onClick={dismissInfo}>{/* 内容が短くても、操作パネルを画面の下に付ける(下に黒い余白が出ないように) */}
-      {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />
+      {selInfo}<AwakenFx state={view} /><CrestSetSound view={view} /><AimHint hint={hint} />
       <SideLog items={sideLog} onGone={dropSideLog} />
       <div ref={headRef} style={{ position: 'sticky', top: 0, zIndex: 9, background: C.paper, margin: '-12px -12px 0', padding: '8px 12px 2px', borderBottom: `1px solid ${C.line}` }}>
         {hud}
