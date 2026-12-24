@@ -1690,6 +1690,12 @@ function runEffectsInner(state, source, effects, ctx = {}) {
       recalc(state)
       continue
     }
+    if (e.type === 'evolve' && e.target === 'allies') { // 自分の場の進化前のフォロワーすべては進化する(EP・SEPは使わない)。superIfLiberation: 【解放奥義】のときは、進化するのではなく超進化する
+      const sup = !!e.superIfLiberation && !!ctx.liberation
+      const list = state.units.filter((u) => u.alive && u.team === source.team && !u.isAmulet && (u.field === 'main' || u.field === 'summon') && u.evolvable && !u.evolved)
+      for (const tu of list) if (tu.alive && !tu.evolved) { if (sup) doSuperEvolve(state, tu, ctx.opts, true); else doEvolve(state, tu, ctx.opts, true) }
+      continue
+    }
     if (e.type === 'evolve') { // これは進化する(EPは使わない。すでに進化済み・進化できないキャラ・場にいないときは何もしない)
       { const tu = e.target === 'entered' ? ctx.other : source; if (tu && tu.alive && (tu.field === 'main' || tu.field === 'summon') && tu.evolvable && !tu.evolved) doEvolve(state, tu, ctx.opts, true) }
       continue
@@ -2682,6 +2688,7 @@ function countCombos(state, actor, opts) {
 
 function doTrait(state, actor, action, opts) {
   const trait = actor.traits.find((t) => t.id === action.trait)
+  const liberationNow = gaugeOf(state, actor.team) >= LIBERATION_GAUGE // 使う時点の【解放奥義】(このあと、使ったぶんでゲージが1増えるので、先に控える)
   state.mp[actor.team] -= trait.cost
   state.traitCount[actor.team] += 1 // 奥義ゲージに数えられる
   actor.usedTraits.push(trait.id)
@@ -2711,7 +2718,7 @@ function doTrait(state, actor, action, opts) {
     }
     fire(state, 'onFuse', actor, { opts, other: mat })
   }
-  runEffects(state, actor, trait.effects, { opts, chosen: action.target })
+  runEffects(state, actor, trait.effects, { opts, chosen: action.target, liberation: liberationNow })
   if (!state.pending) for (const a of inFireOrder(state.units.filter((x) => x.alive && x.team === actor.team && !x.isAmulet))) fire(state, 'allyTrait', a, { other: actor, opts }) // 味方が特性を発動したとき(自分の特性も含む)
   // アミュレットの【アクト】をしたとき: 同じ側の場のキャラの【味方がアミュレットをアクトしたとき】が働く
   if (actor.isAmulet) fireCrestsOnAmuletAct(state, actor, opts) // クレストの【味方がアミュレットをアクトしたとき】
@@ -2812,10 +2819,9 @@ function directSummon(state, team, def, opts) {
 }
 
 // 超進化: SEPを1つ消費して、攻撃力・体力+300。場に出たターンでも攻撃できる。自分のターン中は、受けるダメージが0で、能力で破壊されない。攻撃して相手のフォロワーを破壊したとき、相手のキャラクターに100ダメージを割りふる
-function doSuperEvolve(state, actor, opts) {
+function doSuperEvolve(state, actor, opts, free = false) { // free: 能力の効果で超進化する(SEPは使わない。進化と同じく、【進化時】は働かない)
   noteAbility(state, '超進化', actor.name, '', `攻撃力・体力+${SUPER_BONUS}。自分のターン中、受けるダメージを0にして、能力によって破壊できない。`, actor.team)
-  state.sep[actor.team] -= 1
-  state.evoThisTurn = true
+  if (!free) { state.sep[actor.team] -= 1; state.evoThisTurn = true }
   actor.evolved = true
   actor.superEvolved = true // 超進化したフォロワーは、進化したフォロワーとしても扱う
   if (!actor.isAmulet) state.evolveCount[actor.team] = (state.evolveCount[actor.team] || 0) + 1
@@ -2825,10 +2831,10 @@ function doSuperEvolve(state, actor, opts) {
   state.log.push(`${actor.name}は超進化した!(攻撃力・体力+${SUPER_BONUS})`)
   recalc(state)
   emit(state, 'evolve', { target: actor.uid, super: true })
-  fire(state, 'onEvolve', actor, { opts, allowPending: true }) // 【進化時】は、超進化でも働く
-  if (!state.pending) fire(state, 'onSuperEvolve', actor, { opts, allowPending: true })
+  if (!free) fire(state, 'onEvolve', actor, { opts, allowPending: true }) // 【進化時】は、超進化でも働く(能力の効果での超進化は除く)
+  if (!free && !state.pending) fire(state, 'onSuperEvolve', actor, { opts, allowPending: true })
   if (!state.pending) fire(state, 'onEvolved', actor, { opts, allowPending: true })
-  if (!state.pending) resolveDeaths(state, opts)
+  if (!free && !state.pending) resolveDeaths(state, opts)
   emit(state, 'sync')
 }
 
