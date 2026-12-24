@@ -75,6 +75,8 @@
   { "id": "royal_2_03", "name": "休日の王女・プリム", "class": "ロイヤル", "rarity": "gold", "rotation": "2" },
   { "id": "royal_2_04", "name": "豪胆な副団長・ゲルト", "class": "ロイヤル", "rarity": "silver", "rotation": "2" },
   { "id": "royal_2_05", "name": "ソードプリンセス・ロゼ", "class": "ロイヤル", "rarity": "gold", "rotation": "2" },
+  { "id": "royal_4_01", "name": "真紅と群青・ゼタ&ベアトリクス", "class": "ロイヤル", "rarity": "legend", "rotation": "4" },
+  { "id": "royal_4_02", "name": "十天衆の頭目・シエテ", "class": "ロイヤル", "rarity": "legend", "rotation": "4" },
   { "id": "royal_6_01", "name": "勇烈の兵士", "class": "ロイヤル", "rarity": "bronze", "rotation": "6" },
   { "id": "royal_6_06", "name": "凄烈の剣王・ロードノエル四世", "class": "ロイヤル", "rarity": "legend", "rotation": "6" },
   { "id": "royal_8_07", "name": "焦がれし炎将・マーズ", "class": "ロイヤル", "rarity": "legend", "rotation": "8" },
