@@ -934,7 +934,7 @@ function TeamStatus({ state, team, big = false, inline = false, flagFx = {}, onP
       {crests.map((c) => (
         <span key={c.name} title={c.desc} data-testid="crest-chip" data-crest={`crest:${team}:${c.name}`} role="button" onClick={onPick ? (e) => { e.stopPropagation(); onPick(`crest:${team}:${c.name}`) } : undefined} style={{ position: 'relative', cursor: 'pointer', padding: big ? '2px 8px' : '1px 6px', borderRadius: 999, background: C.softWarn, color: C.active, whiteSpace: 'nowrap' }}>
           クレスト {c.name}{c.countdown != null ? `(${c.countdown})` : ''}
-          <CrestGlow tick={flagFx[`crest:${team}:${c.name}`] || 0} />
+          <CrestGlow tick={flagFx[`crest:${team}:${c.name}`] || 0} id={`crest:${team}:${c.name}`} />
         </span>
       ))}
     </div>
@@ -971,7 +971,7 @@ function CrestSlots({ state, team, inline = false, flagFx = {}, inspectId = null
               <span key={i} data-testid="crest-slot" data-crest={c ? `crest:${team}:${c.name}` : undefined} role={c ? 'button' : undefined} onClick={c && onPick ? (e) => { e.stopPropagation(); onPick(`crest:${team}:${c.name}`) } : undefined} title={c ? `${c.name}${c.countdown != null ? `(カウントダウン ${c.countdown})` : ''}\n${c.desc ?? ''}` : '空きのクレスト枠'}
                 style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 600, color: C.ink, background: c ? C.card : 'transparent', border: `2px solid ${c ? C.ink : C.mute}` }}> {/* クレストがなくても、丸ははっきり見える */}
                 {c ? c.name.slice(0, 1) : ''}
-                {c && <CrestGlow tick={flagFx[`crest:${team}:${c.name}`] || 0} />}
+                {c && <CrestGlow tick={flagFx[`crest:${team}:${c.name}`] || 0} id={`crest:${team}:${c.name}`} />}
                 {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: C.mute, color: C.paper, fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
               </span>
             )
@@ -1087,8 +1087,14 @@ function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance
 }
 
 // クレストの能力が働いたとき、その丸が光る(緑旗と同じ光: 旗の丸ではなく、クレストの丸の上に出す)
-function CrestGlow({ tick }) {
+function CrestGlow({ tick, id }) {
   const [bursts, setBursts] = useState([])
+  const [placed, setPlaced] = useState(0) // クレストが置かれたとき(feel-crest-placed)の演出。増えるたびに1回流れる
+  useEffect(() => {
+    const on = (e) => { if (e.detail === id) { setPlaced((k) => k + 1); setTimeout(() => setPlaced(0), 700) } }
+    window.addEventListener('feel-crest-placed', on)
+    return () => window.removeEventListener('feel-crest-placed', on)
+  }, [id])
   const seen = useRef(tick)
   useEffect(() => {
     if (tick <= seen.current) return
@@ -1100,7 +1106,30 @@ function CrestGlow({ tick }) {
       setTimeout(() => setBursts((b) => b.filter((x) => x !== id)), k * 250 + FLAG_BURST_MS)
     }
   }, [tick])
-  return <span aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{bursts.map((id) => <FlagBurst key={id} size={38} />)}</span>
+  return (
+    <span aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      {bursts.map((bid) => <span key={bid}><FlagBurst size={38} /><CrestActCard /></span>)}
+      {placed > 0 && <CrestPlaceFx key={placed} />}
+    </span>
+  )
+}
+
+// クレストの能力が働いたとき: 丸から、斜めに傾いたカードが飛び出し、左へ滑りながら起き上がって消える(参考動画「クレスト発動」: 指導者の横から傾いたカードが出て、カードの列にすべり込む)。transform と opacity だけ
+function CrestActCard() {
+  return <i data-testid="crest-act-card" style={{ position: 'absolute', left: '50%', top: '50%', width: 22, height: 30, margin: '-15px -11px', borderRadius: 3, boxSizing: 'border-box', border: '1.5px solid #f4ecc0', background: 'linear-gradient(150deg, #7a8be0 0%, #4a58b8 45%, #c9b8ff 100%)', boxShadow: '0 0 8px 1px rgba(200,230,255,0.8)', animation: 'feel-crest-card 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both', willChange: 'transform, opacity', zIndex: 4 }} />
+}
+// クレストが置かれたとき: 水色がかった白い光がぱっと広がり、横へ光の筋が走り、光の粒が舞って消える(約0.45秒。参考動画「クレスト設置」: 0.05〜0.2秒で最大、0.35秒でほぼ消え、粒が0.45秒まで残る)。transform と opacity だけ
+const CREST_SPARKS = [[-26, -18, 0.0], [-10, -30, 0.04], [14, -26, 0.08], [30, -10, 0.02], [24, 16, 0.06], [4, 28, 0.1], [-22, 18, 0.05], [-34, 2, 0.09]]
+function CrestPlaceFx() {
+  return (
+    <span data-testid="crest-place-fx" style={{ position: 'absolute', inset: 0, zIndex: 5 }}>
+      <i style={{ position: 'absolute', left: '50%', top: '50%', width: 64, height: 64, margin: -32, borderRadius: '50%', background: 'radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(190,245,255,0.7) 38%, rgba(120,220,255,0) 70%)', animation: 'feel-crest-flash 0.42s cubic-bezier(0.1, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
+      <i style={{ position: 'absolute', left: '50%', top: '50%', width: 240, height: 6, margin: '-3px -120px', borderRadius: 3, background: 'linear-gradient(90deg, rgba(170,240,255,0), rgba(255,255,255,0.95) 50%, rgba(170,240,255,0))', animation: 'feel-crest-ray 0.4s cubic-bezier(0.1, 0.7, 0.2, 1) both', willChange: 'transform, opacity' }} />
+      {CREST_SPARKS.map(([x, y, d], i) => (
+        <i key={i} style={{ position: 'absolute', left: '50%', top: '50%', width: 4, height: 4, margin: -2, borderRadius: '50%', background: '#f4ffff', boxShadow: '0 0 5px 1px rgba(150,235,255,0.9)', '--x': `${x}px`, '--y': `${y}px`, animation: `feel-crest-spark 0.45s ${d}s ease-out both`, willChange: 'transform, opacity' }} />
+      ))}
+    </span>
+  )
 }
 
 // クレストの情報(キャラの情報パネルと同じ見た目): 名前と、能力の文
@@ -1204,6 +1233,13 @@ function AwakenFx({ state }) {
 function CrestSetSound({ view }) {
   const crestCount = view ? (view.crests?.A?.length || 0) + (view.crests?.B?.length || 0) : 0
   const crestPrev = useRef(null)
+  const crestNames = useRef(null)
+  const names = view ? ['A', 'B'].flatMap((t) => (view.crests?.[t] || []).map((c) => `crest:${t}:${c.name}`)).join('|') : ''
+  useEffect(() => {
+    const cur = names ? names.split('|') : []
+    if (crestNames.current) for (const n of cur) if (!crestNames.current.includes(n)) window.dispatchEvent(new CustomEvent('feel-crest-placed', { detail: n })) // 置かれたクレストの丸に、設置の演出
+    crestNames.current = cur
+  }, [names])
   useEffect(() => { if (crestPrev.current != null && crestCount > crestPrev.current) sfx('crestSet'); crestPrev.current = crestCount }, [crestCount])
   return null
 }
