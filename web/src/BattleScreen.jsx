@@ -1199,6 +1199,13 @@ function AwakenFx({ state }) {
   ))
 }
 
+// 攻撃できない相手に合わせたときのヒント(画面の真ん中。opacity だけで出し入れする)
+function AimHint({ hint }) {
+  if (!hint) return null
+  return (
+    <div key={hint.k} role="status" data-testid="aim-hint" style={{ position: 'fixed', left: '50%', top: '46%', transform: 'translate(-50%, -50%)', zIndex: 30, pointerEvents: 'none', padding: '12px 22px', borderRadius: 12, background: 'rgba(10,12,20,0.88)', border: '2px solid #ffd23a', color: '#fff6d8', fontSize: 18, fontWeight: 700, letterSpacing: 1, textAlign: 'center', maxWidth: '86vw', boxShadow: '0 4px 24px rgba(0,0,0,0.6)', animation: 'feel-hint-in 0.16s ease-out both', willChange: 'opacity' }}>{hint.text}</div>
+  )
+}
 // エクストラMPのボタン(PCは、MPの下 / スマホは、自分のステータスの横)。もう一度押すと取り消せる
 function ExtraMpButton({ state, team, onExtra, canExtra, canceling }) {
   const [fx, setFx] = useState(0) // 押すたびに増える。増えると、輪と光が1回流れる
@@ -2354,8 +2361,26 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const [actorHidden, setActorHidden] = useState(false) // 空いている所をタップして、いま動くユニットの情報パネルを閉じた
   useEffect(() => { setActorHidden(false) }, [state && state.active])
   const dragCtx = useRef(null)
+  const [aimUid, setAimUid] = useState(null) // ドラッグで合わせている相手(攻撃できない相手も含む。ヒントを出すため)
   const [dragHover, setDragHover] = useState(null) // ドラッグで重ねている相手(情報パネルに出して、予想ダメージを赤く点滅させる)
-  dragCtx.current = { selectableSet, mode, act, setDragHover }
+  dragCtx.current = { selectableSet, mode, act, setDragHover, setAimUid }
+  // 攻撃できない相手に合わせたとき、画面の真ん中にヒントを出す(タップで選んだとき・ドラッグで重ねたとき)
+  const aimTarget = state && (aimUid || selected) ? state.units.find((u) => u.uid === (aimUid || selected)) : null
+  const aimHint = (() => {
+    if (!playerTurn || !actor || actor.team !== ME || choosing || isAccel || mode || modePicking || !aimTarget || !aimTarget.alive || aimTarget.team === ME) return null
+    if (aimTarget.isAmulet) return 'アミュレットには攻撃できません。'
+    if (selectableSet.includes(aimTarget.uid)) return null
+    if (!actor.hasActed && !actor.evolved && !(actor.keywords || []).includes('dash')) return '場に出たばかりフォロワーです。' // 出場ターン(突進は召喚物にだけ。守護や、場のキャラには届かない)
+    return '攻撃できません。'
+  })()
+  const [hint, setHint] = useState(null)
+  useEffect(() => {
+    if (!aimHint) { setHint(null); return undefined }
+    setHint({ text: aimHint, k: `${aimUid || selected}${aimHint}` })
+    if (aimUid) return undefined // ドラッグ中は、重ねている間ずっと出す
+    const t = setTimeout(() => setHint(null), 2200)
+    return () => clearTimeout(t)
+  }, [aimHint, aimUid, selected]) // eslint-disable-line react-hooks/exhaustive-deps
   const arrowRef = useRef(null), arrowPath = useRef(null), arrowHead = useRef(null)
   const dragSuppress = useRef(0) // ドラッグが終わった直後のクリックは、カードの選択として扱わない
   const cardAt = (x, y) => { // その位置にあるカード(上に情報パネルなどが重なっていても、その下のカードを拾う)
@@ -2385,6 +2410,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       moving = true
       const card = cardAt(ev.clientX, ev.clientY)
       const ok = !!card && dragCtx.current.selectableSet.includes(card.getAttribute('data-uid'))
+      dragCtx.current.setAimUid(card ? card.getAttribute('data-uid') : null)
       if (over !== (ok ? card : null)) { clearOver(); if (ok) { over = card; card.setAttribute('data-dragover', '1') } dragCtx.current.setDragHover(ok ? card.getAttribute('data-uid') : null) }
       draw(ev.clientX, ev.clientY, ok)
     }
@@ -2392,7 +2418,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end)
       if (arrowRef.current) arrowRef.current.style.opacity = '0'
       document.body.style.userSelect = prevSel
-      clearOver(); dragCtx.current.setDragHover(null)
+      clearOver(); dragCtx.current.setDragHover(null); dragCtx.current.setAimUid(null)
       if (!moving) return // 動かさなかった: ふつうのタップ(情報パネルを出す)
       dragSuppress.current = Date.now()
       if (ev.type === 'pointercancel') return
@@ -3052,7 +3078,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         {speedBar}
         {errBox}
         <ActionBar state={view} big avFx={avFx} />
-        {selInfo}<AwakenFx state={view} />
+        {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
@@ -3093,7 +3119,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // ---- スマホ: 1列。上に行動バーを固定、下に操作パネルを固定して、盤面をスクロールで見る ----
   return (
     <div style={{ ...wrap, display: 'flex', flexDirection: 'column', minHeight: '100dvh' }} onClick={dismissInfo}>{/* 内容が短くても、操作パネルを画面の下に付ける(下に黒い余白が出ないように) */}
-      {selInfo}<AwakenFx state={view} />
+      {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />
       <SideLog items={sideLog} onGone={dropSideLog} />
       <div ref={headRef} style={{ position: 'sticky', top: 0, zIndex: 9, background: C.paper, margin: '-12px -12px 0', padding: '8px 12px 2px', borderBottom: `1px solid ${C.line}` }}>
         {hud}

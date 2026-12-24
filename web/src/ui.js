@@ -178,6 +178,7 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-xmp-glow { 0% { opacity: 0; transform: scale(0.4); } 18% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.5); } }
     @keyframes feel-awk-ring { 0% { opacity: 0; transform: scale(0.2); } 10% { opacity: 1; } 55% { opacity: 0.9; } 100% { opacity: 0; transform: scale(1.8); } }
     @keyframes feel-awk-text { 0% { opacity: 0; transform: scale(0.6); } 20% { opacity: 1; transform: scale(1.15); } 35% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
+    @keyframes feel-hint-in { from { opacity: 0; } to { opacity: 1; } }
     @keyframes feel-log-in { from { opacity: 0; transform: translateX(-110%); } 35% { opacity: 1; } to { opacity: 1; transform: translateX(0); } }
 @keyframes feel-log-out { from { opacity: 1; } to { opacity: 0; } }
     @keyframes feel-d-frame { 0% { } 100% { background: transparent; border-color: transparent; box-shadow: none; } }
