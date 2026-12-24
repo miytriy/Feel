@@ -1313,7 +1313,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
   for (let idx = 0; idx < effects.length; idx++) {
     const e = effects[idx].type === 'summon' && effects[idx].randomPool ? expandPool(effects[idx], ctx, state, source) : effects[idx]
     if (e.repGroup != null && e.repGroup === skipGroup) continue
-    if (e.condition && !checkCond(state, source, e.condition)) continue
+    if (e.condition && !(e.condition.liberation && ctx.liberation !== undefined ? ctx.liberation && checkCond(state, source, { ...e.condition, liberation: false }) : checkCond(state, source, e.condition))) continue // 特性の効果の【解放奥義】は、使う時点のゲージで見る(使ったぶんでゲージが1増えるため。doTrait の liberationNow)
     if (e.everyTurns > 1 || e.everyTurns === 1) { // 「Nターンに1回」: 自分のターンが来るたびに数えて、N回に1回だけ働く(最初の1回目から働く)
       source.everyCnt = source.everyCnt || {}
       const key = e.everyKey ?? idx
@@ -1767,7 +1767,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           if (e.perMpSpent != null && !(ctx.mpSpent > 0)) break // perMpSpent: 消費したMP1つにつき、倍率が perMpSpent ずつ増える(MPを使わなかったら何もしない)
           if (e.destroyIfSummon && t.alive && t.field === 'summon' && !abilityProof(t, state)) { t.hp = 0; t.alive = false; state.log.push(`${t.name}は破壊された`); break } // ターゲットが召喚物なら、ダメージは与えず破壊だけ(破壊のエフェクトを2回出さない)
           const ar = ctx.spell ? 1 : (source.abilityRate ?? 1) // 能力のダメージ数値は、スキルレベルで強さが変わる(スペルは変わらない)
-          const skill = { stat: e.stat || 'atk', mult: ar * (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1), add: ar * ((e.split && (e.add != null || e.perCrest != null) ? ((e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) / splitN : (e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e)), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
+          const skill = { stat: e.stat || 'atk', mult: ar * (e.perMpSpent != null ? (e.mult ?? 0) + e.perMpSpent * ctx.mpSpent : e.mult ?? 1) / (e.split && e.mult ? splitN : 1), /* 「割りふる」: 倍率(mult)で書いたダメージも、対象の人数で等分する(add と同じ) */ add: ar * ((e.split && (e.add != null || e.perCrest != null) ? ((e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) / splitN : (e.add || 0) + (e.perCrest != null ? e.perCrest * (state.crests?.[source.team]?.length || 0) : 0)) + (e.perDestroyed != null ? e.perDestroyed * (ctx.destroyed || 0) : 0) + perAmount(state, source, e)), type: e.dmgType || 'physical' } // perEarth: 自分の場の土の印1つにつき、add が perEarth ずつ増える / perType: 自分の場の「そのタイプ」のキャラ1体につき、add が perTypeFlat(省くと1)ずつ増える
           // スペルはプレイヤーの能力: ユニットが与えたダメージではない(そのユニットのクリティカル・与ダメ増減・クラス特性・潜伏・撃破の記録は関係しない)
           const { damage } = calcDamage(ctx.spell ? SPELL_DEALER : source, t, skill, ctx.opts)
           state.hitSeq = (TARGETS[e.target]?.pick === 'random' && !(eCount > 1 || e.countCrests || e.comboCount)) || e.repGroup != null // 「ランダム1体にダメージ」を何回も書いた(5回など)/「N回行う」は、画面で1回ずつ区切って見せる(トン・トン・トンのテンポ)。「ランダムN体に」と1つの効果で書いたものは、同時に流す
