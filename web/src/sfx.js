@@ -78,7 +78,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      for (const n of ['amulet_summon', 'evidence_break', 'finisher', 'summon', 'act', 'evolve', 'flag_glow', 'countdown', 'vanish', 'hit', 'hit_heavy', 'magic_hit', 'magic_hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
+      for (const n of ['amulet_summon', 'evidence_break', 'finisher', 'summon', 'act', 'evolve', 'flag_glow', 'mp_max', 'awaken', 'countdown', 'vanish', 'hit', 'hit_heavy', 'magic_hit', 'magic_hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -453,7 +453,8 @@ const SOUNDS = {
   // MP最大値が増えたとき(エクストラMPではない): 「コーン」。参考動画(12/24 10:50、MPブーストだけを録ったもの)の帯域別の音量を、0.025秒ごとに測って作った。
   // 約0.1秒前から、約3.9kHzと0.8kHzが小さく立ち上がり(ため)→ 打音: 約280Hzと550Hzが最初に鳴り、約0.07秒あとに1.37kHzが最大になる → そのあと 約280・656・796・1367Hz が、録音の終わり(約0.45秒ぶん)まで落ちずに伸びる(動画はそこで切れている。続きは、前の動画の1367Hzが約0.5秒で消えていたことから、約1.2秒で消えるとした)。
   // 背景の音楽が混ざっているので、音の形(高さ・順番・長さ)だけを写した合成音。聞き比べて直す前提
-  mpMaxUp: (t) => {
+  mpMaxUp: (t) => playBuf(t, 'mp_max', 0.45, (u) => SOUNDS.mpMaxUpSynth(u)), // 動画の音そのものを、背景の音楽を引いてきれいにし、余韻をつけた録音(public/sfx/mp_max.mp3)。読み込めないときは合成音
+  mpMaxUpSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
     out = bus
     try {
@@ -469,7 +470,8 @@ const SOUNDS = {
   // 覚醒(MP最大値が7以上になった瞬間): 参考動画(12/24 10:48、覚醒だけを録ったもの)の最初の「きゅきーん」を測って作った。
   // 動画の0.42秒に高音が立ち上がる(約2.8〜3.0kHzから約3.1kHzへ上がる「きゅ」)→ 5.86kHzのきらめきが2回(+0.03・+0.15秒)→ 約3.83kHz(と2.78・3.0kHz)が約0.5秒伸びて消える「きーん」。低音は薄く、動画のものは背景の音楽が主。
   // 背景の音楽が混ざるので、音の形(高さ・順番・長さ)だけを写し、音は合成。聞き比べて直す前提
-  awaken: (t) => {
+  awaken: (t) => playBuf(t, 'awaken', 0.45, (u) => SOUNDS.awakenSynth(u)), // 同(public/sfx/awaken.mp3)。読み込めないときは合成音
+  awakenSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
     out = bus
     try {
