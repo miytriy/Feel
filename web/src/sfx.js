@@ -78,7 +78,7 @@ function ensure() {
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)
       const d = noiseBuf.getChannelData(0)
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      for (const n of ['amulet_summon', 'evidence_break', 'finisher', 'summon', 'act', 'evolve', 'flag_glow', 'mp_max', 'awaken', 'countdown', 'vanish', 'hit', 'hit_heavy', 'magic_hit', 'magic_hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
+      for (const n of ['amulet_summon', 'evidence_break', 'finisher', 'summon', 'act', 'evolve', 'flag_glow', 'buff', 'mp_max', 'awaken', 'countdown', 'vanish', 'hit', 'hit_heavy', 'magic_hit', 'magic_hit_heavy', 'summon_generic']) loadBuf(n) // 録音の音は、先に読み込んでおく(間に合わなければ合成の音が鳴る)
     } catch { ctx = null; return null }
   }
   if (ctx.state === 'suspended') ctx.resume().catch(() => {})
@@ -268,7 +268,8 @@ const SOUNDS = {
   // 強化(場のフォロワーのステータスが上がる): 参考動画(12/24 02:31、緑の縦線と白い輪が回る強化)を、0.04秒ごとに帯域別に測って作った。
   // 1つ目のふくらみ(0.04〜0.5秒、ピークは0.16秒): 低〜中音(約300・500Hz)が立ち上がり、約750・775Hz(22Hzずれて「うなる」)が重なる。 2つ目のふくらみ(0.56〜0.85秒、ピークは0.6秒): 約300・320・410Hz。
   // 終わり際(0.7〜1.0秒)に、約1.08→1.25kHzの小さな光る音が、ゆっくり上へ。高音(3kHz以上)は、ごく小さいきらめき。背景の音楽が混ざっているため、形だけを写した合成音(聞き比べて直す前提)
-  buff: (t) => {
+  buff: (t) => playBuf(t, 'buff', 0.45, (u) => SOUNDS.buffSynth(u)), // 動画(02:31)の2つ目から流れる「しゅん」と上がる音が本体(最初の音は別の音なので使わない)。背景の音楽を引いた録音(public/sfx/buff.mp3)。読み込めないときは合成音
+  buffSynth: (t) => {
     const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(master); bus.connect(reverbBus())
     out = bus
     try {
