@@ -850,7 +850,7 @@ function fireCrestsOnHeal(state, team) {
 }
 
 // 起きたことの記録(画面で、1つずつ順番に見せるため)。そのときの盤面の要約(体力など)つき。AIの先読み(expected)のときは記録しない
-const SNAP_KEYS = ['atk', 'def', 'spd', 'hp', 'maxHp', 'hpDown', 'alive', 'armor', 'armorRate', 'barrier', 'stealth', 'countdown', 'comboCount', 'evolved', 'earthCount', 'evidenceCount', 'curAV', 'baseAV', 'acts', 'accelActs']
+const SNAP_KEYS = ['atk', 'def', 'spd', 'hp', 'maxHp', 'hpDown', 'alive', 'armor', 'armorRate', 'barrier', 'stealth', 'countdown', 'comboCount', 'evolved', 'earthCount', 'evidenceCount', 'curAV', 'baseAV', 'acts', 'accelActs', 'accelSpent']
 function crestSlots(state) {
   const o = {}
   for (const t of ['A', 'B']) o[t] = (state.crests?.[t] || []).map((c) => ({ countdown: c.countdown, slot: c.slot && { ...c.slot } }))
@@ -2413,7 +2413,7 @@ export function advanceAV(state, unit, amount, only = null) {
   for (const o of state.units) {
     if (!o.alive || o === unit || o.uid === state.active || (only && !only.has(o.uid))) continue // 今まさに行動している者は、待っているとは数えない
     wait(o.curAV)
-    if (o.accel) wait(o.accel.curAV)
+    if (o.accel && !o.accelSpent) wait(o.accel.curAV)
   }
   unit.curAV = Math.max(floor, unit.curAV - amount)
 }
@@ -2423,7 +2423,7 @@ function shiftAV(state, amount) {
   for (const u of state.units) {
     if (!u.alive) continue
     u.curAV = Math.max(0, u.curAV - amount)
-    if (u.accel) u.accel.curAV = Math.max(0, u.accel.curAV - amount)
+    if (u.accel && !u.accelSpent) u.accel.curAV = Math.max(0, u.accel.curAV - amount)
   }
   for (const team of ['A', 'B']) {
     const cr = state.comboReset[team]
@@ -2438,6 +2438,7 @@ function shiftAV(state, amount) {
 function endAccel(state, unit, executed) {
   unit.accel.curAV = unit.accel.baseAV
   unit.accelActs = (unit.accelActs || 0) + 1
+  unit.accelSpent = true // アクセラレートは、バトル中1ユニットにつき最初の1回だけ(実行しても見送っても、行動バーから消える)
   if (executed) { unit.curAV = unit.baseAV; unit.acts = (unit.acts || 0) + 1 }
   state.turns += 1
   state.active = null
@@ -2476,7 +2477,7 @@ function advance(state, opts) {
     const slots = []
     for (const u of alive) {
       slots.push({ u, kind: 'body', av: u.curAV, spd: u.base.spd }) // 行動値が同じときは、基礎速度が高いほうが先(速度バフなどの一時的な変化は見ない)
-      if (u.accel) slots.push({ u, kind: 'accel', av: u.accel.curAV, spd: u.accel.speed })
+      if (u.accel && !u.accelSpent) slots.push({ u, kind: 'accel', av: u.accel.curAV, spd: u.accel.speed })
     }
     // βのコンボリセット: 味方のアクションバーに並ぶシステムターン(同じ行動値なら、キャラの行動のあとに回る)
     for (const team of ['A', 'B']) {

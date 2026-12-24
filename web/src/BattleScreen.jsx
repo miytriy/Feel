@@ -79,7 +79,7 @@ export function buildTimeline(state, count = 12) {
   for (const u of state.units) {
     if (!u.alive) continue
     items.push({ time: u.curAV, unit: u, k: 0, tie: u.base?.spd ?? u.spd, rate: actionRate(state, u) }) // tie: 行動値が同じときの順番(基礎速度が高いほうが先。エンジンと同じ)
-    if (u.accel) items.push({ time: u.accel.curAV, unit: u, accel: true, k: 0, tie: u.accel.speed, rate: actionRate(state, u) })
+    if (u.accel && !u.accelSpent) items.push({ time: u.accel.curAV, unit: u, accel: true, k: 0, tie: u.accel.speed, rate: actionRate(state, u) })
   }
   for (const team of ['A', 'B']) {
     const cr = state.comboReset?.[team]
