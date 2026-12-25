@@ -683,7 +683,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         // 倒れたキャラ: 外枠と背景を消して、名前とHPバーだけを薄く残す(場所はそのまま。並びがずれない)
         ...(gone ? { opacity: 0.4, background: 'transparent', border: '2px solid transparent', boxShadow: 'none', pointerEvents: 'none', transition: 'background 0.35s, border-color 0.35s, box-shadow 0.35s' } : {}),
         ...(role === 'target' || role === 'guard' ? { boxShadow: `0 0 0 3px ${role === 'guard' ? C.player : C.bad}, 0 0 16px 2px ${alpha(role === 'guard' ? C.player : C.bad, 55)}`, zIndex: 2 } : {}),
-        ...(framedMode ? { width: big ? '100%' : 'calc(100% + 8px)', maxWidth: big ? 176 : 130, aspectRatio: unit.isAmulet ? '1 / 1.33' : '1 / 1.19', height: 'auto', containerType: 'inline-size', padding: 0, background: 'transparent', margin: big ? '0 auto' : '0 -4px', alignSelf: 'center', minHeight: 0 } : {}), // 枠のカード: 縦長(3:4)。高さは盤面のまま
+        ...(framedMode ? { width: big ? '100%' : 'calc(100% + 4px)', maxWidth: big ? CARD_MAXW : 130, aspectRatio: '1 / 1.19', height: 'auto', containerType: 'inline-size', padding: 0, background: 'transparent', margin: big ? '0 auto' : '0 -2px', alignSelf: 'center', minHeight: 0 } : {}), // 枠のカード: 縦長(3:4)。高さは盤面のまま
       }}
     >
       {!gone && !framedMode && unit.rarity && (vanishing ? <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none', animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' }}><RarityFrame rarity={unit.rarity} big={big} /></span> : <RarityFrame rarity={unit.rarity} big={big} />)} {/* 消滅: カードの枠(feel-d-frame)と同じ速さで、レア度の枠も消す(枠だけ残らない) */}
@@ -933,7 +933,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         )
       )}
       {framedMode && (
-        <div aria-hidden="false" data-testid="unit-framed" style={{ position: 'absolute', inset: FR.follower ? '0 0 7.7cqw 0' : 0, pointerEvents: 'none', ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards' } : {}) }}>
+        <div aria-hidden="false" data-testid="unit-framed" style={{ position: 'absolute', inset: FR.follower ? '0 0 7.7cqw 0' : '0 7.75cqw 7.7cqw 7.75cqw', pointerEvents: 'none', ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards' } : {}) }}>
           <div style={{ position: 'absolute', inset: 0, ...(FR.follower ? { WebkitMaskImage: `url(${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}_mask.webp)`, maskImage: `url(${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}_mask.webp)`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' } : null) }}> {/* フォロワー: 絵は、枠の窓の形(上が丸いアーチ)でくり抜く */}
           <div style={{ position: 'absolute', left: FR.win[0], top: FR.win[1], width: FR.win[2], height: FR.win[3], overflow: 'hidden', background: art ? `#10161c url(${art.src}) ${art.fx}% ${art.fy}% / cover no-repeat` : 'linear-gradient(180deg, #1c2733, #0d1218)' }}>
             {!unit.isAmulet && !FR.follower && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: big ? 5 : 4, background: '#1b3a43' }}>
@@ -1384,11 +1384,13 @@ function RailButton({ label, testid, onClick, children }) {
 }
 const LogGlyph = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 4v2h8V7zm0 4v2h8v-2zm0 4v2h5v-2z" fillRule="evenodd" /></svg>
 
+const CARD_MAXW = 'clamp(100px, calc((100vh - 220px) / 4.8), 200px)' // パソコン表示の枠つきカードの最大幅(高さ4段が画面に収まる大きさ)
 function Row({ title, color, children, big = false, extra = null, tight = false }) {
+  const packed = useUnitLook() === 'art' // イラストの枠のカードは、すき間なく詰めて、そのぶん大きく出す(フォロワーとアミュレットは同じ高さ)
   return (
     <div style={{ marginTop: big ? 0 : tight ? 4 : 10 }}>
       {(title || extra) && <div style={{ fontSize: big ? 13 : 11, color, fontWeight: 700, marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>{title}{extra}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: big ? 10 : 4 }}>{children}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div>
     </div>
   )
 }
