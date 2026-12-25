@@ -126,6 +126,8 @@
   { "id": "dragon_2_02", "name": "絢爛なる鳳凰・ほーちゃん", "class": "ドラゴン", "rarity": "legend", "rotation": "2" },
   { "id": "dragon_3_01", "name": "烈絶の顕現・ガルミーユ", "class": "ドラゴン", "rarity": "legend", "rotation": "3" },
   { "id": "dragon_3_02", "name": "侮蔑の継承者・アジュラフリート", "class": "ドラゴン", "rarity": "legend", "rotation": "3" },
+  { "id": "dragon_4_01", "name": "炎の理・ウィルナス", "class": "ドラゴン", "rarity": "legend", "rotation": "4" },
+  { "id": "dragon_4_02", "name": "世界の味方・ゾーイ", "class": "ドラゴン", "rarity": "legend", "rotation": "4" },
   { "id": "dragon_5_01", "name": "律する《正義》・イランツァ", "class": "ドラゴン", "rarity": "legend", "rotation": "5" },
   { "id": "dragon_5_02", "name": "波揺花・ユウベ", "class": "ドラゴン", "rarity": "legend", "rotation": "5" },
   { "id": "dragon_7_01", "name": "焦灰のアナテマ・バーンドナイト", "class": "ドラゴン", "rarity": "legend", "rotation": "7" },
