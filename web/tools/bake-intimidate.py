@@ -1,5 +1,5 @@
-# 【威圧】の盤面エフェクトのテクスチャを作る(元動画: 絵の窓の縁に、淡い青緑の光の線。窓の外へ、黄緑の炎のような光がギザギザと立ち上り、
-#  窓の中は、青緑がかって、細い光の筋がきらめく)。炎のゆらぎは8コマを順に切り替えて出す。
+# 【威圧】の盤面エフェクトのテクスチャを作る(元動画: 絵はそのまま見える。窓より少し外側に、ガラスのような乳白色の太い縁が2重にめぐり、その外に黄緑の光のもやがふんわり広がる。
+#  左右の真ん中と、上の頂点が強い)。もやのゆらぎは8コマを順に切り替えて出す。
 #  使い方: python3 web/tools/bake-intimidate.py  →  web/public/fx/intimidate2-{0..7}.webp (窓のまわり12%を含む縦長の画像)
 import numpy as np
 from PIL import Image
@@ -33,45 +33,43 @@ def noise1d(rng, n):
 
 def frame(k):
     rng = np.random.default_rng(900 + k)
-    # 炎: 角度ごとに長さが違う(ギザギザ)。細かい筋と、大きなうねりを足す
-    ang = (ANG + np.pi) / (2 * np.pi)
-    tab = 0.55 * noise1d(rng, 14) + 0.45 * noise1d(rng, 41)
-    spike = np.interp(ang, np.linspace(0, 1, 4096, endpoint=False), tab)
-    reach = 0.055 + 0.105 * spike                      # 窓の外へ伸びる長さ(幅を1とした単位)
+    cxw = 0.5
     out = np.clip(D, 0, None)
-    flame = np.clip(1 - out / reach, 0, 1) ** 1.6
-    grain = gaussian_filter(rng.random((H, W)), 2.2)
-    grain = (grain - grain.min()) / (grain.max() - grain.min())
-    flame *= 0.5 + 1.0 * grain
-    flame = gaussian_filter(flame, 1.3) * (D > -0.004)
-    glow = np.exp(-np.clip(D, 0, None) / 0.05) * (D > -0.004) * 0.5
-    # 色: 縁は白っぽい黄、外は黄緑
-    t = np.clip(out / (reach + 1e-6), 0, 1)
-    r = 238 * (1 - t) + 178 * t; g = 252 * (1 - t) + 232 * t; b = 150 * (1 - t) + 60 * t
-    a_out = np.clip(flame * 1.1 + glow, 0, 0.92)
-    # 窓の中: 青緑のもや + 細い光の筋(上の中央から放射状)
-    inside = (D < 0)
-    mist = 0.12 + 0.05 * gaussian_filter(rng.random((H, W)), 14) * 6
-    cx, cy = W / 2, H * 0.22
-    theta = np.arctan2(yy - cy, xx - cx)
-    rays = np.interp((theta + np.pi) / (2 * np.pi), np.linspace(0, 1, 4096, endpoint=False), noise1d(rng, 230))
-    rays = smooth(0.80, 0.97, rays) * np.exp(-np.hypot(xx - cx, yy - cy) / (0.55 * W))
-    sparkle = (rng.random((H, W)) > 0.9995).astype(float)
-    sparkle = gaussian_filter(sparkle, 1.4) * 28
-    a_in = np.where(inside, np.clip(mist + rays * 0.28 + sparkle, 0, 0.75), 0)
-    ci = np.array([70, 225, 175.]); cw = np.array([225, 255, 240.])
-    k_in = np.clip(rays * 1.2 + sparkle, 0, 1)[..., None]
-    rgb_in = ci * (1 - k_in) + cw * k_in
-    rgb_out = np.dstack([r, g, b])
-    # 縁の線(淡い青緑)
-    line = np.exp(-(D / 0.0045) ** 2)
-    rgb = np.where(inside[..., None], rgb_in, rgb_out)
-    a = np.where(inside, a_in, a_out)
-    # 線を重ねる
-    la = np.clip(line * 0.95, 0, 1)
-    lc = np.array([176, 252, 226.])
-    rgb = rgb * (1 - la[..., None]) + lc * la[..., None]
+    ang = (ANG + np.pi) / (2 * np.pi)
+    # --- 黄緑のもや: 窓の外にふんわり広がる。左右の真ん中と、上の頂点に強い。炎のようなギザギザではなく、羽毛のような細かい毛羽立ち
+    soft = gaussian_filter(rng.random((H, W)), 9)
+    soft = (soft - soft.min()) / (soft.max() - soft.min())
+    fine = gaussian_filter(rng.random((H, W)), 2.0)
+    fine = (fine - fine.min()) / (fine.max() - fine.min())
+    side = 0.55 + 0.75 * np.abs(np.cos(np.arctan2(yy / W - 0.55, xx / W - 0.5))) ** 1.5
+    dens = np.exp(-np.clip(D - 0.018, 0, None) / (0.075 + 0.055 * soft)) * (D > 0.0)
+    dens *= side * (0.55 + 0.9 * soft) * (0.7 + 0.6 * fine)
+    # 上の頂点: 小さな尖った炎(元動画: 窓の上の中央に、黄緑の光がとがって出る)
+    x = xx / W; y = yy / W
+    peak_top = 0.115 * H / W
+    pk = np.exp(-((x - 0.5) / (0.028 + 0.012 * rng.random())) ** 2) * np.clip(1 - np.clip(peak_top - y, 0, None) / (0.085 + 0.03 * rng.random()), 0, 1) * (y < peak_top + 0.05)
+    dens = np.clip(dens + pk * 0.9, 0, 1.2)
+    a_glow = np.clip(dens * 0.8, 0, 0.8)
+    t = np.clip(out / 0.12, 0, 1)
+    gr = 236 * (1 - t) + 186 * t; gg = 255 * (1 - t) + 240 * t; gb = 120 * (1 - t) + 54 * t
+    rgb = np.dstack([gr, gg, gb]); a = a_glow
+    # --- ガラスのような縁: 窓より少し外側の、乳白色〜淡い青緑の太い縁(2重)。内側は、うっすら白く光る
+    ring = gaussian_filter(np.exp(-((D - 0.036) / 0.0135) ** 2), 2.2)
+    ring2 = gaussian_filter(np.exp(-((D - 0.064) / 0.0042) ** 2), 1.6) * 0.55
+    inner = smooth(-0.01, 0.036, D) * (1 - smooth(0.036, 0.05, D)) * 0.22
+    tone = np.clip(0.5 + 0.5 * np.cos((xx / W - 0.5) * 3.0 + k * 0.1), 0, 1)
+    rc = np.dstack([196 + 59 * tone, 252 + 3 * tone, 236 + 14 * tone])
+    la = np.clip(ring * 0.42 + ring2 * 0.35 + inner * 0.8, 0, 0.9)
+    low = 1 - 0.85 * smooth(0.60, 0.80, yy / H)   # 下(攻撃力・HPの印の高さ)では、縁ももやも弱める
+    la *= low
+    a_glow = a_glow * (1 - 0.6 * smooth(0.62, 0.84, yy / H))
+    a = a_glow
+    rgb = rgb * (1 - la[..., None]) + rc * la[..., None]
     a = np.clip(a + la * (1 - a), 0, 1)
+    # 窓の中は空ける(絵がそのまま見える)。縁の内側のうっすら光る所だけ残す
+    a = np.where(D < -0.01, 0, a)
+    edge = smooth(0, 0.07, np.minimum(np.minimum(xx, W - 1 - xx), np.minimum(yy, H - 1 - yy)) / W)   # 画像の端では0にして、四角い縁が見えないようにする
+    a = a * edge
     return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), a * 255]).astype(np.uint8), 'RGBA')
 
 for k in range(8):
