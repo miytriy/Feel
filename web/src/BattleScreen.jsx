@@ -31,7 +31,7 @@ import { CountdownFx } from './CountdownFx.jsx'
 import EvolveReadyFx from './EvolveReadyFx.jsx'
 import { BattleHud, StageIntro, ExitConfirm, ResultBanner, ResultReopen, BattleMenu, BattleStart } from './BattleHud.jsx'
 import { CommentaryOverlay, collectHistory, addHistory, emptyHistory } from './BattleLog.jsx'
-import { artOf, useArtStatus, useUnitLook, saveUnitLook } from './charArt.jsx'
+import { artOf, useArtStatus, useUnitLook } from './charArt.jsx'
 import { useIsDesktop, C as BASE, alpha, DISPLAY, useRemembered } from './ui.js'
 import { StatIcon, AccelHead } from './icons.jsx'
 import { CrestMark, FaithMark, RefBox, faithBox } from './refbox.jsx'
@@ -592,7 +592,8 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
   const lastHp = useRef(unit.hp)
   const lookMode = useUnitLook() // 開発者設定: ユニットの見た目(イラスト / 文章)
   useArtStatus()
-  const art = lookMode === 'art' && !unit.isAmulet ? artOf(unit.defId) : null // イラストがあるキャラだけ、カードの背景にイラストを出す(文字が読めるよう、暗くかぶせる)
+  const framedMode = lookMode === 'art' && !unit.isAmulet && unit.alive // 開発者設定「イラスト」: フォロワーは、縦長の枠のカードで出す(全フォロワー。イラストがないキャラは、枠の中を暗くして出す)
+  const art = framedMode ? artOf(unit.defId) : null
   if (unit.alive) lastHp.current = unit.hp
   const vanishing = !!(fx && fx.die === 'vanish')
   const hpShown = vanishing && !unit.alive ? lastHp.current : unit.hp
@@ -658,7 +659,6 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         ...(onDragStart ? { touchAction: 'none', cursor: 'grab' } : null), // いま動くユニット: 相手へドラッグして攻撃(スマホで、ドラッグ中に画面が動かないように)
         minWidth: 0, boxSizing: 'border-box', padding: big ? 10 : 4, ...(big ? { minHeight: 112 } : { height: 106, overflow: 'visible' }), // 戦闘画面が動かないように、スマホ幅のカードは高さを固定 borderRadius: big ? 10 : 8, fontSize: big ? 13 : 10, lineHeight: 1.3,
         background: C.card,
-        ...(art ? { backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.25) 45%, rgba(0,0,0,0.78) 100%), url(${art.src})`, backgroundSize: 'cover', backgroundPosition: `${art.fx}% ${art.fy}%` } : {}),
         borderRadius: big ? 9 : 7, // 黄色い光(inset -3 / 角丸 12・10)と同じ中心の丸み。レア度の枠・破壊の光は inherit で追従
         opacity: 1,
         border: `2px solid ${unit.rarity && !gone && !selected && !checked && !selectable && !inspected ? 'transparent' : selected || checked ? C.active : selectable ? C.ink : inspected ? C.mute : C.line}`, // レア度の枠があるカードは、ふだんの縁を透明にして、レア度の枠を縁の代わりにする(二重にしない)
@@ -675,9 +675,10 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         // 倒れたキャラ: 外枠と背景を消して、名前とHPバーだけを薄く残す(場所はそのまま。並びがずれない)
         ...(gone ? { opacity: 0.4, background: 'transparent', border: '2px solid transparent', boxShadow: 'none', pointerEvents: 'none', transition: 'background 0.35s, border-color 0.35s, box-shadow 0.35s' } : {}),
         ...(role === 'target' || role === 'guard' ? { boxShadow: `0 0 0 3px ${role === 'guard' ? C.player : C.bad}, 0 0 16px 2px ${alpha(role === 'guard' ? C.player : C.bad, 55)}`, zIndex: 2 } : {}),
+        ...(framedMode ? { width: big ? 88 : 80, height: big ? 118 : 106, padding: 0, background: 'transparent', margin: '0 auto', alignSelf: 'center', minHeight: 0 } : {}), // 枠のカード: 縦長(3:4)。高さは盤面のまま
       }}
     >
-      {!gone && unit.rarity && (vanishing ? <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none', animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' }}><RarityFrame rarity={unit.rarity} big={big} /></span> : <RarityFrame rarity={unit.rarity} big={big} />)} {/* 消滅: カードの枠(feel-d-frame)と同じ速さで、レア度の枠も消す(枠だけ残らない) */}
+      {!gone && !framedMode && unit.rarity && (vanishing ? <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none', animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' }}><RarityFrame rarity={unit.rarity} big={big} /></span> : <RarityFrame rarity={unit.rarity} big={big} />)} {/* 消滅: カードの枠(feel-d-frame)と同じ速さで、レア度の枠も消す(枠だけ残らない) */}
       {checked && !gone && <span aria-hidden="true" data-testid="picked-check" style={{ position: 'absolute', top: -9, right: -9, width: big ? 30 : 26, height: big ? 30 : 26, borderRadius: '50%', background: C.active, color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: big ? 18 : 16, fontWeight: 900, lineHeight: 1, boxShadow: '0 1px 6px rgba(0,0,0,0.55)', border: '2px solid #fff', pointerEvents: 'none', zIndex: 4 }}>✓</span>}
       {((selectable && lift) || active) && !gone && !vanishing && <span aria-hidden="true" data-testid={active ? 'active-glow' : 'sel-glow'} style={{ position: 'absolute', inset: -5, borderRadius: big ? 12 : 10, border: `3px solid rgba(${glowRgb},0.8)`, boxShadow: `0 0 7px 3px rgba(${glowRgb},0.55), 0 0 16px 7px rgba(${glowRgb},0.28), inset 0 0 0 1px rgba(${glowRgb},0.9)`, pointerEvents: 'none', zIndex: 3, willChange: 'opacity', animation: 'feel-sel-glow 1.1s ease-in-out infinite' }} />}
       {fx && fx.die === 'destroy' && fx.evid && <EvidenceBreakFx key={`evb-${tick}`} big={big} />}
@@ -887,6 +888,28 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         </span>
         )
       )}
+      {framedMode && (
+        <div aria-hidden="false" data-testid="unit-framed" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards' } : {}) }}>
+          <div style={{ position: 'absolute', left: '12.7%', top: '19.4%', width: '75%', height: '67%', overflow: 'hidden', background: art ? `#10161c url(${art.src}) ${art.fx}% ${art.fy}% / cover no-repeat` : 'linear-gradient(180deg, #1c2733, #0d1218)' }}>
+            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: big ? 5 : 4, background: '#1b3a43' }}>
+              <div style={{ width: '100%', height: '100%', background: hpColor, transformOrigin: '0 50%', transform: `scaleX(${ratio})`, transition: 'transform 0.3s' }} />
+              <LossBlink unit={unit} loss={loss} />
+            </div>
+          </div>
+          <img src={`${import.meta.env.BASE_URL || '/'}art/frame_follower.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+          <div style={{ position: 'absolute', left: '23%', top: '10.6%', width: '65%', height: '6.8%', display: 'flex', alignItems: 'center' }}>
+            <NameFit text={unit.name} style={{ width: '100%', textAlign: 'center', fontSize: big ? 8 : 7, lineHeight: 1.1, fontWeight: 700, color: '#f6ecec', textShadow: '0 0 2px #000' }} />
+          </div>
+          {[
+            ['spd', 11.6, 13.7, <span key="s">{Math.round(unit.spd)}</span>],
+            ['atk', 12.7, 89.4, <span key="a" style={unit.atk > unit.base?.atk ? { color: UP_GREEN } : undefined}><AnimNum value={Math.round(unit.skill?.stat === 'mag' ? refStatValue(unit, unit.skill) : unit.atk)} ms={300} /></span>],
+            ['hp', 87.7, 90.3, <span key="h" style={hpStyle(hpShown, unit, true)}><AnimNum value={Math.ceil(unit.alive || vanishing ? hpShown : 0)} ms={300} /></span>],
+          ].map(([k, x, y, node]) => (
+            <div key={k} data-testid={k === 'spd' ? 'unit-spd' : `unit-${k}`} data-stat={k === 'atk' ? (unit.skill?.stat === 'mag' ? 'mag' : 'atk') : undefined} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: '24%', transform: 'translate(-50%, -50%)', textAlign: 'center', fontWeight: 800, fontSize: big ? 12 : 10.5, lineHeight: 1, color: '#fff', textShadow: '0 0 3px #000, 0 1px 1px #000' }}>{node}</div>
+          ))}
+        </div>
+      )}
+      {!framedMode && (<>
       <NameFit text={unit.name} style={{ height: big ? 36 : 26, fontWeight: big ? 700 : 400, ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' } : {}) }} /> {/* 消滅: 名前も、青い光の円が広がりきる0.07秒までに消す */}
       {!unit.isAmulet && (
         <div style={{ background: '#1b3a43', height: big ? 9 : 6, borderRadius: 3, marginTop: 3, position: 'relative', ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' } : {}) }}> {/* 消滅: 名前・数字と同じく、すぐ消す(青い光の中で体力バーだけが目立たないように) */}
@@ -904,6 +927,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           </>
         ) : ''}
       </div>
+      </>)}
       {unit.armor > 0 && <div style={{ color: C.player }}>アーマー {Math.ceil(unit.armor)}{unit.armorRate < 1 ? `(${Math.round(unit.armorRate * 100)}%)` : ''}</div>}
     </div>
   )
@@ -1916,7 +1940,6 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const [menuOpen, setMenuOpen] = useState(false) // バトルメニュー(Esc・ポーズ)を出している
   const [settingsOpen, setSettingsOpen] = useState(false) // バトルメニューから開いた設定
   const [resultShown, setResultShown] = useState(true) // 勝敗の表示を出してよいか(「盤面を見る」で、一度しまえる)
-  const unitLook = useUnitLook() // 開発者設定: 盤面のユニットの見た目
   const [cpuCharsSetting, setCpuChars] = useState(() => loadCpuCharSetting()) // 開発者設定: CPUが使うキャラ(test / real)
   const cpuChars = flow ? 'real' : cpuCharsSetting // 通常戦(案内所 → CPU戦 から来たとき)は、いつも本実装キャラ。開発者設定は、単体のテスト画面だけ
   const [state, setState] = useState(online ? online.init : null)
@@ -2575,12 +2598,6 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                 onClick={() => { setCpuChars(v); saveCpuCharSetting(v) }}
                 style={{ ...buttonStyle(cpuChars === v, false), marginRight: 6 }}
               >
-                {label}
-              </button>
-            ))}
-            <div style={{ margin: '8px 0 4px' }}>盤面のユニットの見た目</div>
-            {[['art', 'イラスト'], ['text', '文章']].map(([v, label]) => (
-              <button key={v} onClick={() => saveUnitLook(v)} style={{ ...buttonStyle(unitLook === v, false), marginRight: 6 }}>
                 {label}
               </button>
             ))}

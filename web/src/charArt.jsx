@@ -4,6 +4,7 @@
 //   (絵をGitHubに上げないときも、そのまま動く)
 // fx / fy = 顔の中心の位置(絵の左上からの%)。丸いアイコンで、顔をアップにするときに使う
 import { useSyncExternalStore } from 'react'
+import { unlockLevel } from './unlock.js'
 
 const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
 
@@ -53,12 +54,11 @@ const lookListeners = new Set()
 export function loadUnitLook() {
   try { return globalThis.localStorage.getItem(UNIT_LOOK_KEY) === 'text' ? 'text' : 'art' } catch { return 'art' }
 }
-let lookNow = loadUnitLook()
 export function saveUnitLook(v) {
-  lookNow = v === 'text' ? 'text' : 'art'
-  try { globalThis.localStorage.setItem(UNIT_LOOK_KEY, lookNow) } catch { /* 保存できなくても続ける */ }
+  try { globalThis.localStorage.setItem(UNIT_LOOK_KEY, v === 'text' ? 'text' : 'art') } catch { /* 保存できなくても続ける */ }
   lookListeners.forEach((f) => f())
 }
+const effectiveLook = () => (unlockLevel() >= 2 ? loadUnitLook() : 'text')
 export function useUnitLook() {
-  return useSyncExternalStore((cb) => { lookListeners.add(cb); return () => lookListeners.delete(cb) }, () => lookNow)
+  return useSyncExternalStore((cb) => { lookListeners.add(cb); return () => lookListeners.delete(cb) }, effectiveLook)
 }

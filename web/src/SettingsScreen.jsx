@@ -1,6 +1,7 @@
 import { sfx, refreshSfxConfig } from './sfx.js'
 import { bgmRefresh } from './bgm.js'
 import { getGrowthMode, setGrowthMode } from './growthStore.js'
+import { loadUnitLook, saveUnitLook } from './charArt.jsx'
 import { getAllCharsToken, enableAllChars, clearAllChars } from './api.js'
 import { loadSeasonOverride, saveSeasonOverride, seasonAllowed, SEASON_CLASSES } from './seasonOverride.js'
 import { useEffect, useRef, useState } from 'react'
@@ -136,6 +137,7 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
     timer.current = setTimeout(onExit, 200)
   }
 
+  const [, setLookTick] = useState(0) // 見た目の設定を押したとき、選択の表示を更新する
   const PAGES = [
     {
       key: 'battle', label: '対戦', Icon: IconSliders, head: '対戦',
@@ -147,6 +149,7 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
         ...(unlockLevel >= 2 ? [
           { type: 'choice', label: '自分のユニットのレベル(最高権限)', options: [{ key: 'normal', label: '育てたレベル' }, { key: 'max', label: '最高レベル(Lv50)に合わせる' }], value: gmode.maxMine ? 'max' : 'normal', onPick: (k) => pickGmode({ ...gmode, maxMine: k === 'max' }) },
           { type: 'choice', label: '相手(CPU)のユニットのレベル(最高権限)', options: [{ key: 'normal', label: '推奨レベル' }, { key: 'match', label: '味方のレベルに合わせる' }], value: gmode.matchEnemy ? 'match' : 'normal', onPick: (k) => pickGmode({ ...gmode, matchEnemy: k === 'match' }) },
+          { type: 'choice', label: '盤面のユニットの見た目(最高権限)', options: [{ key: 'art', label: 'イラスト(枠つき)' }, { key: 'text', label: '文章(旧デザイン)' }], value: loadUnitLook(), onPick: (k) => { saveUnitLook(k); setLookTick((n) => n + 1) } },
         ] : []),
         ...(unlockLevel >= 1 || allOn || seasonAllowed() ? [{ type: 'season', who: 'mine', label: 'シーズン補正の付け替え: 自分(マスターパスワード)' }, { type: 'season', who: 'enemy', label: 'シーズン補正の付け替え: 相手(CPU戦・テスト戦のみ)' }] : []),
       ],
