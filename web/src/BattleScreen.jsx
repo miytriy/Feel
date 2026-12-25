@@ -683,7 +683,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         // 倒れたキャラ: 外枠と背景を消して、名前とHPバーだけを薄く残す(場所はそのまま。並びがずれない)
         ...(gone ? { opacity: 0.4, background: 'transparent', border: '2px solid transparent', boxShadow: 'none', pointerEvents: 'none', transition: 'background 0.35s, border-color 0.35s, box-shadow 0.35s' } : {}),
         ...(role === 'target' || role === 'guard' ? { boxShadow: `0 0 0 3px ${role === 'guard' ? C.player : C.bad}, 0 0 16px 2px ${alpha(role === 'guard' ? C.player : C.bad, 55)}`, zIndex: 2 } : {}),
-        ...(framedMode ? { width: big ? 88 : 80, height: unit.isAmulet ? (big ? 118 : 106) : (big ? 97 : 88), padding: 0, background: 'transparent', margin: '0 auto', alignSelf: 'center', minHeight: 0 } : {}), // 枠のカード: 縦長(3:4)。高さは盤面のまま
+        ...(framedMode ? { width: big ? '100%' : 'calc(100% + 8px)', maxWidth: big ? 176 : 130, aspectRatio: unit.isAmulet ? '1 / 1.33' : '1 / 1.19', height: 'auto', containerType: 'inline-size', padding: 0, background: 'transparent', margin: big ? '0 auto' : '0 -4px', alignSelf: 'center', minHeight: 0 } : {}), // 枠のカード: 縦長(3:4)。高さは盤面のまま
       }}
     >
       {!gone && !framedMode && unit.rarity && (vanishing ? <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none', animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' }}><RarityFrame rarity={unit.rarity} big={big} /></span> : <RarityFrame rarity={unit.rarity} big={big} />)} {/* 消滅: カードの枠(feel-d-frame)と同じ速さで、レア度の枠も消す(枠だけ残らない) */}
@@ -933,19 +933,23 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         )
       )}
       {framedMode && (
-        <div aria-hidden="false" data-testid="unit-framed" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards' } : {}) }}>
+        <div aria-hidden="false" data-testid="unit-framed" style={{ position: 'absolute', inset: FR.follower ? '0 0 7.7cqw 0' : 0, pointerEvents: 'none', ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards' } : {}) }}>
           <div style={{ position: 'absolute', inset: 0, ...(FR.follower ? { WebkitMaskImage: `url(${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}_mask.webp)`, maskImage: `url(${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}_mask.webp)`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' } : null) }}> {/* フォロワー: 絵は、枠の窓の形(上が丸いアーチ)でくり抜く */}
           <div style={{ position: 'absolute', left: FR.win[0], top: FR.win[1], width: FR.win[2], height: FR.win[3], overflow: 'hidden', background: art ? `#10161c url(${art.src}) ${art.fx}% ${art.fy}% / cover no-repeat` : 'linear-gradient(180deg, #1c2733, #0d1218)' }}>
-            {!unit.isAmulet && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: big ? 5 : 4, background: '#1b3a43' }}>
+            {!unit.isAmulet && !FR.follower && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: big ? 5 : 4, background: '#1b3a43' }}>
               <div style={{ width: '100%', height: '100%', background: hpColor, transformOrigin: '0 50%', transform: `scaleX(${ratio})`, transition: 'transform 0.3s' }} />
               <LossBlink unit={unit} loss={loss} />
             </div>}
           </div>
           </div>
           <img src={`${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-          <div style={{ position: 'absolute', left: FR.ban[0], top: FR.ban[1], width: FR.ban[2], height: FR.ban[3], display: 'flex', alignItems: 'center', ...(unit.isAmulet ? { background: 'rgba(8, 12, 20, 0.62)', borderRadius: 3 } : {}), ...(FR.follower ? { background: 'linear-gradient(90deg, rgba(8,12,20,0), rgba(8,12,20,0.62) 18%, rgba(8,12,20,0.62) 82%, rgba(8,12,20,0))', borderRadius: 4 } : null) }}>
-            <NameFit text={unit.name} style={{ width: '100%', textAlign: 'center', fontSize: big ? 8 : 7, lineHeight: 1.1, fontWeight: 700, color: '#f6ecec', textShadow: '0 0 2px #000' }} />
-          </div>
+          {FR.follower && <div data-testid="unit-hpbar" style={{ position: 'absolute', left: '7%', right: '7%', top: '100%', marginTop: '2.4cqw', height: '4.8cqw', background: '#1b3a43', borderRadius: '2cqw', overflow: 'hidden' }}>{/* HPバー: 枠の下(枠の中には入れない) */}
+            <div style={{ width: '100%', height: '100%', background: hpColor, transformOrigin: '0 50%', transform: `scaleX(${ratio})`, transition: 'transform 0.3s' }} />
+            <LossBlink unit={unit} loss={loss} />
+          </div>}
+          {(unit.isAmulet || !art) && <div style={{ position: 'absolute', left: FR.ban[0], top: FR.ban[1], width: FR.ban[2], height: FR.ban[3], display: 'flex', alignItems: 'center', ...(unit.isAmulet ? { background: 'rgba(8, 12, 20, 0.62)', borderRadius: 3 } : {}), ...(FR.follower ? { background: 'linear-gradient(90deg, rgba(8,12,20,0), rgba(8,12,20,0.62) 18%, rgba(8,12,20,0.62) 82%, rgba(8,12,20,0))', borderRadius: 4 } : null) }}>
+            <NameFit text={unit.name} style={{ width: '100%', textAlign: 'center', fontSize: '8.7cqw', lineHeight: 1.1, fontWeight: 700, color: '#f6ecec', textShadow: '0 0 2px #000' }} />
+          </div>}
           {[
             ['spd', FR.cir[0], FR.cir[1], <span key="s">{Math.round(unit.spd)}</span>],
             ['atk', FR.atk[0], FR.atk[1], <span key="a" style={unit.atk > unit.base?.atk ? { color: UP_GREEN } : undefined}><AnimNum value={Math.round(unit.skill?.stat === 'mag' ? refStatValue(unit, unit.skill) : unit.atk)} ms={300} /></span>],

@@ -14,7 +14,7 @@ export const CHAR_ART = {
   royal_2_01: { src: `${base}art/royal_2_01.webp`, fx: 50, fy: 22 }, // 静寂のアナテマ・ギルダリア
   royal_6_06: { src: `${base}art/royal_6_06.webp`, fx: 62, fy: 15 }, // 凄烈の剣王・ロードノエル四世
   witch_10: { src: `${base}art/witch_10.webp`, fx: 45, fy: 25 }, // マナリアフレンズ・アン&グレア
-  royal_10_03: { src: `${base}art/royal_10_03.webp`, fx: 48, fy: 45 }, // 表裏探偵・ノー・ライフ
+  royal_10_03: { src: `${base}art/royal_10_03.webp`, fx: 40, fy: 38 }, // 表裏探偵・ノー・ライフ
   witch_amulet_01: { src: `${base}art/witch_amulet_01.webp`, fx: 50, fy: 62 }, // 大地の魔片(アミュレット)
   nightmare_9_01: { src: `${base}art/nightmare_9_01.webp`, fx: 50, fy: 22 }, // ガロダートVSゼット
 }
