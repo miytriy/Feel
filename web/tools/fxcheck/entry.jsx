@@ -1,6 +1,7 @@
 // 演出の再発チェック用の画面。本物の BattleScreen に、シナリオ(?s=名前)の編成を渡して流す。
 import { createRoot } from 'react-dom/client'
-import BattleScreen from '../../src/BattleScreen.jsx'
+import BattleScreen, { UnitCard } from '../../src/BattleScreen.jsx'
+import { createBattle } from '../../src/battle/engine.js'
 import baz from '../../src/battle/characters/witch/2/witch_2_03.js' // バーゼント: オニオン軍団を2体召喚
 import { ALL_CHARACTERS } from '../../src/battle/characters/index.js'
 import wil from '../../src/battle/characters/witch/1/witch_11.js'   // ウィリアム: ファンファーレで全体攻撃
@@ -22,4 +23,10 @@ SCENARIOS.hint = { mine: [{ ...dummy, id: 'me', name: 'ミー', stats: { hp: 999
 const w9 = ALL_CHARACTERS.find((c) => c.id === 'witch_9_03')
 SCENARIOS.crest = { mine: [{ ...w9, stats: { ...w9.stats, spd: 999 }, passives: [...w9.passives.filter((p) => p.trigger === 'onEvolve').map((p) => ({ ...p, trigger: 'fanfare' })), ...w9.passives.filter((p) => p.trigger !== 'onEvolve')] }], foe: [dummy] } // クレストを置く(置いたときの演出を確かめる。ファンファーレで置くように変えたもの)
 const sc = SCENARIOS[q.get('s')] || SCENARIOS.summon2
+if (q.get('s') === 'frames') { // 枠の見た目の確認用: 進化前と進化後(イラストあり・なし)を並べる
+  const st = createBattle([baz, wil, ALL_CHARACTERS.find((c) => c.id === 'witch_08') || wil], [dummy], {})
+  const us = st.units.filter((u) => u.team === 'A')
+  const cards = [...us.map((u) => ({ ...u })), ...us.map((u) => ({ ...u, evolved: true, atk: u.atk + 200, hp: u.hp + 200 }))]
+  createRoot(document.getElementById('r')).render(<div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, padding: 16, background: '#0b1018', width: 420 }}>{cards.map((u, i) => <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}><UnitCard unit={u} big={i % 2 === 1} /></div>)}</div>)
+} else
 createRoot(document.getElementById('r')).render(<BattleScreen format="rotation" cpuDelay={700} levelInit={1} teamInit={sc.mine} spellsInit={[]} testInit={{ team: sc.foe, spells: [] }} onExit={() => {}} />)
