@@ -9,6 +9,12 @@ const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
 
 export const CHAR_ART = {
   elf_01: { src: `${base}art/elf_01.webp`, fx: 56, fy: 27 }, // 純粋なるウォーターフェアリー
+  dragon_8_01: { src: `${base}art/dragon_8_01.webp`, fx: 50, fy: 25 }, // 金銀絢爛・リュミオール&アルジェンテ
+  royal_2_01: { src: `${base}art/royal_2_01.webp`, fx: 50, fy: 22 }, // 静寂のアナテマ・ギルダリア
+  royal_6_06: { src: `${base}art/royal_6_06.webp`, fx: 62, fy: 15 }, // 凄烈の剣王・ロードノエル四世
+  witch_10: { src: `${base}art/witch_10.webp`, fx: 45, fy: 25 }, // マナリアフレンズ・アン&グレア
+  royal_10_03: { src: `${base}art/royal_10_03.webp`, fx: 48, fy: 45 }, // 表裏探偵・ノー・ライフ
+  nightmare_9_01: { src: `${base}art/nightmare_9_01.webp`, fx: 50, fy: 22 }, // ガロダートVSゼット
 }
 
 // 読み込めなかった絵(ファイルがない など)
@@ -39,4 +45,20 @@ export function ArtImg({ id, zoom = 0 }) {
     style.transform = `translate(${50 - a.fx}%, ${50 - a.fy}%) scale(${zoom})`
   }
   return <img className="art" src={a.src} alt="" draggable={false} decoding="async" style={style} onError={() => markMissing(id)} />
+}
+
+// ---- 開発者設定: 盤面のユニットの見た目('art' = イラスト / 'text' = 文章だけ) ----
+export const UNIT_LOOK_KEY = 'feel.dev.unitLook'
+const lookListeners = new Set()
+export function loadUnitLook() {
+  try { return globalThis.localStorage.getItem(UNIT_LOOK_KEY) === 'text' ? 'text' : 'art' } catch { return 'art' }
+}
+let lookNow = loadUnitLook()
+export function saveUnitLook(v) {
+  lookNow = v === 'text' ? 'text' : 'art'
+  try { globalThis.localStorage.setItem(UNIT_LOOK_KEY, lookNow) } catch { /* 保存できなくても続ける */ }
+  lookListeners.forEach((f) => f())
+}
+export function useUnitLook() {
+  return useSyncExternalStore((cb) => { lookListeners.add(cb); return () => lookListeners.delete(cb) }, () => lookNow)
 }

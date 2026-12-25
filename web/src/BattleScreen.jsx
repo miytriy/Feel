@@ -31,6 +31,7 @@ import { CountdownFx } from './CountdownFx.jsx'
 import EvolveReadyFx from './EvolveReadyFx.jsx'
 import { BattleHud, StageIntro, ExitConfirm, ResultBanner, ResultReopen, BattleMenu, BattleStart } from './BattleHud.jsx'
 import { CommentaryOverlay, collectHistory, addHistory, emptyHistory } from './BattleLog.jsx'
+import { artOf, useArtStatus, useUnitLook, saveUnitLook } from './charArt.jsx'
 import { useIsDesktop, C as BASE, alpha, DISPLAY, useRemembered } from './ui.js'
 import { StatIcon, AccelHead } from './icons.jsx'
 import { CrestMark, FaithMark, RefBox, faithBox } from './refbox.jsx'
@@ -589,6 +590,9 @@ function CountBadge({ kind, value: target, big, hold = 0 }) {
 export function UnitCard({ unit, active, selected, checked = false, selectable, lift = true, inspected, onClick, onFocusCard, onDragStart = null, big = false, fx = null, hl = false, tick = 0, loss = 0, role = null, flagTick = 0 }) {
   // 破壊: HPの数字とバーが、同じ速さで0へ減っていく。消滅: HPは減らないので、消える直前の値のまま(0にしない)
   const lastHp = useRef(unit.hp)
+  const lookMode = useUnitLook() // 開発者設定: ユニットの見た目(イラスト / 文章)
+  useArtStatus()
+  const art = lookMode === 'art' && !unit.isAmulet ? artOf(unit.defId) : null // イラストがあるキャラだけ、カードの背景にイラストを出す(文字が読めるよう、暗くかぶせる)
   if (unit.alive) lastHp.current = unit.hp
   const vanishing = !!(fx && fx.die === 'vanish')
   const hpShown = vanishing && !unit.alive ? lastHp.current : unit.hp
@@ -654,6 +658,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         ...(onDragStart ? { touchAction: 'none', cursor: 'grab' } : null), // いま動くユニット: 相手へドラッグして攻撃(スマホで、ドラッグ中に画面が動かないように)
         minWidth: 0, boxSizing: 'border-box', padding: big ? 10 : 4, ...(big ? { minHeight: 112 } : { height: 106, overflow: 'visible' }), // 戦闘画面が動かないように、スマホ幅のカードは高さを固定 borderRadius: big ? 10 : 8, fontSize: big ? 13 : 10, lineHeight: 1.3,
         background: C.card,
+        ...(art ? { backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.25) 45%, rgba(0,0,0,0.78) 100%), url(${art.src})`, backgroundSize: 'cover', backgroundPosition: `${art.fx}% ${art.fy}%` } : {}),
         borderRadius: big ? 9 : 7, // 黄色い光(inset -3 / 角丸 12・10)と同じ中心の丸み。レア度の枠・破壊の光は inherit で追従
         opacity: 1,
         border: `2px solid ${unit.rarity && !gone && !selected && !checked && !selectable && !inspected ? 'transparent' : selected || checked ? C.active : selectable ? C.ink : inspected ? C.mute : C.line}`, // レア度の枠があるカードは、ふだんの縁を透明にして、レア度の枠を縁の代わりにする(二重にしない)
@@ -1911,6 +1916,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const [menuOpen, setMenuOpen] = useState(false) // バトルメニュー(Esc・ポーズ)を出している
   const [settingsOpen, setSettingsOpen] = useState(false) // バトルメニューから開いた設定
   const [resultShown, setResultShown] = useState(true) // 勝敗の表示を出してよいか(「盤面を見る」で、一度しまえる)
+  const unitLook = useUnitLook() // 開発者設定: 盤面のユニットの見た目
   const [cpuCharsSetting, setCpuChars] = useState(() => loadCpuCharSetting()) // 開発者設定: CPUが使うキャラ(test / real)
   const cpuChars = flow ? 'real' : cpuCharsSetting // 通常戦(案内所 → CPU戦 から来たとき)は、いつも本実装キャラ。開発者設定は、単体のテスト画面だけ
   const [state, setState] = useState(online ? online.init : null)
@@ -2569,6 +2575,12 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                 onClick={() => { setCpuChars(v); saveCpuCharSetting(v) }}
                 style={{ ...buttonStyle(cpuChars === v, false), marginRight: 6 }}
               >
+                {label}
+              </button>
+            ))}
+            <div style={{ margin: '8px 0 4px' }}>盤面のユニットの見た目</div>
+            {[['art', 'イラスト'], ['text', '文章']].map(([v, label]) => (
+              <button key={v} onClick={() => saveUnitLook(v)} style={{ ...buttonStyle(unitLook === v, false), marginRight: 6 }}>
                 {label}
               </button>
             ))}
