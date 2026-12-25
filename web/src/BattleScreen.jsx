@@ -592,8 +592,9 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
   const lastHp = useRef(unit.hp)
   const lookMode = useUnitLook() // 開発者設定: ユニットの見た目(イラスト / 文章)
   useArtStatus()
-  const framedMode = lookMode === 'art' && !unit.isAmulet && unit.alive // 開発者設定「イラスト」: フォロワーは、縦長の枠のカードで出す(全フォロワー。イラストがないキャラは、枠の中を暗くして出す)
+  const framedMode = lookMode === 'art' && unit.alive // 最高権限の設定「イラスト」: フォロワー・アミュレットは、縦長の枠のカードで出す(アミュレットは専用の枠)(全フォロワー。イラストがないキャラは、枠の中を暗くして出す)
   const art = framedMode ? artOf(unit.defId) : null
+  const FR = unit.isAmulet ? { img: 'amulet', win: ['13.7%', '19.6%', '81.6%', '73.9%'], cir: [12.6, 13.5], ban: ['25%', '10.1%', '71%', '8.3%'] } : { img: 'follower', win: ['12.7%', '19.4%', '75%', '67%'], cir: [11.6, 13.7], ban: ['23%', '10.6%', '65%', '6.8%'] }
   if (unit.alive) lastHp.current = unit.hp
   const vanishing = !!(fx && fx.die === 'vanish')
   const hpShown = vanishing && !unit.alive ? lastHp.current : unit.hp
@@ -890,21 +891,21 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       )}
       {framedMode && (
         <div aria-hidden="false" data-testid="unit-framed" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards' } : {}) }}>
-          <div style={{ position: 'absolute', left: '12.7%', top: '19.4%', width: '75%', height: '67%', overflow: 'hidden', background: art ? `#10161c url(${art.src}) ${art.fx}% ${art.fy}% / cover no-repeat` : 'linear-gradient(180deg, #1c2733, #0d1218)' }}>
-            <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: big ? 5 : 4, background: '#1b3a43' }}>
+          <div style={{ position: 'absolute', left: FR.win[0], top: FR.win[1], width: FR.win[2], height: FR.win[3], overflow: 'hidden', background: art ? `#10161c url(${art.src}) ${art.fx}% ${art.fy}% / cover no-repeat` : 'linear-gradient(180deg, #1c2733, #0d1218)' }}>
+            {!unit.isAmulet && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: big ? 5 : 4, background: '#1b3a43' }}>
               <div style={{ width: '100%', height: '100%', background: hpColor, transformOrigin: '0 50%', transform: `scaleX(${ratio})`, transition: 'transform 0.3s' }} />
               <LossBlink unit={unit} loss={loss} />
-            </div>
+            </div>}
           </div>
-          <img src={`${import.meta.env.BASE_URL || '/'}art/frame_follower.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-          <div style={{ position: 'absolute', left: '23%', top: '10.6%', width: '65%', height: '6.8%', display: 'flex', alignItems: 'center' }}>
+          <img src={`${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+          <div style={{ position: 'absolute', left: FR.ban[0], top: FR.ban[1], width: FR.ban[2], height: FR.ban[3], display: 'flex', alignItems: 'center' }}>
             <NameFit text={unit.name} style={{ width: '100%', textAlign: 'center', fontSize: big ? 8 : 7, lineHeight: 1.1, fontWeight: 700, color: '#f6ecec', textShadow: '0 0 2px #000' }} />
           </div>
           {[
-            ['spd', 11.6, 13.7, <span key="s">{Math.round(unit.spd)}</span>],
+            ['spd', FR.cir[0], FR.cir[1], <span key="s">{Math.round(unit.spd)}</span>],
             ['atk', 12.7, 89.4, <span key="a" style={unit.atk > unit.base?.atk ? { color: UP_GREEN } : undefined}><AnimNum value={Math.round(unit.skill?.stat === 'mag' ? refStatValue(unit, unit.skill) : unit.atk)} ms={300} /></span>],
             ['hp', 87.7, 90.3, <span key="h" style={hpStyle(hpShown, unit, true)}><AnimNum value={Math.ceil(unit.alive || vanishing ? hpShown : 0)} ms={300} /></span>],
-          ].map(([k, x, y, node]) => (
+          ].filter(([k]) => !unit.isAmulet || k === 'spd').map(([k, x, y, node]) => (
             <div key={k} data-testid={k === 'spd' ? 'unit-spd' : `unit-${k}`} data-stat={k === 'atk' ? (unit.skill?.stat === 'mag' ? 'mag' : 'atk') : undefined} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: '24%', transform: 'translate(-50%, -50%)', textAlign: 'center', fontWeight: 800, fontSize: big ? 12 : 10.5, lineHeight: 1, color: '#fff', textShadow: '0 0 3px #000, 0 1px 1px #000' }}>{node}</div>
           ))}
         </div>
@@ -1049,6 +1050,7 @@ function spellVanishFx(card) {
 // スペルの札: 画面の下から縦長のカードが生えている。カーソルを合わせる(スマホは押す)と上に出てきて、そのカードを上へスライドして離すと使える
 const SPELL_CARD_W = 84, SPELL_CARD_H = 124, SPELL_PEEK = 46, SPELL_OPEN = 124, SPELL_PULL = 70 // 閉じているときに見える高さ / 開いたときに見える高さ / 使うのに引き上げる距離
 function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance, onWiki }) {
+  const framed = useUnitLook() === 'art' // 最高権限の設定「イラスト」: スペルは専用の枠で出す
   const [open, setOpen] = useState(null) // 開いている札の slot(カーソルを合わせた / 押した)
   const [drag, setDrag] = useState(null) // { slot, dy }
   const [gone, setGone] = useState([]) // 使った札(消散して、なくなる)
@@ -1090,20 +1092,32 @@ function SpellDock({ spells, costOf, usableOf, enhanceUsableOf, onUse, onEnhance
             }}
             onPointerCancel={() => { start.current = null; setDrag(null) }}
             style={{
-              position: 'relative', flex: `0 1 ${SPELL_CARD_W}px`, minWidth: 60, height: SPELL_CARD_H, alignSelf: 'flex-end', pointerEvents: 'auto', touchAction: 'none', userSelect: 'none', cursor: usable ? 'grab' : 'default',
+              position: 'relative', flex: `0 1 ${framed ? 100 : SPELL_CARD_W}px`, minWidth: 60, height: SPELL_CARD_H, alignSelf: 'flex-end', pointerEvents: 'auto', touchAction: 'none', userSelect: 'none', cursor: usable ? 'grab' : 'default',
               transform: `translateY(${y}px)`, transition: drag ? 'none' : 'transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1)', willChange: 'transform', zIndex: isOpen ? 30 : 1,
-              borderRadius: '10px 10px 0 0', overflow: 'hidden', display: 'flex', flexDirection: 'column',
-              background: 'linear-gradient(180deg, #1f3358, #14213b)', color: '#e8edf7',
-              border: `2px solid ${ready ? '#ffe9a8' : usable ? '#c9a24a' : 'rgba(150, 160, 185, 0.55)'}`, borderBottom: 'none',
-              boxShadow: ready ? '0 0 16px 2px rgba(255, 220, 130, 0.75)' : '0 -2px 10px rgba(0, 0, 0, 0.35)', opacity: usable || isOpen ? 1 : 0.62,
+              borderRadius: '10px 10px 0 0', overflow: framed ? 'visible' : 'hidden', display: 'flex', flexDirection: 'column',
+              background: framed ? 'transparent' : 'linear-gradient(180deg, #1f3358, #14213b)', color: '#e8edf7',
+              border: framed ? 'none' : `2px solid ${ready ? '#ffe9a8' : usable ? '#c9a24a' : 'rgba(150, 160, 185, 0.55)'}`, borderBottom: 'none',
+              boxShadow: framed ? (ready ? '0 0 16px 2px rgba(255, 220, 130, 0.75)' : 'none') : ready ? '0 0 16px 2px rgba(255, 220, 130, 0.75)' : '0 -2px 10px rgba(0, 0, 0, 0.35)', opacity: usable || isOpen ? 1 : 0.62,
             }}
           >
+            {framed ? (
+              <>
+                <div aria-hidden="true" style={{ position: 'absolute', left: '14%', top: '16.4%', width: '81.3%', height: '77.9%', background: 'linear-gradient(180deg, #1c2733, #0d1218)', pointerEvents: 'none' }} />
+                <img src={`${import.meta.env.BASE_URL || '/'}art/frame_spell.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
+                <div style={{ position: 'absolute', left: '12.6%', top: '9.8%', width: '24%', transform: 'translate(-50%, -50%)', textAlign: 'center', fontWeight: 800, fontSize: 12, lineHeight: 1, color: '#fff', textShadow: '0 0 3px #000, 0 1px 1px #000', pointerEvents: 'none' }}>{costOf(sp)}</div>
+                <div style={{ position: 'absolute', left: '25%', top: '6.3%', width: '71%', height: '8.1%', display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+                  <NameFit text={sp.name} style={{ width: '100%', textAlign: 'center', fontSize: 8, lineHeight: 1.1, fontWeight: 700, color: '#f4eeff', textShadow: '0 0 2px #000' }} />
+                </div>
+                <div style={{ height: '19%', flex: 'none' }} />
+              </>
+            ) : (<>
             <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 5px 3px', borderBottom: '1px solid rgba(205, 214, 234, 0.3)' }}>
               <span style={{ flex: 'none', minWidth: 20, height: 20, borderRadius: 999, background: '#0d1830', border: '1px solid #c9a24a', color: '#ffe9a8', fontSize: 11, fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{costOf(sp)}</span>
               <span style={{ fontSize: 10, color: '#aeb9d0', fontWeight: 700 }}>スペル</span>
             </div>
             <div style={{ padding: '6px 6px 2px', fontSize: 12, fontWeight: 800, lineHeight: 1.3, color: '#fff6dc', overflowWrap: 'anywhere' }}>{sp.name}</div>
-            <div style={{ marginTop: 'auto', padding: '0 5px 6px', display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch' }}>
+            </>)}
+            <div style={{ marginTop: 'auto', padding: framed ? '0 15% 11%' : '0 5px 6px', position: 'relative', display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'stretch' }}>
               <div style={{ fontSize: 10, textAlign: 'center', color: ready ? '#ffe9a8' : '#aeb9d0', fontWeight: 700 }}>{sp.used ? '使用済み' : !usable ? 'MP不足' : ready ? '離すと使う' : '↑ 上にスライド'}</div>
               {sp.enhance && <button type="button" disabled={!enh} onClick={(e) => useIt(sp, e.currentTarget.closest('[data-spell-card]'), true)} style={{ padding: '3px 0', fontSize: 10, fontWeight: 700, borderRadius: 6, border: '1px solid #c9a24a', background: enh ? '#2b4170' : 'transparent', color: enh ? '#ffe9a8' : '#7d879f', cursor: enh ? 'pointer' : 'default' }}>エンハンス(MP{sp.enhance.cost})</button>}
               <button type="button" aria-label="Wikiで見る" onClick={() => onWiki(sp)} style={{ padding: '2px 0', fontSize: 11, borderRadius: 6, border: '1px solid rgba(205, 214, 234, 0.4)', background: 'transparent', color: '#cdd6ea', cursor: 'pointer' }}>?</button>
