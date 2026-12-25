@@ -12,6 +12,7 @@ export const CHAR_ART = {
   elf_01: { src: `${base}art/elf_01.webp`, fx: 56, fy: 27 }, // 純粋なるウォーターフェアリー
   dragon_8_01: { src: `${base}art/dragon_8_01.webp`, fx: 50, fy: 25 }, // 金銀絢爛・リュミオール&アルジェンテ
   royal_2_01: { src: `${base}art/royal_2_01.webp`, fx: 50, fy: 22 }, // 静寂のアナテマ・ギルダリア
+  royal_6_01: { src: `${base}art/royal_6_01.webp`, fx: 56, fy: 26 }, // 勇烈の兵士
   royal_6_06: { src: `${base}art/royal_6_06.webp`, fx: 62, fy: 15 }, // 凄烈の剣王・ロードノエル四世
   witch_10: { src: `${base}art/witch_10.webp`, fx: 45, fy: 25 }, // マナリアフレンズ・アン&グレア
   royal_10_01: { src: `${base}art/royal_10_01.webp`, fx: 51, fy: 25 }, // 無垢なる新聞売り
