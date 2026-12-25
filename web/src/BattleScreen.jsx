@@ -746,8 +746,18 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       )}
       {unit.alive && (unit.keywords || []).includes('stealth') && unit.stealth && (
         // 【潜伏】の盤面エフェクト(元動画どおり): ユニットの上に、薄紫がかった灰色のもくもくした煙がかかる。縁・外側ほど濃く、中央はユニットの絵が見える。明るい筋と暗い影がまだらに混ざり、2層が逆向きにゆっくり渦を巻く。カードの枠からはみ出し、輪郭は雲のように不定形
-        <span aria-hidden="true" data-testid="fx-stealth-idle" style={{ position: 'absolute', inset: framedMode ? `${fw[1] - 12}% ${100 - fw[0] - fw[2] - 12}% ${100 - fw[1] - fw[3] - 12}% ${fw[0] - 12}%` : '-24% -30%', overflow: 'hidden', pointerEvents: 'none', zIndex: 5, WebkitMaskImage: 'radial-gradient(ellipse closest-side, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%)', maskImage: 'radial-gradient(ellipse closest-side, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%)', animation: 'feel-stl-in 0.6s ease-out both' }}>
+        <span aria-hidden="true" data-testid="fx-stealth-idle" style={{ position: 'absolute', inset: framedMode ? `${fw[1] - 12}% ${100 - fw[0] - fw[2] - 12}% ${100 - fw[1] - fw[3] - 12}% ${fw[0] - 12}%` : '-24% -30%', overflow: 'hidden', pointerEvents: 'none', zIndex: 5, ...(framedMode ? {} : { WebkitMaskImage: 'radial-gradient(ellipse closest-side, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%)', maskImage: 'radial-gradient(ellipse closest-side, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%)' }), animation: 'feel-stl-in 0.6s ease-out both' }}>
           {/* 元動画: 煙は回らず、その場でゆっくり形を変える(もくもく)。事前に作った高解像度の煙の画像(public/fx)を、順にクロスフェードして形を変え、ごくゆっくり漂わせる。動かすのは transform と opacity だけなので、GPUで60fps以上で動く */}
+          {framedMode ? ( // 枠つき: 元動画どおり、青みがかった灰色の煙(縁が濃く、中央は薄い)。形の違う3枚(灰→青→青紫)を、ゆっくりクロスフェードして、色と形が移る。透明度は画像に焼いてあるので、マスクは不要
+            <span style={{ position: 'absolute', inset: 0, animation: 'feel-stl-breathe 3.2s ease-in-out infinite', willChange: 'opacity' }}>
+              {['a', 'b', 'c'].map((id, k) => (
+                <span key={id} style={{ position: 'absolute', inset: 0, animation: `feel-stl-drift${k % 2 + 1} ${8 + k}s ease-in-out ${-k * 2.5}s infinite alternate`, willChange: 'transform' }}>
+                  <img src={`${import.meta.env.BASE_URL || '/'}fx/stealth2-${id}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, animation: `feel-stl-xf 9s linear ${-k * 3}s infinite`, willChange: 'opacity' }} />
+                </span>
+              ))}
+            </span>
+          ) : null}
+          {!framedMode && (
           <span style={{ position: 'absolute', inset: 0, WebkitMaskImage: 'radial-gradient(ellipse 40% 38% at 50% 50%, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.9) 100%)', maskImage: 'radial-gradient(ellipse 40% 38% at 50% 50%, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.9) 100%)', animation: 'feel-stl-breathe 3.2s ease-in-out infinite', willChange: 'opacity' }}>
             {[['d2', 0, 1, 6.8, 9], ['d1', -3.4, 2, 6.8, 9], ['l1', 0, 2, 7.2, 8], ['l2', -2.4, 1, 7.2, 8], ['l3', -4.8, 2, 7.2, 8]].map(([id, off, dr, xf, dd]) => (
               <span key={id} style={{ position: 'absolute', inset: '-20%', opacity: id[0] === 'd' ? 0.8 : 1, animation: `feel-stl-drift${dr} ${dd}s ease-in-out ${off}s infinite alternate`, willChange: 'transform' }}>
@@ -755,6 +765,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
               </span>
             ))}
           </span>
+          )}
         </span>
       )}
       {unit.alive && ((unit.keywords || []).includes('earthSign') || (unit.keywords || []).includes('noAbilityDestroy')) && ( // 土の印と、「能力によって破壊できない」は、同じオレンジの円
@@ -771,9 +782,30 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         // 【オーラ】の盤面エフェクト: 7枚の淡い緑のひし形(1-2-1-2-1の並び)が、上から順に、グラデーションのようにフェードイン → フェードアウトを繰り返す
         <span aria-hidden="true" data-testid="fx-aura-idle" style={{ position: 'absolute', ...auraBox, ...(framedMode ? {} : { aspectRatio: '0.84' }), transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 4 }}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
-            {[[50, 12], [29, 29], [71, 29], [50, 46], [29, 63], [71, 63], [50, 80]].map(([cx, cy], n) => (
-              <path key={n} d={`M${cx} ${cy - 15.5} L${cx + 19.5} ${cy} L${cx} ${cy + 15.5} L${cx - 19.5} ${cy} Z`} fill="rgba(170,232,170,0.42)" stroke="rgba(225,255,225,0.9)" strokeWidth="1.3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" style={{ animation: `feel-aura-idle 2.6s ease-in-out ${[0, 0.14, 0.14, 0.28, 0.42, 0.42, 0.56][n]}s infinite both`, filter: 'drop-shadow(0 0 2px rgba(200,255,200,0.7))' }} />
-            ))}
+            {/* 元動画: すりガラスのようなひし形。内側は白っぽく光り(中央のひし形は、とくに明るい)、縁は左上が白く・右下が緑に沈む。ひし形のすき間は、暗い筋(×の線)になる */}
+            <defs>
+              <linearGradient id="au-fill" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="rgba(238,255,242,0.62)" /><stop offset="0.5" stopColor="rgba(176,236,190,0.40)" /><stop offset="1" stopColor="rgba(124,208,152,0.40)" />
+              </linearGradient>
+              <radialGradient id="au-core" cx="0.5" cy="0.5" r="0.5">
+                <stop offset="0" stopColor="rgba(255,255,236,0.85)" /><stop offset="0.55" stopColor="rgba(235,255,214,0.35)" /><stop offset="1" stopColor="rgba(220,255,210,0)" />
+              </radialGradient>
+              <linearGradient id="au-edge" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="rgba(255,255,255,0.98)" /><stop offset="0.5" stopColor="rgba(216,250,222,0.78)" /><stop offset="1" stopColor="rgba(150,214,172,0.6)" />
+              </linearGradient>
+            </defs>
+            {[[50, 12], [29, 29], [71, 29], [50, 46], [29, 63], [71, 63], [50, 80]].map(([cx, cy], n) => {
+              const dia = (k) => `M${cx} ${cy - 15.5 * k} L${cx + 19.5 * k} ${cy} L${cx} ${cy + 15.5 * k} L${cx - 19.5 * k} ${cy} Z`
+              return (
+                <g key={n} style={{ animation: `feel-aura-idle 2.6s ease-in-out ${[0, 0.14, 0.14, 0.28, 0.42, 0.42, 0.56][n]}s infinite both` }}>
+                  <path d={dia(1.04)} fill="none" stroke="rgba(8,12,24,0.55)" strokeWidth="4.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                  <path d={dia(1)} fill="url(#au-fill)" />
+                  {n === 3 && <path d={dia(0.92)} fill="url(#au-core)" />}
+                  <path d={dia(0.86)} fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="0.8" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                  <path d={dia(1)} fill="none" stroke="url(#au-edge)" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke" style={{ filter: 'drop-shadow(0 0 2px rgba(200,255,205,0.65))' }} />
+                </g>
+              )
+            })}
           </svg>
         </span>
       )}
