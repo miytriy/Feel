@@ -734,14 +734,18 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       )}
       {unit.alive && (unit.keywords || []).includes('intimidate') && (
         // 【威圧】の盤面エフェクト(元動画どおり): ユニットの上に重なる◇(ひし形)の黄緑の光の帯。中は空いていて、帯はやわらかく、炎のようにギザギザとゆらめく。カードの縁には、淡い青緑の光の線
-        <span aria-hidden="true" data-testid="fx-intimidate-idle" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
+        <span aria-hidden="true" data-testid="fx-intimidate-idle" style={{ position: 'absolute', inset: framedMode ? `${fw[1] - 12}% ${100 - fw[0] - fw[2] - 12}% ${100 - fw[1] - fw[3] - 12}% ${fw[0] - 12}%` : 0, pointerEvents: 'none', zIndex: 3 }}>
           {/* 炎のゆらぎは、事前に作った8コマの高解像度画像(public/fx)を順に切り替えて出す。フィルターの計算は使わない(動かすのは opacity だけ) */}
           <span style={{ position: 'absolute', inset: 0, opacity: 0.95, animation: 'feel-int-pulse 2.4s ease-in-out infinite', willChange: 'opacity' }}>
             {[0, 1, 2, 3, 4, 5, 6, 7].map((k) => (
+              framedMode ? ( // 枠つき: 窓の縁の光の線・外へ立ち上る黄緑の炎・窓の中の青緑のもや(画像に焼いてある。tools/bake-intimidate.py)
+                <img key={k} src={`${import.meta.env.BASE_URL || '/'}fx/intimidate2-${k}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, animation: `feel-int-f8 0.9s steps(1, end) ${k * 0.1125}s infinite` }} />
+              ) : (
               <img key={k} src={`/fx/intimidate-${k}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: '50%', top: '50%', height: '200%', aspectRatio: '1', transform: 'translate(-50%, -50%)', opacity: 0, animation: `feel-int-f8 0.9s steps(1, end) ${k * 0.1125}s infinite` }} />
+              )
             ))}
           </span>
-          <span style={{ position: 'absolute', inset: 0, borderRadius: 8, border: '1.5px solid rgba(160,245,205,0.85)', boxShadow: '0 0 6px 1px rgba(150,245,190,0.7), inset 0 0 6px rgba(150,245,190,0.5)' }} />
+          {!framedMode && <span style={{ position: 'absolute', inset: 0, borderRadius: 8, border: '1.5px solid rgba(160,245,205,0.85)', boxShadow: '0 0 6px 1px rgba(150,245,190,0.7), inset 0 0 6px rgba(150,245,190,0.5)' }} />}
         </span>
       )}
       {unit.alive && (unit.keywords || []).includes('stealth') && unit.stealth && (
