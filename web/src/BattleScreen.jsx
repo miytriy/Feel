@@ -1390,7 +1390,7 @@ function Row({ title, color, children, big = false, extra = null, tight = false 
   return (
     <div style={{ marginTop: big ? 0 : tight ? 4 : 10 }}>
       {(title || extra) && <div style={{ fontSize: big ? 13 : 11, color, fontWeight: 700, marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>{title}{extra}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div>
+      {packed ? <div style={{ containerType: 'inline-size' }}><div style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div></div> : <div style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div>}
     </div>
   )
 }
@@ -2813,7 +2813,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const shown = (u) => u.field === 'summon' && (u.alive || dyingUids.has(u.uid))
   const enemySummons = view.units.filter((u) => u.team !== ME && shown(u))
   const playerSummons = view.units.filter((u) => u.team === ME && shown(u))
-  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: desktop ? 114 : 106, minHeight: desktop ? 114 : 0, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }}>召喚物なし</div>) // 召喚物がいなくても場所は空けておく(画面が動かないように)
+  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: `var(--ph, ${desktop ? 114 : 106}px)`, minHeight: `var(--phm, ${desktop ? 114 : 0}px)`, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }}>召喚物なし</div>) // 召喚物がいなくても場所は空けておく(画面が動かないように)
   const resultText = state.winner === ME ? '勝利!' : state.winner === 'A' || state.winner === 'B' ? '敗北…' : '引き分け'
   const inspected = inspect && inspect !== selected ? getUnit(state, inspect) : null // 選択中の相手は、操作パネルに詳しく出すので、ここでは重ねて出さない
   const modeTrait = mode ? actor.traits.find((t) => t.id === mode) : null
