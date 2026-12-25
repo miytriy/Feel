@@ -600,6 +600,8 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
     evo: { img: 'follower_evo', win: [16.0, 11.6, 70.2, 76.4], atk: [18.6, 84.4], hp: [82.8, 84.4] },
   }
   const FR = unit.isAmulet ? { img: 'amulet', win: ['8.2%', '8.6%', '83.7%', '82.3%'], cir: [0, 0], ban: ['14%', '76%', '72%', '9%'], atk: [0, 0], hp: [0, 0] } : (() => { const f = FOLLOWER_FRAMES[unit.evolved ? 'evo' : 'pre']; return { ...f, win: f.win.map((v) => v + '%'), cir: [f.win[0] + 7, f.win[1] + 7], ban: [(f.win[0] + 2) + '%', (f.atk[1] - 25) + '%', (f.win[2] - 4) + '%', '7%'], follower: true } })()
+  const fw = FR.win.map(parseFloat) // 枠の絵の窓(左・上・幅・高さ、カードに対する%)。盤面の演出(オーラ・潜伏)は、この窓に合わせる(元動画: 窓いっぱいに、少しはみ出す)
+  const auraBox = framedMode ? { left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, height: `${fw[3] * 1.12}%`, width: `${fw[2] * 1.2}%` } : { left: '50%', top: '50%', height: '108%' }
   if (unit.alive) lastHp.current = unit.hp
   const vanishing = !!(fx && fx.die === 'vanish')
   const hpShown = vanishing && !unit.alive ? lastHp.current : unit.hp
@@ -744,7 +746,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       )}
       {unit.alive && (unit.keywords || []).includes('stealth') && unit.stealth && (
         // 【潜伏】の盤面エフェクト(元動画どおり): ユニットの上に、薄紫がかった灰色のもくもくした煙がかかる。縁・外側ほど濃く、中央はユニットの絵が見える。明るい筋と暗い影がまだらに混ざり、2層が逆向きにゆっくり渦を巻く。カードの枠からはみ出し、輪郭は雲のように不定形
-        <span aria-hidden="true" data-testid="fx-stealth-idle" style={{ position: 'absolute', inset: '-24% -30%', overflow: 'hidden', pointerEvents: 'none', zIndex: 5, WebkitMaskImage: 'radial-gradient(ellipse closest-side, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%)', maskImage: 'radial-gradient(ellipse closest-side, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%)', animation: 'feel-stl-in 0.6s ease-out both' }}>
+        <span aria-hidden="true" data-testid="fx-stealth-idle" style={{ position: 'absolute', inset: framedMode ? `${fw[1] - 12}% ${100 - fw[0] - fw[2] - 12}% ${100 - fw[1] - fw[3] - 12}% ${fw[0] - 12}%` : '-24% -30%', overflow: 'hidden', pointerEvents: 'none', zIndex: 5, WebkitMaskImage: 'radial-gradient(ellipse closest-side, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%)', maskImage: 'radial-gradient(ellipse closest-side, #000 58%, rgba(0,0,0,0.7) 78%, transparent 100%)', animation: 'feel-stl-in 0.6s ease-out both' }}>
           {/* 元動画: 煙は回らず、その場でゆっくり形を変える(もくもく)。事前に作った高解像度の煙の画像(public/fx)を、順にクロスフェードして形を変え、ごくゆっくり漂わせる。動かすのは transform と opacity だけなので、GPUで60fps以上で動く */}
           <span style={{ position: 'absolute', inset: 0, WebkitMaskImage: 'radial-gradient(ellipse 40% 38% at 50% 50%, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.9) 100%)', maskImage: 'radial-gradient(ellipse 40% 38% at 50% 50%, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.9) 100%)', animation: 'feel-stl-breathe 3.2s ease-in-out infinite', willChange: 'opacity' }}>
             {[['d2', 0, 1, 6.8, 9], ['d1', -3.4, 2, 6.8, 9], ['l1', 0, 2, 7.2, 8], ['l2', -2.4, 1, 7.2, 8], ['l3', -4.8, 2, 7.2, 8]].map(([id, off, dr, xf, dd]) => (
@@ -767,7 +769,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       )}
       {unit.alive && ((unit.keywords || []).includes('aura') || (unit.keywords || []).includes('earthSign') || (unit.keywords || []).includes('evidence')) && ( // 【土の印】【証拠】は、オーラと同じ効果(相手の能力で選ばれない)を持つので、オーラのエフェクトも出る
         // 【オーラ】の盤面エフェクト: 7枚の淡い緑のひし形(1-2-1-2-1の並び)が、上から順に、グラデーションのようにフェードイン → フェードアウトを繰り返す
-        <span aria-hidden="true" data-testid="fx-aura-idle" style={{ position: 'absolute', left: '50%', top: '50%', height: '108%', aspectRatio: '0.84', transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 4 }}>
+        <span aria-hidden="true" data-testid="fx-aura-idle" style={{ position: 'absolute', ...auraBox, ...(framedMode ? {} : { aspectRatio: '0.84' }), transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 4 }}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
             {[[50, 12], [29, 29], [71, 29], [50, 46], [29, 63], [71, 63], [50, 80]].map(([cx, cy], n) => (
               <path key={n} d={`M${cx} ${cy - 15.5} L${cx + 19.5} ${cy} L${cx} ${cy + 15.5} L${cx - 19.5} ${cy} Z`} fill="rgba(170,232,170,0.42)" stroke="rgba(225,255,225,0.9)" strokeWidth="1.3" strokeLinejoin="round" vectorEffect="non-scaling-stroke" style={{ animation: `feel-aura-idle 2.6s ease-in-out ${[0, 0.14, 0.14, 0.28, 0.42, 0.42, 0.56][n]}s infinite both`, filter: 'drop-shadow(0 0 2px rgba(200,255,200,0.7))' }} />
@@ -913,7 +915,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
             ['atk', FR.atk[0], FR.atk[1], <span key="a" style={unit.atk > unit.base?.atk ? { color: UP_GREEN } : undefined}><AnimNum value={Math.round(unit.skill?.stat === 'mag' ? refStatValue(unit, unit.skill) : unit.atk)} ms={300} /></span>],
             ['hp', FR.hp[0], FR.hp[1], <span key="h" style={hpStyle(hpShown, unit, true)}><AnimNum value={Math.ceil(unit.alive || vanishing ? hpShown : 0)} ms={300} /></span>],
           ].filter(([k]) => !unit.isAmulet).map(([k, x, y, node]) => (
-            <div key={k} data-testid={k === 'spd' ? 'unit-spd' : `unit-${k}`} data-stat={k === 'atk' ? (unit.skill?.stat === 'mag' ? 'mag' : 'atk') : undefined} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: '24%', transform: 'translate(-50%, -50%)', textAlign: 'center', fontWeight: 800, fontSize: big ? 12 : 10.5, lineHeight: 1, color: '#fff', textShadow: '0 0 3px #000, 0 1px 1px #000', ...(k === 'spd' && FR.follower ? { width: '17%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: 'rgba(10,14,24,0.8)', border: '1px solid rgba(231,200,120,0.9)', fontSize: big ? 10 : 9 } : null) }}>{node}</div>
+            <div key={k} data-testid={k === 'spd' ? 'unit-spd' : `unit-${k}`} data-stat={k === 'atk' ? (unit.skill?.stat === 'mag' ? 'mag' : 'atk') : undefined} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: '24%', transform: 'translate(-50%, -50%)', textAlign: 'center', zIndex: 6, fontWeight: 800, fontSize: big ? 12 : 10.5, lineHeight: 1, color: '#fff', textShadow: '0 0 3px #000, 0 1px 1px #000', ...(k === 'spd' && FR.follower ? { width: '17%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: 'rgba(10,14,24,0.8)', border: '1px solid rgba(231,200,120,0.9)', fontSize: big ? 10 : 9 } : null) }}>{node}</div>
           ))}
         </div>
       )}
