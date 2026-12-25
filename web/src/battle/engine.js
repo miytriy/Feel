@@ -97,7 +97,7 @@ export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); ret
 export const TRIGGER_LABELS = {
   fanfare: 'ファンファーレ', constant: '常時', active: 'アクティブ', lastWord: 'ラストワード',
   onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onSuperEvolve: '超進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
-  support: '支援', directSummon: '直接召喚されたとき', roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', faithRule: '信仰に効果が足されたとき', allyEnter: '味方が場に出たとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
+  support: '支援', directSummon: '直接召喚されたとき', roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', faithRule: '信仰に効果が足されたとき', allyEnter: '味方が場に出たとき', allyAttack: '味方が攻撃するとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
 }
 
 // ---------- 遺物(頭・胴・脚・靴のセットを装備したキャラに、セット効果がつく) ----------
@@ -833,6 +833,22 @@ function fireCrestsOnAmuletAct(state, actor, opts) {
   }
 }
 
+// クレストの【味方が攻撃するとき】(trigger: 'allyAttack')。filter: enterType / enterFollower で、攻撃するものを絞る(合わないときは、回数も数えない)。everyTurns: N回に1回有効。target: 'entered' = 攻撃するキャラ
+function fireCrestsOnAttack(state, attacker, target, opts) {
+  if (!attacker || attacker.isAmulet) return
+  for (const crest of [...(state.crests?.[attacker.team] || [])]) {
+    for (const p of crest.passives) {
+      if (p.trigger !== 'allyAttack') continue
+      const pf = filterOf(p, PASSIVE_FILTER_KEYS)
+      if (hasFilter(pf) && !matchUnit(attacker, pf)) continue
+      const source = crestSource(state, crest)
+      if (!source) continue
+      if (p.everyTurns > 1) { crest.everyCnt = crest.everyCnt || {}; const n = crest.everyCnt[p.name] || 0; crest.everyCnt[p.name] = n + 1; if (n % p.everyTurns !== 0) continue }
+      runCrestPassive(state, crest, p, source, { other: attacker, opts })
+    }
+  }
+}
+
 // クレストの【味方が回復したとき】。oncePerTurn: true のものは、そのチームのターン開始ごとに1回まで
 function fireCrestsOnHeal(state, team) {
   for (const crest of [...state.crests[team]]) {
@@ -1405,6 +1421,37 @@ function runEffectsInner(state, source, effects, ctx = {}) {
         summon(state, source, def)
       }
       ctx = { ...ctx, copyTaken: undefined, copyStop: undefined }
+      continue
+    }
+    if (e.type === 'discardPick') { // 自分の場・手持ちのユニットを1つ選んで捨てる(選んだものは消える。自分自身は選べない)
+      const team = source.team
+      let key = ctx.discardKey
+      const opts2 = []
+      for (const a of state.artifacts[team]) opts2.push({ key: `art:${a.slot}`, name: `[手持ち] ${a.name}` })
+      for (const u of state.units) if (u.alive && u.team === team && u.uid !== source.uid) opts2.push({ key: `unit:${u.uid}`, name: `[場] ${u.name}` })
+      if (key === undefined) {
+        if (!opts2.length) { state.log.push(`${source.name}の効果: 捨てられるものがなかった`); continue }
+        if (ctx.allowPending) {
+          state.pending = {
+            uid: source.uid, effects: effects.slice(idx), candidates: opts2.map((_, i) => `mode${i}`),
+            modes: opts2.map((o) => ({ name: o.name, desc: '' })), prompt: e.prompt || '捨てるものを1つ選んでください',
+            discard: { keys: opts2.map((o) => o.key) }, trigger: ctx.trigger || null, nextPassive: ctx.nextPassive ?? null, spell: !!ctx.spell, spellName: ctx.spellName || state.casting || null,
+          }
+          state.log.push(`${source.name}の効果: 捨てるものを選んでください`)
+          recalc(state)
+          return
+        }
+        key = opts2[0].key
+      }
+      if (key && key.startsWith('art:')) {
+        const slot = key.slice(4)
+        const art = state.artifacts[team].find((x) => String(x.slot) === slot)
+        if (art) { state.artifacts[team] = state.artifacts[team].filter((x) => x !== art); state.log.push(`手持ちの${art.name}を捨てた`) }
+      } else if (key && key.startsWith('unit:')) {
+        const tu = getUnit(state, key.slice(5))
+        if (tu && tu.alive) { state.log.push(`${tu.name}を捨てた`); vanishUnit(state, tu) }
+      }
+      ctx = { ...ctx, discardKey: undefined }
       continue
     }
     if (e.type === 'mode') { // 【モード】1つ選んで、その能力が働く(選ぶまで待つ。選べない場面では先頭のモード)
@@ -2593,6 +2640,7 @@ function doSkill(state, actor, targetUid, opts) {
 
   // 攻撃時・交戦時の能力(ダメージ計算の前に働く)
   fire(state, 'onAttack', actor, { other: target, opts })
+  fireCrestsOnAttack(state, actor, target, opts)
   if (!target.alive) { // 攻撃時の能力で、ターゲットがもう破壊されていた(メドゥーサなど): 破壊だけで済ませ、スキルの攻撃は出さない(破壊のエフェクトを2回出さない)
     recalc(state)
     resolveDeaths(state, opts)
@@ -2932,6 +2980,11 @@ function applyActionInner(prev, action, opts = {}) {
       state.log.push(stop ? 'コピーを選ぶのをやめた' : `${p.modes[idx]?.name}を選んだ`)
       const taken = stop ? [...p.copy.taken, '__stop'] : [...p.copy.taken, p.copy.keys[idx]]
       runEffects(state, actor, p.effects, { opts, copyTaken: taken.filter((k) => k !== '__stop'), copyStop: stop, trigger: p.trigger, spell: p.spell, spellName: p.spellName, allowPending: !!p.spell })
+      if (p.spell && !state.pending) countCombos(state, actor, opts)
+    } else if (p.discard) { // 捨てるものを1つ選んだ
+      const idx = Number(String(action.target).replace('mode', ''))
+      state.log.push(`${p.modes[idx]?.name}を選んだ`)
+      runEffects(state, actor, p.effects, { opts, discardKey: p.discard.keys[idx], trigger: p.trigger, spell: p.spell, spellName: p.spellName, allowPending: true })
       if (p.spell && !state.pending) countCombos(state, actor, opts)
     } else if (p.modes) {
       const idx = Number(String(action.target).replace('mode', ''))
