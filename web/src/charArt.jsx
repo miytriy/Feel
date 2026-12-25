@@ -18,6 +18,7 @@ export const CHAR_ART = {
   royal_10_02: { src: `${base}art/royal_10_02.webp`, fx: 44, fy: 26 }, // 安穏の好事家
   royal_10_04: { src: `${base}art/royal_10_04.webp`, fx: 46, fy: 28 }, // チーキーデザイナー
   royal_10_03: { src: `${base}art/royal_10_03.webp`, fx: 40, fy: 38 }, // 表裏探偵・ノー・ライフ
+  royal_amulet_02: { src: `${base}art/royal_amulet_02.webp`, fx: 51, fy: 47 }, // 神域の物証(アミュレット)
   witch_amulet_01: { src: `${base}art/witch_amulet_01.webp`, fx: 50, fy: 62 }, // 大地の魔片(アミュレット)
   nightmare_9_01: { src: `${base}art/nightmare_9_01.webp`, fx: 50, fy: 22 }, // ガロダートVSゼット
 }
