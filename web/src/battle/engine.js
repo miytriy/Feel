@@ -70,6 +70,7 @@ export const KEYWORDS = {
   finisher: { label: '必殺', desc: '攻撃によって相手の召喚物にダメージを与えたとき、残り体力に関係なく破壊する' },
   drain: { label: 'ドレイン', desc: 'スキルで与えたダメージと同じだけ自身を回復' },
   noDamage: { label: 'ダメージ0', desc: '受けるダメージを0にする(HPは減らない)' },
+  noHeavy: { label: '100以上のダメージ0', desc: '受ける100以上のダメージを0にする(HPは減らない)' },
   barrier: { label: 'バリア', desc: '受けるダメージを0にする。その後バリアを失う' },
   noAttackChar: { label: 'キャラクターを攻撃できない', desc: 'スキルでキャラクターを攻撃できない(召喚物だけを攻撃できる)' },
   noAttackFollower: { label: 'フォロワーを攻撃できない', desc: 'スキルでフォロワー(キャラ・召喚物)を攻撃できない(攻撃できる相手がいないので、スキルを発動できない)' },
@@ -683,7 +684,7 @@ function dealDamage(target, dmg, isTrue = false, dmgType = 'physical') {
 function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'physical') {
   if (!target.alive) return 0
   if (target.isAmulet) return 0 // アミュレットには体力がなく、ダメージを受けない(なくなるのは、破壊・消滅・カウントダウンだけ)
-  if (hasKw(target, 'noDamage') || superGuard(state, target)) { // 受けるダメージを0にする = 「0」という数値のダメージを受ける(ダメージを受けた扱い。HPは減らず、破壊もされない)
+  if (hasKw(target, 'noDamage') || (hasKw(target, 'noHeavy') && amount >= 100) || superGuard(state, target)) { // 受けるダメージを0にする = 「0」という数値のダメージを受ける(ダメージを受けた扱い。HPは減らず、破壊もされない)
     state.log.push(`${target.name}は0ダメージを受けた`)
     emit(state, 'damage', { src: source.uid, target: target.uid, amount: 0, means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType })
     if (!state.noSurvive) surviveHit(state, target, source) // 【ダメージを受けて破壊されなかったとき】は、0ダメージでも働く
@@ -1944,6 +1945,12 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           state.log.push(`スペル【${e.spell.name}】が${n}回使えるようになった`)
           break
         }
+        case 'setMaxHp': // 体力の最大値を value にする(いまの体力が、それより多ければ、最大値まで減る。ダメージではない。アミュレットには体力がない)
+          if (t.isAmulet || !t.alive) break
+          t.maxHp = Math.max(1, e.value)
+          if (t.hp > t.maxHp) { t.hp = t.maxHp; t.hpDown = 'effect' }
+          state.log.push(`${t.name}の体力の最大値は${t.maxHp}になった`)
+          break
         case 'setHp': // HPを value にする(最大HPまで。体力の概念のないアミュレットには効かない)
           if (t.isAmulet || !t.alive) break
           if (e.value < t.hp) t.hpDown = 'effect'
@@ -1985,6 +1992,10 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           if (!t.keywords.includes(k)) {
             t.keywords.push(k)
             if (e.untilTurnEnd) t.tempKeywords = [...(t.tempKeywords || []), k] // untilTurnEnd: 対象自身のターンが終わるときまで
+            if (e.untilEnemyTurnsEnd) { // 相手のキャラクターすべての、ターンが終わるまで(いま場にいる相手のキャラが、1体ずつターンを終えるたびに待つ数が減る。全員終えたら、無くなる)
+              const wait = state.units.filter((x) => x.alive && x.team !== t.team && x.field === 'main' && !x.isAmulet).map((x) => x.uid)
+              if (wait.length) t.tempEnemyKw = [...(t.tempEnemyKw || []), { k, wait }]; else t.keywords = t.keywords.filter((x) => x !== k)
+            }
             state.log.push(`${t.name}は【${KEYWORDS[k]?.label || k}】を持つ`)
             emit(state, 'keyword', { target: t.uid, keyword: k, label: KEYWORDS[k]?.label || k })
           }
@@ -2432,6 +2443,12 @@ function endTurn(state, actor) {
   if (actor.tempKeywords?.length) { // 「自分のターン終了時まで」持つキーワード(スキル発動不可など)は、ここで無くなる
     actor.keywords = actor.keywords.filter((k) => !actor.tempKeywords.includes(k))
     actor.tempKeywords = []
+  }
+  for (const w of state.units) { // 「相手のキャラクターすべてのターン終了まで」持つキーワード: 相手のキャラ(いまターンを終えた actor)を、待つ一覧から外す。全員終えた(または倒れた)ら、無くなる
+    if (!w.tempEnemyKw?.length || w.team === actor.team) continue
+    for (const en of w.tempEnemyKw) en.wait = en.wait.filter((id) => id !== actor.uid && state.units.find((x) => x.uid === id)?.alive)
+    for (const en of w.tempEnemyKw.filter((x) => !x.wait.length)) { w.keywords = w.keywords.filter((x) => x !== en.k); state.log.push(`${w.name}の【${KEYWORDS[en.k]?.label || en.k}】はなくなった`) }
+    w.tempEnemyKw = w.tempEnemyKw.filter((x) => x.wait.length)
   }
   tickBuffs(state, actor)
   state.turns += 1
