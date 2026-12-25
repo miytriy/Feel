@@ -599,7 +599,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
     pre: { img: 'follower_pre', win: [14.3, 6.0, 73.6, 80.8], atk: [17.2, 82.2], hp: [84.4, 80.8] },
     evo: { img: 'follower_evo', win: [16.0, 11.6, 70.2, 76.4], atk: [18.6, 84.4], hp: [82.8, 84.4] },
   }
-  const FR = unit.isAmulet ? { img: 'amulet', win: ['13.7%', '19.6%', '81.6%', '73.9%'], cir: [12.6, 13.5], ban: ['25%', '10.1%', '71%', '8.3%'], atk: [12.7, 89.4], hp: [87.7, 90.3] } : (() => { const f = FOLLOWER_FRAMES[unit.evolved ? 'evo' : 'pre']; return { ...f, win: f.win.map((v) => v + '%'), cir: [f.win[0] + 7, f.win[1] + 7], ban: [(f.win[0] + 2) + '%', (f.atk[1] - 25) + '%', (f.win[2] - 4) + '%', '7%'], follower: true } })()
+  const FR = unit.isAmulet ? { img: 'amulet', win: ['8.2%', '8.6%', '83.7%', '82.3%'], cir: [0, 0], ban: ['14%', '76%', '72%', '9%'], atk: [0, 0], hp: [0, 0] } : (() => { const f = FOLLOWER_FRAMES[unit.evolved ? 'evo' : 'pre']; return { ...f, win: f.win.map((v) => v + '%'), cir: [f.win[0] + 7, f.win[1] + 7], ban: [(f.win[0] + 2) + '%', (f.atk[1] - 25) + '%', (f.win[2] - 4) + '%', '7%'], follower: true } })()
   if (unit.alive) lastHp.current = unit.hp
   const vanishing = !!(fx && fx.die === 'vanish')
   const hpShown = vanishing && !unit.alive ? lastHp.current : unit.hp
@@ -905,14 +905,14 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           </div>
           </div>
           <img src={`${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-          <div style={{ position: 'absolute', left: FR.ban[0], top: FR.ban[1], width: FR.ban[2], height: FR.ban[3], display: 'flex', alignItems: 'center', ...(FR.follower ? { background: 'linear-gradient(90deg, rgba(8,12,20,0), rgba(8,12,20,0.62) 18%, rgba(8,12,20,0.62) 82%, rgba(8,12,20,0))', borderRadius: 4 } : null) }}>
+          <div style={{ position: 'absolute', left: FR.ban[0], top: FR.ban[1], width: FR.ban[2], height: FR.ban[3], display: 'flex', alignItems: 'center', ...(unit.isAmulet ? { background: 'rgba(8, 12, 20, 0.62)', borderRadius: 3 } : {}), ...(FR.follower ? { background: 'linear-gradient(90deg, rgba(8,12,20,0), rgba(8,12,20,0.62) 18%, rgba(8,12,20,0.62) 82%, rgba(8,12,20,0))', borderRadius: 4 } : null) }}>
             <NameFit text={unit.name} style={{ width: '100%', textAlign: 'center', fontSize: big ? 8 : 7, lineHeight: 1.1, fontWeight: 700, color: '#f6ecec', textShadow: '0 0 2px #000' }} />
           </div>
           {[
             ['spd', FR.cir[0], FR.cir[1], <span key="s">{Math.round(unit.spd)}</span>],
             ['atk', FR.atk[0], FR.atk[1], <span key="a" style={unit.atk > unit.base?.atk ? { color: UP_GREEN } : undefined}><AnimNum value={Math.round(unit.skill?.stat === 'mag' ? refStatValue(unit, unit.skill) : unit.atk)} ms={300} /></span>],
             ['hp', FR.hp[0], FR.hp[1], <span key="h" style={hpStyle(hpShown, unit, true)}><AnimNum value={Math.ceil(unit.alive || vanishing ? hpShown : 0)} ms={300} /></span>],
-          ].filter(([k]) => !unit.isAmulet || k === 'spd').map(([k, x, y, node]) => (
+          ].filter(([k]) => !unit.isAmulet).map(([k, x, y, node]) => (
             <div key={k} data-testid={k === 'spd' ? 'unit-spd' : `unit-${k}`} data-stat={k === 'atk' ? (unit.skill?.stat === 'mag' ? 'mag' : 'atk') : undefined} style={{ position: 'absolute', left: `${x}%`, top: `${y}%`, width: '24%', transform: 'translate(-50%, -50%)', textAlign: 'center', fontWeight: 800, fontSize: big ? 12 : 10.5, lineHeight: 1, color: '#fff', textShadow: '0 0 3px #000, 0 1px 1px #000', ...(k === 'spd' && FR.follower ? { width: '17%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', background: 'rgba(10,14,24,0.8)', border: '1px solid rgba(231,200,120,0.9)', fontSize: big ? 10 : 9 } : null) }}>{node}</div>
           ))}
         </div>
