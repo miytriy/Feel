@@ -994,6 +994,7 @@ const sideBox = () => ({ padding: '3px 12px', borderRadius: 999, border: `1px so
 // クレストのエリア: 丸5つ(クレストは最大5つ)。自分は上2・下3、相手は上3・下2。置かれたクレストは丸に頭文字(カウントダウンは右上の数字)。ポイントすると名前と説明
 const SIDE_W = 200 // 丸のかたまりと、クラス能力の長い枠の幅
 function CrestSlots({ state, team, inline = false, flagFx = {}, inspectId = null, onPick = null }) {
+  const look = useUnitLook() // 最高権限の設定「イラスト」: 置かれたクレストは、専用の枠に、置いたユニットの絵を切り取って入れる
   const crests = state.crests[team] || []
   const rows = team === ME ? [2, 3] : [3, 2]
   let n = 0
@@ -1004,10 +1005,17 @@ function CrestSlots({ state, team, inline = false, flagFx = {}, inspectId = null
           {Array.from({ length: cnt }, () => {
             const i = n++
             const c = crests[i]
+            const framedC = !!c && look === 'art'
+            const cart = framedC ? artOf(c.originDef?.id ?? state.units.find((u) => u.uid === c.sourceUid)?.defId) : null
             return (
               <span key={i} data-testid="crest-slot" data-crest={c ? `crest:${team}:${c.name}` : undefined} role={c ? 'button' : undefined} onClick={c && onPick ? (e) => { e.stopPropagation(); onPick(`crest:${team}:${c.name}`) } : undefined} title={c ? `${c.name}${c.countdown != null ? `(カウントダウン ${c.countdown})` : ''}\n${c.desc ?? ''}` : '空きのクレスト枠'}
-                style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 600, color: C.ink, background: c ? C.card : 'transparent', border: `2px solid ${c ? C.ink : C.mute}` }}> {/* クレストがなくても、丸ははっきり見える */}
-                {c ? c.name.slice(0, 1) : ''}
+                style={{ position: 'relative', width: framedC ? 40 : 38, height: framedC ? 49 : 38, borderRadius: '50%', boxSizing: 'border-box', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 600, color: C.ink, background: c ? C.card : 'transparent', border: `2px solid ${c ? C.ink : C.mute}`, ...(framedC ? { background: 'transparent', border: 'none', borderRadius: 0 } : {}) }}> {/* クレストがなくても、丸ははっきり見える */}
+                {framedC ? (
+                  <>
+                    <span aria-hidden="true" style={{ position: 'absolute', left: '5.6%', top: '11.9%', width: '88.5%', height: '76%', borderRadius: '50%', overflow: 'hidden', background: cart ? `#10161c url(${cart.src}) ${cart.fx}% ${cart.fy}% / 230% auto no-repeat` : 'linear-gradient(180deg, #2a3646, #10161c)', display: 'grid', placeItems: 'center', color: '#fff', fontSize: 15, fontWeight: 700 }}>{cart ? '' : c.name.slice(0, 1)}</span>
+                    <img src={`${import.meta.env.BASE_URL || '/'}art/frame_crest.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
+                  </>
+                ) : (c ? c.name.slice(0, 1) : '')}
                 {c && <CrestGlow tick={flagFx[`crest:${team}:${c.name}`] || 0} id={`crest:${team}:${c.name}`} />}
                 {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: C.mute, color: C.paper, fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
               </span>
