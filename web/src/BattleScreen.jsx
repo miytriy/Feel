@@ -601,7 +601,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
   }
   const FR = unit.isAmulet ? { img: 'amulet', win: ['8.2%', '8.6%', '83.7%', '82.3%'], cir: [0, 0], ban: ['14%', '76%', '72%', '9%'], atk: [0, 0], hp: [0, 0] } : (() => { const f = FOLLOWER_FRAMES[unit.evolved ? 'evo' : 'pre']; return { ...f, win: f.win.map((v) => v + '%'), cir: [f.win[0] + 7, f.win[1] + 7], ban: [(f.win[0] + 2) + '%', (f.atk[1] - 25) + '%', (f.win[2] - 4) + '%', '7%'], follower: true } })()
   const fw = FR.win.map(parseFloat) // 枠の絵の窓(左・上・幅・高さ、カードに対する%)。盤面の演出(オーラ・潜伏)は、この窓に合わせる(元動画: 窓いっぱいに、少しはみ出す)
-  const auraBox = framedMode ? { left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, height: `${fw[3] * 1.33}%`, width: `${fw[2] * 0.8}%` } : { left: '50%', top: '50%', height: '130%' }
+  const auraBox = framedMode ? { left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, height: `${fw[3] * 1.33}%`, width: `${fw[2] * 0.97}%` } : { left: '50%', top: '50%', height: '130%' }
   if (unit.alive) lastHp.current = unit.hp
   const vanishing = !!(fx && fx.die === 'vanish')
   const hpShown = vanishing && !unit.alive ? lastHp.current : unit.hp
@@ -800,14 +800,14 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
               </linearGradient>
             </defs>
             {[[50, 16.67], [25, 33.33], [75, 33.33], [50, 50], [25, 66.67], [75, 66.67], [50, 83.33]].map(([cx, cy], n) => {
-              // 元動画: 正方形を45度まわしたものではなく、縦長のひし形(幅:高さ = 3:4)。7つが、辺でぴったり並ぶ(上・左右・中央・左右・下)。全体は、窓の幅の約0.8倍・高さの約1.33倍
+              // 元動画: 正方形を45度まわしたものではなく、縦長のひし形(幅:高さ = 3:4)。7つが、辺でぴったり並ぶ(上・左右・中央・左右・下)。全体は、窓の幅の約0.97倍・高さの約1.33倍。ひし形の間は、1つぶんの約14%あける
               const dia = (k) => `M${cx} ${cy - 16.67 * k} L${cx + 25 * k} ${cy} L${cx} ${cy + 16.67 * k} L${cx - 25 * k} ${cy} Z`
               return (
                 <g key={n} style={{ animation: `feel-aura-idle 2.6s ease-in-out ${[0, 0.14, 0.14, 0.28, 0.42, 0.42, 0.56][n]}s infinite both` }}>
-                  <path d={dia(1)} fill="none" stroke="rgba(10,14,40,0.78)" strokeWidth="3.4" strokeLinejoin="miter" vectorEffect="non-scaling-stroke" />
-                  <path d={dia(0.95)} fill="url(#au-fill)" />
-                  {n === 3 && <path d={dia(0.9)} fill="url(#au-core)" />}
-                  <path d={dia(0.95)} fill="none" stroke="url(#au-edge)" strokeWidth="2" strokeLinejoin="miter" vectorEffect="non-scaling-stroke" />
+                  <path d={dia(0.93)} fill="none" stroke="rgba(10,14,40,0.72)" strokeWidth="5" strokeLinejoin="miter" vectorEffect="non-scaling-stroke" />
+                  <path d={dia(0.86)} fill="url(#au-fill)" />
+                  {n === 3 && <path d={dia(0.82)} fill="url(#au-core)" />}
+                  <path d={dia(0.86)} fill="none" stroke="url(#au-edge)" strokeWidth="2" strokeLinejoin="miter" vectorEffect="non-scaling-stroke" />
                 </g>
               )
             })}
