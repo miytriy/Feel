@@ -1,3 +1,4 @@
+import Board3DLayer from './Board3DLayer.jsx'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useId } from 'react'
 import { seasonOpts } from './seasonOverride.js'
 import MergeFx, { CountUpFx, HitBurstFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
@@ -1391,7 +1392,7 @@ function Row({ title, color, children, big = false, extra = null, tight = false 
   return (
     <div style={{ marginTop: big ? 0 : tight ? 4 : 10 }}>
       {(title || extra) && <div style={{ fontSize: big ? 13 : 11, color, fontWeight: 700, marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>{title}{extra}</div>}
-      {packed ? <div style={{ containerType: 'inline-size' }}><div style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div></div> : <div style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div>}
+      {packed ? <div style={{ containerType: 'inline-size' }}><div data-row-grid="1" style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div></div> : <div style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div>}
     </div>
   )
 }
@@ -3237,15 +3238,16 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
             <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 8 }} />
-            <div data-testid="desk-board" style={{ display: 'grid', gridTemplateColumns: 'minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
+            <div data-testid="desk-board" style={{ position: 'relative', isolation: 'isolate', display: 'grid', gridTemplateColumns: 'minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
+              <Board3DLayer counts={[enemies.length, enemySummons.length, playerSummons.length, players.length]} />
               {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
               <div style={{ gridColumn: 1, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'end' }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
               <div style={{ gridColumn: 1, gridRow: 4, position: 'relative' }}><div style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}><SideInfo state={view} team={ME} flagFx={flagFx} onPick={pickCrest} /></div></div>{/* 自分の側: 下の端を、自分のキャラの段の下に合わせる(丸とドクロ枠の高さで、段を押し広げない=画面の下に切れない) */}
               {/* 中: 相手 → 相手の召喚物 → 自分の召喚物 → 自分 */}
-              <div style={{ gridColumn: 2, gridRow: 1 }}><Row big color={C.enemy}>{enemies.map(card)}</Row></div>
-              <div style={{ gridColumn: 2, gridRow: 2 }}><Row big color={C.enemy}>{summonCards(enemySummons)}</Row></div>
-              <div style={{ gridColumn: 2, gridRow: 3, marginTop: 4 }}><Row big color={C.player}>{summonCards(playerSummons)}</Row></div>
-              <div style={{ gridColumn: 2, gridRow: 4 }}><Row big color={C.player}>{players.map(card)}</Row></div>
+              <div data-row3d="0" style={{ gridColumn: 2, gridRow: 1 }}><Row big color={C.enemy}>{enemies.map(card)}</Row></div>
+              <div data-row3d="1" style={{ gridColumn: 2, gridRow: 2 }}><Row big color={C.enemy}>{summonCards(enemySummons)}</Row></div>
+              <div data-row3d="2" style={{ gridColumn: 2, gridRow: 3, marginTop: 4 }}><Row big color={C.player}>{summonCards(playerSummons)}</Row></div>
+              <div data-row3d="3" style={{ gridColumn: 2, gridRow: 4 }}><Row big color={C.player}>{players.map(card)}</Row></div>
               {/* 右: 相手のクレスト・クラス能力・情報(右上) / MP */}
               <div style={{ gridColumn: 3, gridRow: 1, alignSelf: 'start' }}><SideInfo state={view} team={OPP()} flagFx={flagFx} onPick={pickCrest} /></div>
               <div style={{ gridColumn: 3, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'start', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>

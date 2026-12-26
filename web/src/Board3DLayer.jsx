@@ -1,0 +1,65 @@
+// 盤面の3D(見下ろし)の層。親(desk-board)の中に置き、three.js の盤を描く canvas を出す。
+// 4段(data-row3d=0..3)のカードは、3Dのカメラで投影した位置・大きさに、transform だけで置き直す(演出・操作・キーボードは今までどおり)。
+import { useEffect, useLayoutEffect, useRef } from 'react'
+
+export default function Board3DLayer({ counts }) {
+  const cvRef = useRef(null)
+  const st = useRef({ b: null, apply: null })
+  const key = counts.join(',')
+
+  useEffect(() => {
+    const cv = cvRef.current; const host = cv && cv.parentElement
+    if (!host || new URLSearchParams(location.search).has('flat')) return
+    let dead = false; let ro = null
+    const rows = () => [0, 1, 2, 3].map((i) => host.querySelector(`[data-row3d="${i}"]`))
+    const apply = () => {
+      const b = st.current.b; const els = rows(); if (!b || els.some((e) => !e)) return
+      els.forEach((e) => { e.style.transform = ''; e.style.zIndex = '' })
+      const hr = host.getBoundingClientRect()
+      const nat = els.map((e) => {
+        const r = e.getBoundingClientRect(); const g = e.querySelector('[data-row-grid]')
+        const cw = g ? parseFloat(getComputedStyle(g).gridTemplateColumns.split(' ')[0]) || 0 : 0
+        return { cx: r.left - hr.left + r.width / 2, cy: r.top - hr.top + r.height / 2, left: r.left - hr.left, top: r.top - hr.top, w: r.width, h: r.height, cw }
+      })
+      const cw = nat[3].cw || nat[0].cw; if (!cw) return
+      const L = Math.min(...nat.map((n) => n.left)), T = Math.min(...nat.map((n) => n.top))
+      const R = Math.max(...nat.map((n) => n.left + n.w)), B = Math.max(...nat.map((n) => n.top + n.h))
+      const out = b.layout({ W: hr.width, H: hr.height, box: { x: L, y: T, w: R - L, h: B - T }, pitchX: 1 + 2 / cw })
+      els.forEach((e, i) => {
+        const n = nat[i]; const q = out[i]; const s = q.ppu / cw
+        const stripW = 5 * cw + 8 // 5枠ぶんの幅(左づめ)
+        const stripCx = n.left + stripW / 2
+        e.style.transformOrigin = `${stripW / 2}px ${n.h / 2}px`
+        e.style.transform = `translate(${q.cx - stripCx}px, ${q.cy - n.cy}px) scale(${s})`
+        e.style.zIndex = String(i + 1); e.style.position = 'relative'
+      })
+    }
+    st.current.apply = apply
+    ;(async () => {
+      try {
+        const { createBoard3D } = await import('./board3d.js')
+        if (dead) return
+        const b = await createBoard3D(cv); if (dead) { b.dispose(); return }
+        st.current.b = b
+        b.setOccupancy(counts)
+        apply()
+        ro = new ResizeObserver(() => apply()); ro.observe(host); rows().forEach((e) => e && ro.observe(e))
+        window.addEventListener('resize', apply)
+        cv.style.opacity = '1'
+      } catch (e) { /* WebGLが使えなければ、今までの平らな盤面のまま */ }
+    })()
+    return () => {
+      dead = true; if (ro) ro.disconnect(); window.removeEventListener('resize', apply)
+      rows().forEach((e) => { if (e) { e.style.transform = ''; e.style.zIndex = ''; e.style.position = '' } })
+      if (st.current.b) { st.current.b.dispose(); st.current.b = null }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useLayoutEffect(() => {
+    const b = st.current.b; if (!b) return
+    b.setOccupancy(counts); if (st.current.apply) st.current.apply()
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  return <canvas ref={cvRef} aria-hidden="true" data-testid="board3d" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', zIndex: -1, opacity: 0, transition: 'opacity 0.4s', WebkitMaskImage: 'radial-gradient(ellipse 62% 66% at 50% 50%, #000 62%, transparent 100%)', maskImage: 'radial-gradient(ellipse 62% 66% at 50% 50%, #000 62%, transparent 100%)' }} />
+}
