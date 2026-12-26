@@ -230,6 +230,23 @@ function App() {
     if (hasAnyParty(local)) saveParties(local, getActiveParty(user.uid)).catch(() => {})
   }, [partyUid, user, me])
 
+  // 別の端末で編成を保存したあとでも、この端末に戻ってきたら、アカウントの最新の編成に入れ替える
+  useEffect(() => {
+    if (!user) return
+    const sync = () => {
+      if (document.visibilityState !== 'visible') return
+      fetchMe().then((m) => {
+        if (!m || !m.parties || !Array.isArray(m.parties.list)) return
+        const list = normalizeParties(m.parties.list)
+        cacheParties(user.uid, list); setParties(list)
+        if (Number.isInteger(m.parties.active) && m.parties.active >= 0 && m.parties.active < list.length) { setActiveIdx(m.parties.active); setActiveParty(user.uid, m.parties.active) }
+      }).catch(() => {})
+    }
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('focus', sync)
+    return () => { document.removeEventListener('visibilitychange', sync); window.removeEventListener('focus', sync) }
+  }, [user])
+
   useEffect(() => {
     if (!user || !gateOpen) return
     setBusy(true)
@@ -420,7 +437,15 @@ function App() {
           const flat = flatIndex(fmt, i)
           const all = user ? putParty(parties, flat, slots, spellSet) : saveParty(partyUid, flat, slots, spellSet)
           if (!all) return false
-          if (user) { cacheParties(partyUid, all); saveParties(all, flat).catch(() => {}) } // アカウントに保存する
+          if (user) { // アカウントに保存する(別の端末で保存した他の枠を上書きしないよう、サーバーの最新に、この枠だけ重ねて保存する)
+            cacheParties(partyUid, all)
+            fetchMe().then((m) => {
+              const base = m && m.parties && Array.isArray(m.parties.list) ? normalizeParties(m.parties.list) : parties
+              const merged = putParty(base, flat, slots, spellSet) || all
+              cacheParties(partyUid, merged); setParties(merged)
+              return saveParties(merged, flat)
+            }).catch(() => { saveParties(all, flat).catch(() => {}) })
+          }
           setParties(all)
           if (user) setActiveIdx(flat)
           return true
