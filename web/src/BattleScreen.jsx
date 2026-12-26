@@ -737,10 +737,10 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         // 【威圧】の盤面エフェクト(元動画どおり): ユニットの上に重なる◇(ひし形)の黄緑の光の帯。中は空いていて、帯はやわらかく、炎のようにギザギザとゆらめく。カードの縁には、淡い青緑の光の線
         <span aria-hidden="true" data-testid="fx-intimidate-idle" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
           {/* 炎のゆらぎは、事前に作った8コマの高解像度画像(public/fx)を順に切り替えて出す。フィルターの計算は使わない(動かすのは opacity だけ) */}
-          <span style={{ position: 'absolute', inset: 0, opacity: 0.95, animation: 'feel-int-pulse 2.4s ease-in-out infinite', willChange: 'opacity' }}>
+          <span style={{ position: 'absolute', inset: 0, opacity: 0.95, animation: 'feel-int-pulse 2.4s ease-in-out infinite', willChange: 'opacity', isolation: 'isolate' }}>
             {(framedMode ? Array.from({ length: 16 }, (_, k) => k) : [0, 1, 2, 3, 4, 5, 6, 7]).map((k) => (
               framedMode ? ( // 枠つき: 外へ流れるエメラルド〜ミント〜金色の炎のリング(WebGL2のシェーダーから16コマのループに焼いてある。tools/aura-shader/)。リングを絵の窓の縁に合わせる
-                <img key={k} src={`${import.meta.env.BASE_URL || '/'}fx/aura-${k}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, width: `${(fw[2] * 1.04) / 0.48}%`, height: `${(fw[3] * 1.1) / 0.57}%`, transform: 'translate(-50%, -50%)', opacity: 0, animation: `feel-int-x16 1.6s linear ${-k * 0.1}s infinite`, willChange: 'opacity' }} />
+                <img key={k} src={`${import.meta.env.BASE_URL || '/'}fx/aura-${k}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, width: `${(fw[2] * 1.04) / 0.48}%`, height: `${(fw[3] * 1.1) / 0.57}%`, transform: 'translate(-50%, -50%)', opacity: 0, mixBlendMode: 'plus-lighter', animation: `feel-int-x16 1.6s linear ${-k * 0.1}s infinite`, willChange: 'opacity' }} />
               ) : (
               <img key={k} src={`/fx/intimidate-${k}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: '50%', top: '50%', height: '200%', aspectRatio: '1', transform: 'translate(-50%, -50%)', opacity: 0, animation: `feel-int-f8 0.9s steps(1, end) ${k * 0.1125}s infinite` }} />
               )
