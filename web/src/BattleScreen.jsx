@@ -678,6 +678,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         ...(fx && fx.kind === 'evolve' ? { zIndex: 4 } : {}),
         ...(fx && fx.kind === 'damage' ? { animation: `${tick % 2 ? 'feel-shake' : 'feel-shake2'} 0.4s${fx.die === 'destroy' ? ', feel-d-melt 0.18s ease-in forwards, ' + (unit.field === 'main' ? 'feel-d-fadem' : 'feel-d-fade') + ' 0.27s ease-in 0.24s forwards' : fx.die === 'vanish' ? ', feel-d-frame 0.03s ease-in 0.04s forwards' : ''}` } : fx && fx.die === 'destroy' ? { animation: `feel-d-melt 0.18s ease-in forwards, ${unit.field === 'main' ? 'feel-d-fadem' : 'feel-d-fade'} 0.27s ease-in 0.24s forwards` } : fx && fx.die === 'vanish' ? { animation: 'feel-d-frame 0.03s ease-in 0.04s forwards' } : {}), // 破壊: ドクロが出る前に、ユニットがぼやけて、下へ溶けるように崩れる
         // 攻撃する側: チームの色で光って、相手のほうへ少し出る / 受ける側: 赤く縁どる(揺れとダメージの数字は、いままでどおり)
+        ...(fx && fx.kind === 'summon' && !fx.die && unit.alive ? { animation: 'feel-drop-in 0.62s cubic-bezier(0.3, 0.7, 0.4, 1) both', willChange: 'transform, opacity' } : {}), // 召喚: 3Dのように、上からポンと置かれる(落ちてきて、着地で少しつぶれ、はずむ)。動かすのは transform と opacity だけ
         ...(role === 'attacker' ? { boxShadow: `0 0 0 3px ${TEAM_COLOR[unit.team]}, 0 0 18px 2px ${alpha(TEAM_COLOR[unit.team], 60)}`, zIndex: 3, animation: `${unit.team === 'A' ? 'feel-lunge-up' : 'feel-lunge-down'} 0.5s ease-out` } : {}),
         ...(fx && fx.die ? { zIndex: 6 } : {}), // 破壊・消滅のエフェクトは、カードより大きい。となりのカードの下に隠れて途切れないよう、このカードを前に出す
         // 倒れたキャラ: 外枠と背景を消して、名前とHPバーだけを薄く残す(場所はそのまま。並びがずれない)

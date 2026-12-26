@@ -256,6 +256,14 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-blink { 0%,100% { opacity: 0.95; } 50% { opacity: 0.2; } }
     @keyframes feel-aura { 0% { opacity: 0; transform: scale(0.9); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.12); } }
     @keyframes feel-rise { 0% { opacity: 0; transform: translateY(14px) scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-34px) scale(1.1); } }
+    @keyframes feel-drop-in {
+      0% { opacity: 0; transform: perspective(600px) translateY(-46px) rotateX(38deg) scale(1.38); }
+      16% { opacity: 1; }
+      52% { opacity: 1; transform: perspective(600px) translateY(0) rotateX(0deg) scale(0.93, 0.9); }
+      70% { transform: perspective(600px) translateY(-5px) rotateX(0deg) scale(1.025, 1.04); }
+      86% { transform: perspective(600px) translateY(0) scale(0.995, 0.99); }
+      100% { opacity: 1; transform: perspective(600px) translateY(0) rotateX(0deg) scale(1); }
+    }
     @keyframes feel-pop { 0% { opacity: 0; transform: translateX(-50%) scale(0.92); } 100% { opacity: 1; transform: translateX(-50%) scale(1); } }
     @media (max-width: ${DESKTOP_MIN - 1}px) { button { min-height: 40px; } input { font-size: 16px; } }
   `
