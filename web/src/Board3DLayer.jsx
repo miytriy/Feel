@@ -4,6 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { loadSettings } from './settings.js'
 import { useUnitLook } from './charArt.jsx'
 
+const STAND_DEG = 26 // カードを奥へ倒す角度(0で、画面に向いた平らなまま)
+const STAND_PERSP = 5 // 遠近の強さ(カードの高さの何倍の距離から見るか)
+
 export default function Board3DLayer({ counts }) {
   // 設定の「盤面の表示」(3D / 2D)。変えると、すぐ切り替わる
   const [on, setOn] = useState(() => loadSettings().board3d !== false)
@@ -48,7 +51,9 @@ function Board3DInner({ counts }) {
         const stripW = n.stripW // 5枠ぶんの幅
         const stripCx = n.left + stripW / 2
         e.style.transformOrigin = `${stripW / 2}px ${n.fh / 2}px`
-        e.style.transform = `translate(${q.cx - stripCx}px, ${q.cy - (n.top + n.fh / 2)}px) scale(${s})`
+        // 盤面に立たせる: 枠の足元を軸に、上を奥へ少し倒す(遠近つき)。演出・操作は同じ要素の中なので、いっしょに傾く
+        const stand = `translateY(${n.fh / 2}px) perspective(${n.fh * STAND_PERSP}px) rotateX(${STAND_DEG}deg) translateY(${-n.fh / 2}px)`
+        e.style.transform = `translate(${q.cx - stripCx}px, ${q.cy - (n.top + n.fh / 2)}px) scale(${s}) ${stand}`
         e.style.zIndex = String(i + 1); e.style.position = 'relative'
       })
     }
