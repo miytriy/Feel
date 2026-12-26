@@ -3,6 +3,25 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { loadSettings } from './settings.js'
 import { useUnitLook } from './charArt.jsx'
+import { setCards3D, onCardsChange } from './cards3d.js'
+
+// 4点の対応から、平面の射影変換(3×3)を求める: from[i] → to[i]
+function homography(from, to) {
+  const A = [], B = []
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = from[i], [X, Y] = to[i]
+    A.push([x, y, 1, 0, 0, 0, -X * x, -X * y]); B.push(X)
+    A.push([0, 0, 0, x, y, 1, -Y * x, -Y * y]); B.push(Y)
+  }
+  for (let c = 0; c < 8; c++) { // ガウスの消去法
+    let p = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r
+    ;[A[c], A[p]] = [A[p], A[c]]; ;[B[c], B[p]] = [B[p], B[c]]
+    for (let r = 0; r < 8; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k]; B[r] -= f * B[c] }
+  }
+  const h = B.map((v, i) => v / A[i][i])
+  return [h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], 1]
+}
+const matrix3d = (h) => `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,${h[8]})`
 
 const STAND_DEG = 26 // カードを奥へ倒す角度(0で、画面に向いた平らなまま)
 const STAND_PERSP = 5 // 遠近の強さ(カードの高さの何倍の距離から見るか)
@@ -24,7 +43,7 @@ function Board3DInner({ counts }) {
   useEffect(() => {
     const cv = cvRef.current; const host = cv && cv.parentElement
     if (!host || new URLSearchParams(location.search).has('flat')) return
-    let dead = false; let ro = null
+    let dead = false; let ro = null; let offCards = null
     const rows = () => [0, 1, 2, 3].map((i) => host.querySelector(`[data-row3d="${i}"]`))
     const apply = () => {
       const b = st.current.b; const els = rows(); if (!b || els.some((e) => !e)) return
@@ -48,16 +67,32 @@ function Board3DInner({ counts }) {
       const L = Math.min(...nat.map((n) => n.left)), T = Math.min(...nat.map((n) => n.top))
       const R = Math.max(...nat.map((n) => n.left + n.w)), B = Math.max(...nat.map((n) => n.top + n.fh))
       const out = b.layout({ W: vw, H: vh, box: { x: L + offX, y: T + offY, w: R - L, h: B - T }, pitchX: 1 + ref.gap / cw, cardH, slotW: ref.packed ? 0.8 : 0.97 })
+      const cardsOn = !!st.current.cards
       els.forEach((e, i) => {
         const n = nat[i]; const q = out[i]; const s = q.ppu / cw
         const stripW = n.stripW // 5枠ぶんの幅
+        e.style.zIndex = String(i + 1); e.style.position = 'relative'
+        if (cardsOn) {
+          // 段を、盤面に立つ1枚の傾いた板として扱う: 板の四隅が画面のどこに映るかから、段の要素(演出・操作つき)に、同じ遠近の変換をかける
+          const g = e.querySelector('[data-row-grid]'); const gr = g ? g.getBoundingClientRect() : null
+          const er = { left: n.left, top: n.top }
+          const sx = gr ? gr.left - hr.left - er.left : 0, sy = gr ? gr.top - hr.top - er.top : 0
+          const quad = b.rowQuad(i).map(([X, Y]) => [X - offX - er.left, Y - offY - er.top])
+          const h = homography([[sx, sy], [sx + stripW, sy], [sx + stripW, sy + n.fh], [sx, sy + n.fh]], [quad[3], quad[2], quad[1], quad[0]])
+          e.style.transformOrigin = '0 0'; e.style.transform = matrix3d(h)
+          return
+        }
         const stripCx = n.left + stripW / 2
         e.style.transformOrigin = `${stripW / 2}px ${n.fh / 2}px`
         // 盤面に立たせる: 枠の足元を軸に、上を奥へ少し倒す(遠近つき)。演出・操作は同じ要素の中なので、いっしょに傾く
         const stand = `translateY(${n.fh / 2}px) perspective(${n.fh * STAND_PERSP}px) rotateX(${STAND_DEG}deg) translateY(${-n.fh / 2}px)`
         e.style.transform = `translate(${q.cx - offX - stripCx}px, ${q.cy - offY - (n.top + n.fh / 2)}px) scale(${s}) ${stand}`
-        e.style.zIndex = String(i + 1); e.style.position = 'relative'
       })
+      if (cardsOn) {
+        const list = []
+        els.forEach((e, i) => e.querySelectorAll('[data-uid]').forEach((c, j) => list.push({ uid: c.getAttribute('data-uid'), row: i, col: j })))
+        b.syncCards(list)
+      }
     }
     st.current.apply = apply
     ;(async () => {
@@ -67,6 +102,7 @@ function Board3DInner({ counts }) {
         const b = await createBoard3D(cv); if (dead) { b.dispose(); return }
         st.current.b = b
         b.setOccupancy(counts)
+        if (!new URLSearchParams(location.search).has('nocards')) { st.current.cards = true; setCards3D(true); let q = 0; offCards = onCardsChange(() => { if (!q) q = requestAnimationFrame(() => { q = 0; apply() }) }) } // カードを3Dの板で描く(?nocards で、今までのカードに戻せる)
         apply()
         ro = new ResizeObserver(() => apply()); ro.observe(host); rows().forEach((e) => e && ro.observe(e))
         window.addEventListener('resize', apply); window.addEventListener('scroll', apply, true)
@@ -74,7 +110,7 @@ function Board3DInner({ counts }) {
       } catch (e) { /* WebGLが使えなければ、今までの平らな盤面のまま */ }
     })()
     return () => {
-      dead = true; if (ro) ro.disconnect(); window.removeEventListener('resize', apply); window.removeEventListener('scroll', apply, true)
+      dead = true; if (offCards) offCards(); if (st.current.cards) { st.current.cards = false; setCards3D(false) }; if (ro) ro.disconnect(); window.removeEventListener('resize', apply); window.removeEventListener('scroll', apply, true)
       rows().forEach((e) => { if (e) { e.style.transform = ''; e.style.zIndex = ''; e.style.position = '' } })
       if (st.current.b) { st.current.b.dispose(); st.current.b = null }
     }

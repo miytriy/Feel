@@ -3,6 +3,7 @@
 // → 操作・演出・キーボードは今までどおり。盤面の「奥行き」だけが本物の3Dになる。
 // 使い方: const b = await createBoard3D(canvas); b.layout({ W, H, box, pitchX }) → 段ごとの { cx, cy, ppu }; b.setOccupancy([n0,n1,n2,n3]); b.dispose()
 import * as THREE from 'three'
+import { cardOf } from './cards3d.js'
 
 const COLS = 5
 const CARD_H = 1.19 // カードの高さ(幅=1のとき)。盤面のカード(縦横 1:1.19)に合わせる
@@ -30,6 +31,75 @@ function canvasTex(size, draw, repeat) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping }
   return t
+}
+
+
+// ---- カードの板の絵(UnitCard が出した見た目のデータから、canvas に描く) ----
+const BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/'
+const imgCache = new Map()
+function loadImg(src) {
+  let e = imgCache.get(src)
+  if (!e) { e = { img: new Image(), ok: false, subs: new Set() }; e.img.decoding = 'async'; e.img.onload = () => { e.ok = true; e.subs.forEach((f) => f()); e.subs.clear() }; e.img.src = src; imgCache.set(src, e) }
+  return e
+}
+const CARD_ASPECT = 1.19 // カードの縦/横
+const TEX_W = 512
+function drawCard(g, d) {
+  const U = TEX_W, H = Math.round(U * CARD_ASPECT)
+  g.clearRect(0, 0, U, H)
+  const fh = U * (CARD_ASPECT - 0.077) // 枠の高さ(下の7.7%は、HPバーの場所)
+  const fx0 = d.follower ? 0 : U * 0.0775, fw0 = d.follower ? U : U * 0.845
+  const [wl, wt, ww, wh] = d.win.map((v, i) => (i % 2 ? (v / 100) * fh : (v / 100) * fw0))
+  const need = []
+  const frameE = loadImg(`${BASE}art/frame_${d.img}.webp`); need.push(frameE)
+  const artE = d.art ? loadImg(d.art.src) : null; if (artE) need.push(artE)
+  const maskE = d.follower ? loadImg(`${BASE}art/frame_${d.img}_mask.webp`) : null; if (maskE) need.push(maskE)
+  // 窓の中: イラスト(なければ暗いグラデーション)。フォロワーは、枠の形のマスクで切る
+  const layer = document.createElement('canvas'); layer.width = Math.round(fw0); layer.height = Math.round(fh)
+  const lg = layer.getContext('2d')
+  lg.save(); lg.beginPath(); lg.rect(wl, wt, ww, wh); lg.clip()
+  if (artE && artE.ok) {
+    const im = artE.img, s = Math.max(ww / im.width, wh / im.height)
+    lg.fillStyle = '#10161c'; lg.fillRect(wl, wt, ww, wh)
+    lg.drawImage(im, wl + (ww - im.width * s) * (d.art.fx / 100), wt + (wh - im.height * s) * (d.art.fy / 100), im.width * s, im.height * s)
+  } else { const gr = lg.createLinearGradient(0, wt, 0, wt + wh); gr.addColorStop(0, '#1c2733'); gr.addColorStop(1, '#0d1218'); lg.fillStyle = gr; lg.fillRect(wl, wt, ww, wh) }
+  lg.restore()
+  if (maskE && maskE.ok) { lg.globalCompositeOperation = 'destination-in'; lg.drawImage(maskE.img, 0, 0, layer.width, layer.height); lg.globalCompositeOperation = 'source-over' }
+  g.drawImage(layer, fx0, 0)
+  if (frameE.ok) g.drawImage(frameE.img, fx0, 0, fw0, fh)
+  // HPバー(フォロワー): 枠の下
+  if (d.follower) {
+    const x = U * 0.07, w = U * 0.86, y = fh + U * 0.024, h = U * 0.048
+    g.fillStyle = '#1b3a43'; g.beginPath(); g.roundRect(x, y, w, h, U * 0.02); g.fill()
+    g.save(); g.beginPath(); g.roundRect(x, y, w, h, U * 0.02); g.clip(); g.fillStyle = d.barColor; g.fillRect(x, y, w * Math.max(0, Math.min(1, d.ratio)), h); g.restore()
+  }
+  // 名前の帯(アミュレット・イラストがないとき)
+  if (d.amulet || !d.art) {
+    const [bl, bt, bw, bh] = d.ban.map((v, i) => (parseFloat(v) / 100) * (i % 2 ? fh : fw0))
+    const x = fx0 + bl, y = bt
+    if (d.amulet) { g.fillStyle = 'rgba(8,12,20,0.62)'; g.beginPath(); g.roundRect(x, y, bw, bh, 3); g.fill() }
+    else { const gr = g.createLinearGradient(x, 0, x + bw, 0); gr.addColorStop(0, 'rgba(8,12,20,0)'); gr.addColorStop(0.18, 'rgba(8,12,20,0.62)'); gr.addColorStop(0.82, 'rgba(8,12,20,0.62)'); gr.addColorStop(1, 'rgba(8,12,20,0)'); g.fillStyle = gr; g.fillRect(x, y, bw, bh) }
+    let fs = U * 0.087; g.font = `700 ${fs}px sans-serif`
+    while (g.measureText(d.name).width > bw * 0.96 && fs > 8) { fs -= 1; g.font = `700 ${fs}px sans-serif` }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#000'; g.shadowBlur = 4; g.fillStyle = '#f6ecec'; g.fillText(d.name, x + bw / 2, y + bh / 2); g.shadowBlur = 0
+  }
+  // 数字(攻撃・体力・速度)
+  if (!d.amulet) {
+    const put = (txt, px, py, color) => {
+      g.font = `800 ${U * 0.095}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'
+      g.lineWidth = U * 0.02; g.strokeStyle = 'rgba(0,0,0,0.9)'; g.lineJoin = 'round'
+      const x = fx0 + (px / 100) * fw0, y = (py / 100) * fh
+      g.strokeText(String(txt), x, y); g.fillStyle = color; g.fillText(String(txt), x, y)
+    }
+    put(d.atk, d.atkP[0], d.atkP[1], d.atkUp ? '#4ee08a' : '#fff')
+    put(d.hp, d.hpP[0], d.hpP[1], d.hpColor)
+    if (d.follower) {
+      const cx = fx0 + (d.cir[0] / 100) * fw0, cy = (d.cir[1] / 100) * fh, r = fw0 * 0.085
+      g.fillStyle = 'rgba(10,14,24,0.8)'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill(); g.strokeStyle = 'rgba(231,200,120,0.9)'; g.lineWidth = 2; g.stroke()
+      g.font = `800 ${U * 0.078}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(String(d.spd), cx, cy)
+    }
+  }
+  return need
 }
 
 export async function createBoard3D(canvas) {
@@ -63,7 +133,7 @@ export async function createBoard3D(canvas) {
   }))
   const fadeTex = keep(canvasTex(256, (g, S) => { const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#fff'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, S, S) }))
   const table = new THREE.Mesh(keep(new THREE.PlaneGeometry(52, 17)), keep(new THREE.MeshStandardMaterial({ map: tableTex, alphaMap: fadeTex, transparent: true, roughness: 0.9, metalness: 0.05 })))
-  table.rotation.x = -Math.PI / 2; scene.add(table)
+  table.rotation.x = -Math.PI / 2; table.renderOrder = -10; scene.add(table) // 卓は、いちばん先に描く(あとから描いたカードの板を、上書きしない)
 
   // ---- 魔法陣(卓の上に薄く。ゆっくり回る) ----
   const ringTex = keep(canvasTex(1024, (g, S) => {
@@ -149,6 +219,51 @@ export async function createBoard3D(canvas) {
     slotMeshes.forEach((row, i) => row.forEach((m, j) => { m.material = (i < 2 ? slotEnemy : slotPlayer); m.visible = true }))
   }
 
+
+  // ---- 各段は、盤面に立つ1枚の傾いた板(足元を軸に、上を奥へ倒す)。カードの板は、その上の5つの場所に立つ ----
+  let leanDeg = 76
+  const rowGroups = ROW_Z.map(() => { const g = new THREE.Group(); scene.add(g); return g })
+  const footZ = (i) => ROW_Z[i] + cardH / 2 - 0.05
+  const placeRows = () => rowGroups.forEach((g, i) => { g.position.set(0, 0.08, footZ(i)); g.rotation.x = -(leanDeg * Math.PI) / 180 })
+  const stripW = () => COLS * pitchX - (pitchX - 1)
+  const toScreen = (i, x, u) => { // 段の板の上の点(x: 横の位置[カード幅=1]、u: 足元からの高さ[板に沿って])→ 画面の座標
+    const a = (leanDeg * Math.PI) / 180
+    return P(x, 0.08 + u * Math.cos(a), footZ(i) - u * Math.sin(a))
+  }
+  function rowQuad(i) { // 段の板の四隅(左下・右下・右上・左上)を、画面の座標で
+    const hw = stripW() / 2
+    return [toScreen(i, -hw, 0), toScreen(i, hw, 0), toScreen(i, hw, cardH), toScreen(i, -hw, cardH)]
+  }
+  const cardMeshes = new Map() // key → { mesh, tex, canvas, desc }
+  const cardGeo = keep(new THREE.PlaneGeometry(1, CARD_ASPECT))
+  function syncCards(list) {
+    placeRows()
+    const seen = new Set()
+    for (const c of list) {
+      const d = cardOf(c.uid); if (!d) continue
+      seen.add(c.uid)
+      let e = cardMeshes.get(c.uid)
+      if (!e) {
+        const cv = document.createElement('canvas'); cv.width = TEX_W; cv.height = Math.round(TEX_W * CARD_ASPECT)
+        const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.01, depthWrite: false })
+        const mesh = new THREE.Mesh(cardGeo, mat); mesh.renderOrder = 10
+        e = { mesh, tex, cv, mat, desc: null, row: -1 }; cardMeshes.set(c.uid, e)
+      }
+      if (e.row !== c.row) { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); rowGroups[c.row].add(e.mesh); e.row = c.row }
+      const sc = cardH / CARD_ASPECT // カードの縦横比が違う段は、縦に伸ばす
+      e.mesh.scale.set(1, sc, 1)
+      e.mesh.position.set(c.col * pitchX + 0.5 - stripW() / 2, cardH / 2, 0)
+      if (e.desc !== d) {
+        e.desc = d
+        const redraw = () => { const need = drawCard(e.cv.getContext('2d'), JSON.parse(d)); e.tex.needsUpdate = true; return need }
+        const need = redraw()
+        need.forEach((n) => { if (!n.ok) n.subs.add(() => { if (e.desc === d) redraw() }) })
+      }
+    }
+    for (const [k, e] of cardMeshes) if (!seen.has(k)) { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); e.tex.dispose(); e.mat.dispose(); cardMeshes.delete(k) }
+  }
+
   const tick = (now) => {
     if (!alive) return
     raf = requestAnimationFrame(tick)
@@ -163,7 +278,7 @@ export async function createBoard3D(canvas) {
   raf = requestAnimationFrame(tick)
 
   return {
-    layout, setOccupancy,
-    dispose() { alive = false; cancelAnimationFrame(raf); disposables.forEach((d) => d.dispose && d.dispose()); renderer.dispose() },
+    layout, setOccupancy, syncCards, rowQuad, setLean(v) { leanDeg = v },
+    dispose() { alive = false; for (const e of cardMeshes.values()) { e.tex.dispose(); e.mat.dispose() }; cancelAnimationFrame(raf); disposables.forEach((d) => d.dispose && d.dispose()); renderer.dispose() },
   }
 }
