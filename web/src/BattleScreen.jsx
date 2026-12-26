@@ -175,16 +175,20 @@ export function ActionBar({ state, big = false, avFx = null }) {
         ref={ghost ? undefined : (n) => { nodes.current[key] = n }}
         style={{
           ...(ghost ? { position: 'absolute', left: ghost.left, top: 6, zIndex: 1, pointerEvents: 'none', animation: 'feel-bar-out 0.4s ease-in forwards' } : null),
-          flex: '0 0 auto', width: i === 0 ? W + (big ? 20 : 12) : W, height: H, boxSizing: 'border-box', padding: '3px 4px',
-          borderRadius: 6, fontSize: F, lineHeight: 1.25, overflow: 'hidden', position: ghost ? 'absolute' : 'relative',
-          color: it.accel ? TEAM_COLOR[it.unit.team] : it.unit.team === ME ? C.onAccent : '#fff',
-          background: it.accel ? C.card : TEAM_COLOR[it.unit.team],
-          border: i === 0 ? `2px solid ${C.active}` : it.accel ? `2px dashed ${TEAM_COLOR[it.unit.team]}` : '2px solid transparent',
-          fontWeight: i === 0 ? 700 : 400, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical',
+          flex: '0 0 auto', width: i === 0 ? W + (big ? 20 : 12) : W, height: H, boxSizing: 'border-box', padding: '4px 6px 7px',
+          borderRadius: 7, fontSize: F, lineHeight: 1.25, overflow: 'hidden', position: ghost ? 'absolute' : 'relative',
+          color: '#eef2f8', textShadow: '0 1px 2px rgba(0,0,0,0.7)', letterSpacing: '0.02em',
+          // 盤面と同じ、暗い石のような面。チームの色は、下の光の線と、うっすらとした縁だけに使う(塗りつぶさない)
+          background: it.accel ? `linear-gradient(180deg, ${alpha(TEAM_COLOR[it.unit.team], 14)}, rgba(10,14,20,0.82))` : `linear-gradient(180deg, ${alpha(TEAM_COLOR[it.unit.team], 26)} 0%, rgba(20,27,38,0.94) 62%, rgba(11,15,22,0.96) 100%)`,
+          border: `1px ${it.accel ? 'dashed' : 'solid'} ${alpha(TEAM_COLOR[it.unit.team], i === 0 ? 90 : 42)}`,
+          boxShadow: i === 0
+            ? `0 0 0 1px ${alpha(C.active, 85)}, 0 0 14px 1px ${alpha(C.active, 38)}, inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -3px 0 ${TEAM_COLOR[it.unit.team]}`
+            : `inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -3px 0 ${alpha(TEAM_COLOR[it.unit.team], it.accel ? 55 : 100)}, 0 2px 6px rgba(0,0,0,0.45)`,
+          fontWeight: i === 0 ? 700 : 500, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical',
         }}
       >
         {it.accel ? '⚡' : ''}{it.unit.team === ME ? '' : '敵 '}{it.unit.name}
-        <span data-testid="av-value" style={{ position: 'absolute', right: 3, bottom: 1, fontSize: big ? 11 : 9, fontWeight: 700, lineHeight: 1, padding: '1px 3px', borderRadius: 4, background: 'rgba(0,0,0,0.45)', color: '#fff' }}>{ghost ? Math.round(it.time) : <AnimNum value={Math.round(it.time)} />}</span>
+        <span data-testid="av-value" style={{ position: 'absolute', right: 3, bottom: 1, fontSize: big ? 11 : 9, fontWeight: 700, lineHeight: 1, padding: '1px 4px', borderRadius: 3, background: 'rgba(6,9,14,0.7)', border: `1px solid ${alpha(C.active, 45)}`, color: '#ffe3a1', textShadow: 'none' }}>{ghost ? Math.round(it.time) : <AnimNum value={Math.round(it.time)} />}</span>
         {!ghost && avFx && avFx[it.unit.uid] && !it.accel && (
           // 行動順アップ(▲ 緑)/ダウン(▼ 青): その枠が光って、矢印が動く
           <span key={`${avFx[it.unit.uid].dir}-${avFx.tick}`} aria-hidden="true" data-testid={`fx-av-${avFx[it.unit.uid].dir}`} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', borderRadius: 4, willChange: 'opacity', ...(avFx[it.unit.uid].dir === 'up' ? { boxShadow: 'inset 0 0 0 2px rgba(80,240,210,1)', background: 'rgba(40,200,180,0.4)' } : { boxShadow: 'inset 0 0 0 2px rgba(122,150,255,1)', background: 'rgba(60,80,200,0.45)' }), animation: `${avFx[it.unit.uid].dir === 'up' ? 'feel-av-up' : 'feel-av-down'} 1s ease-out both` }}>
@@ -204,7 +208,7 @@ export function ActionBar({ state, big = false, avFx = null }) {
         data-testid="av-round-now"
         style={{
           flex: '0 0 auto', width: big ? 36 : 30, display: 'flex', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch',
-          fontSize: big ? 12 : 11, fontWeight: 800, color: C.ink, background: C.softWarn, borderRadius: 6, marginRight: 4,
+          fontSize: big ? 12 : 11, fontWeight: 800, color: '#ffe9b8', letterSpacing: '0.06em', background: `linear-gradient(180deg, ${alpha(C.active, 34)}, rgba(24,18,8,0.92))`, border: `1px solid ${alpha(C.active, 70)}`, boxShadow: `0 0 10px ${alpha(C.active, 28)}, inset 0 1px 0 rgba(255,255,255,0.18)`, borderRadius: 7, marginRight: 4,
         }}
       >
         R{state.round}
@@ -216,7 +220,7 @@ export function ActionBar({ state, big = false, avFx = null }) {
             key={`r${it.round}`}
             style={{
               flex: '0 0 auto', width: big ? 36 : 30, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: big ? 11 : 10, color: C.mute, borderLeft: `2px dashed ${C.line}`, borderRight: `2px dashed ${C.line}`,
+              fontSize: big ? 11 : 10, color: alpha(C.active, 70), letterSpacing: '0.06em', fontWeight: 700, background: `linear-gradient(90deg, transparent, ${alpha(C.active, 12)} 50%, transparent)`, borderLeft: `1px solid ${alpha(C.active, 35)}`, borderRight: `1px solid ${alpha(C.active, 35)}`,
             }}
           >
             R{it.round}
@@ -226,8 +230,8 @@ export function ActionBar({ state, big = false, avFx = null }) {
             key={`crest-${it.crest.name}-${i}`}
             title={`クレスト【${it.crest.name}】のカウントダウン(持ち主の速度で進む)`}
             style={{
-              flex: '0 0 auto', width: W, height: H, boxSizing: 'border-box', padding: '3px 4px', borderRadius: 6, fontSize: big ? 11 : 9, lineHeight: 1.25,
-              overflow: 'hidden', background: '#2a2350', color: '#c9b8ff', border: `2px dotted ${TEAM_COLOR[it.crestTeam]}`,
+              flex: '0 0 auto', width: W, height: H, boxSizing: 'border-box', padding: '4px 6px', borderRadius: 7, fontSize: big ? 11 : 9, lineHeight: 1.25,
+              overflow: 'hidden', background: 'linear-gradient(180deg, rgba(60,48,120,0.55), rgba(14,12,32,0.95))', color: '#d8ccff', textShadow: '0 1px 2px rgba(0,0,0,0.7)', border: `1px dotted ${alpha(TEAM_COLOR[it.crestTeam], 70)}`, boxShadow: `inset 0 -3px 0 ${alpha(TEAM_COLOR[it.crestTeam], 70)}, 0 2px 6px rgba(0,0,0,0.45)`,
             }}
           >
             CD{it.left} {it.crest.name}
@@ -237,8 +241,8 @@ export function ActionBar({ state, big = false, avFx = null }) {
             key={`fate${it.fate}`}
             title={it.kind === 'victory' ? '勝利ユニット: このターンを迎えるとそのプレイヤーはバトルに勝利する' : '死神ユニット: このターンを迎えるとそのプレイヤーはバトルに敗北する'}
             style={{
-              flex: '0 0 auto', width: W, height: H, boxSizing: 'border-box', padding: '3px 4px', borderRadius: 6, fontSize: big ? 11 : 9, lineHeight: 1.25, fontWeight: 700,
-              overflow: 'hidden', background: it.kind === 'victory' ? '#3a2f08' : '#1b1424', color: it.kind === 'victory' ? '#ffd24a' : '#d7c2ff', border: `2px solid ${TEAM_COLOR[it.fate]}`,
+              flex: '0 0 auto', width: W, height: H, boxSizing: 'border-box', padding: '4px 6px', borderRadius: 7, fontSize: big ? 11 : 9, lineHeight: 1.25, fontWeight: 700,
+              overflow: 'hidden', background: it.kind === 'victory' ? 'linear-gradient(180deg, rgba(120,92,20,0.6), rgba(24,18,6,0.95))' : 'linear-gradient(180deg, rgba(70,40,110,0.55), rgba(14,9,22,0.95))', color: it.kind === 'victory' ? '#ffd24a' : '#d7c2ff', textShadow: '0 1px 2px rgba(0,0,0,0.7)', border: `1px solid ${alpha(TEAM_COLOR[it.fate], 80)}`, boxShadow: `inset 0 -3px 0 ${TEAM_COLOR[it.fate]}, 0 2px 6px rgba(0,0,0,0.45)`,
             }}
           >
             {it.kind === 'victory' ? '勝利' : '死神'}
@@ -248,8 +252,8 @@ export function ActionBar({ state, big = false, avFx = null }) {
             key={`sys${it.sys}-${i}`}
             title="コンボリセット(システムターン): 味方のコンボ数が0に戻ります"
             style={{
-              flex: '0 0 auto', width: W, height: H, boxSizing: 'border-box', padding: '3px 4px', borderRadius: 6, fontSize: big ? 11 : 9, lineHeight: 1.25,
-              overflow: 'hidden', background: C.softWarn, color: C.active, border: `2px dotted ${TEAM_COLOR[it.sys]}`,
+              flex: '0 0 auto', width: W, height: H, boxSizing: 'border-box', padding: '4px 6px', borderRadius: 7, fontSize: big ? 11 : 9, lineHeight: 1.25,
+              overflow: 'hidden', background: 'linear-gradient(180deg, rgba(90,70,24,0.5), rgba(20,15,6,0.95))', color: C.active, textShadow: '0 1px 2px rgba(0,0,0,0.7)', border: `1px dotted ${alpha(TEAM_COLOR[it.sys], 70)}`, boxShadow: `inset 0 -3px 0 ${alpha(TEAM_COLOR[it.sys], 70)}, 0 2px 6px rgba(0,0,0,0.45)`,
             }}
           >
             コンボリセット
