@@ -601,7 +601,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
   }
   const FR = unit.isAmulet ? { img: 'amulet', win: ['8.2%', '8.6%', '83.7%', '82.3%'], cir: [0, 0], ban: ['14%', '76%', '72%', '9%'], atk: [0, 0], hp: [0, 0] } : (() => { const f = FOLLOWER_FRAMES[unit.evolved ? 'evo' : 'pre']; return { ...f, win: f.win.map((v) => v + '%'), cir: [f.win[0] + 7, f.win[1] + 7], ban: [(f.win[0] + 2) + '%', (f.atk[1] - 25) + '%', (f.win[2] - 4) + '%', '7%'], follower: true } })()
   const fw = FR.win.map(parseFloat) // 枠の絵の窓(左・上・幅・高さ、カードに対する%)。盤面の演出(オーラ・潜伏)は、この窓に合わせる(元動画: 窓いっぱいに、少しはみ出す)
-  const auraBox = framedMode ? { left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, height: `${fw[3] * 1.12}%`, width: `${fw[2] * 1.2}%` } : { left: '50%', top: '50%', height: '108%' }
+  const auraBox = framedMode ? { left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, height: `${fw[3] * 1.33}%`, width: `${fw[2] * 0.8}%` } : { left: '50%', top: '50%', height: '130%' }
   if (unit.alive) lastHp.current = unit.hp
   const vanishing = !!(fx && fx.die === 'vanish')
   const hpShown = vanishing && !unit.alive ? lastHp.current : unit.hp
@@ -785,29 +785,29 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       )}
       {unit.alive && ((unit.keywords || []).includes('aura') || (unit.keywords || []).includes('earthSign') || (unit.keywords || []).includes('evidence')) && ( // 【土の印】【証拠】は、オーラと同じ効果(相手の能力で選ばれない)を持つので、オーラのエフェクトも出る
         // 【オーラ】の盤面エフェクト: 7枚の淡い緑のひし形(1-2-1-2-1の並び)が、上から順に、グラデーションのようにフェードイン → フェードアウトを繰り返す
-        <span aria-hidden="true" data-testid="fx-aura-idle" style={{ position: 'absolute', ...auraBox, ...(framedMode ? {} : { aspectRatio: '0.84' }), transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 4 }}>
+        <span aria-hidden="true" data-testid="fx-aura-idle" style={{ position: 'absolute', ...auraBox, ...(framedMode ? {} : { aspectRatio: '0.5' }), transform: 'translate(-50%, -50%)', pointerEvents: 'none', zIndex: 4 }}>
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}>
             {/* 元動画: すりガラスのようなひし形。内側は白っぽく光り(中央のひし形は、とくに明るい)、縁は左上が白く・右下が緑に沈む。ひし形のすき間は、暗い筋(×の線)になる */}
             <defs>
               <linearGradient id="au-fill" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="rgba(238,255,242,0.62)" /><stop offset="0.5" stopColor="rgba(176,236,190,0.40)" /><stop offset="1" stopColor="rgba(124,208,152,0.40)" />
+                <stop offset="0" stopColor="rgba(200,255,228,0.66)" /><stop offset="0.5" stopColor="rgba(140,240,205,0.54)" /><stop offset="1" stopColor="rgba(120,228,186,0.54)" />
               </linearGradient>
               <radialGradient id="au-core" cx="0.5" cy="0.5" r="0.5">
                 <stop offset="0" stopColor="rgba(255,255,236,0.85)" /><stop offset="0.55" stopColor="rgba(235,255,214,0.35)" /><stop offset="1" stopColor="rgba(220,255,210,0)" />
               </radialGradient>
               <linearGradient id="au-edge" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="rgba(255,255,255,0.98)" /><stop offset="0.5" stopColor="rgba(216,250,222,0.78)" /><stop offset="1" stopColor="rgba(150,214,172,0.6)" />
+                <stop offset="0" stopColor="rgba(236,255,244,0.95)" /><stop offset="1" stopColor="rgba(200,246,216,0.8)" />
               </linearGradient>
             </defs>
-            {[[50, 12], [29, 29], [71, 29], [50, 46], [29, 63], [71, 63], [50, 80]].map(([cx, cy], n) => {
-              const dia = (k) => `M${cx} ${cy - 15.5 * k} L${cx + 19.5 * k} ${cy} L${cx} ${cy + 15.5 * k} L${cx - 19.5 * k} ${cy} Z`
+            {[[50, 16.67], [25, 33.33], [75, 33.33], [50, 50], [25, 66.67], [75, 66.67], [50, 83.33]].map(([cx, cy], n) => {
+              // 元動画: 正方形を45度まわしたものではなく、縦長のひし形(幅:高さ = 3:4)。7つが、辺でぴったり並ぶ(上・左右・中央・左右・下)。全体は、窓の幅の約0.8倍・高さの約1.33倍
+              const dia = (k) => `M${cx} ${cy - 16.67 * k} L${cx + 25 * k} ${cy} L${cx} ${cy + 16.67 * k} L${cx - 25 * k} ${cy} Z`
               return (
                 <g key={n} style={{ animation: `feel-aura-idle 2.6s ease-in-out ${[0, 0.14, 0.14, 0.28, 0.42, 0.42, 0.56][n]}s infinite both` }}>
-                  <path d={dia(1.04)} fill="none" stroke="rgba(8,12,24,0.55)" strokeWidth="4.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-                  <path d={dia(1)} fill="url(#au-fill)" />
-                  {n === 3 && <path d={dia(0.92)} fill="url(#au-core)" />}
-                  <path d={dia(0.86)} fill="none" stroke="rgba(255,255,255,0.32)" strokeWidth="0.8" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-                  <path d={dia(1)} fill="none" stroke="url(#au-edge)" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke" style={{ filter: 'drop-shadow(0 0 2px rgba(200,255,205,0.65))' }} />
+                  <path d={dia(1)} fill="none" stroke="rgba(10,14,40,0.78)" strokeWidth="3.4" strokeLinejoin="miter" vectorEffect="non-scaling-stroke" />
+                  <path d={dia(0.95)} fill="url(#au-fill)" />
+                  {n === 3 && <path d={dia(0.9)} fill="url(#au-core)" />}
+                  <path d={dia(0.95)} fill="none" stroke="url(#au-edge)" strokeWidth="2" strokeLinejoin="miter" vectorEffect="non-scaling-stroke" />
                 </g>
               )
             })}
