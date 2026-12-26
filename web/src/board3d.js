@@ -44,6 +44,9 @@ function loadImg(src) {
 }
 const CARD_ASPECT = 1.19 // カードの縦/横
 const TEX_W = 512
+const THICK = 0.09 // カードの厚み(カードの幅=1のとき)
+const THICK_N = 20 // 厚みを作る層の数
+const THICK_DOWN = 0.06 // 厚みの縁が、カードの下の辺に見えるように、層を少し下へずらす(上から見下ろす角度で、板の厚みが見える)
 function drawCard(g, d) {
   const U = TEX_W, H = Math.round(U * CARD_ASPECT)
   g.clearRect(0, 0, U, H)
@@ -247,13 +250,21 @@ export async function createBoard3D(canvas) {
         const cv = document.createElement('canvas'); cv.width = TEX_W; cv.height = Math.round(TEX_W * CARD_ASPECT)
         const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter
         const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.01, depthWrite: false })
-        const mesh = new THREE.Mesh(cardGeo, mat); mesh.renderOrder = 10
-        e = { mesh, tex, cv, mat, desc: null, row: -1 }; cardMeshes.set(c.uid, e)
+        const mesh = new THREE.Group(); mesh.renderOrder = 10
+        const front = new THREE.Mesh(cardGeo, mat); front.renderOrder = 10; mesh.add(front)
+        // 厚み: 絵の輪郭(アルファ)に沿った薄い層を、後ろへ何枚も重ねる。手前ほど明るい金属、奥ほど暗い
+        const slices = []
+        for (let k = 1; k <= THICK_N; k++) {
+          const t = k / THICK_N
+          const sm = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, color: new THREE.Color().setHSL(0.11, 0.18, 0.46 - 0.3 * t) })
+          const sl = new THREE.Mesh(cardGeo, sm); sl.position.set(0, -THICK_DOWN * t, -THICK * t); sl.renderOrder = 9; mesh.add(sl); slices.push(sm)
+        }
+        e = { mesh, tex, cv, mat, slices, desc: null, row: -1 }; cardMeshes.set(c.uid, e)
       }
       if (e.row !== c.row) { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); rowGroups[c.row].add(e.mesh); e.row = c.row }
       const sc = cardH / CARD_ASPECT // カードの縦横比が違う段は、縦に伸ばす
       e.mesh.scale.set(1, sc, 1)
-      e.mesh.position.set(c.col * pitchX + 0.5 - stripW() / 2, cardH / 2, 0)
+      e.mesh.position.set(c.col * pitchX + 0.5 - stripW() / 2, cardH / 2, THICK + 0.01)
       if (e.desc !== d) {
         e.desc = d
         const redraw = () => { const need = drawCard(e.cv.getContext('2d'), JSON.parse(d)); e.tex.needsUpdate = true; return need }
@@ -261,7 +272,7 @@ export async function createBoard3D(canvas) {
         need.forEach((n) => { if (!n.ok) n.subs.add(() => { if (e.desc === d) redraw() }) })
       }
     }
-    for (const [k, e] of cardMeshes) if (!seen.has(k)) { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); e.tex.dispose(); e.mat.dispose(); cardMeshes.delete(k) }
+    for (const [k, e] of cardMeshes) if (!seen.has(k)) { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); e.tex.dispose(); e.mat.dispose(); e.slices.forEach((m) => m.dispose()); cardMeshes.delete(k) }
   }
 
   const tick = (now) => {
@@ -279,6 +290,6 @@ export async function createBoard3D(canvas) {
 
   return {
     layout, setOccupancy, syncCards, rowQuad, setLean(v) { leanDeg = v },
-    dispose() { alive = false; for (const e of cardMeshes.values()) { e.tex.dispose(); e.mat.dispose() }; cancelAnimationFrame(raf); disposables.forEach((d) => d.dispose && d.dispose()); renderer.dispose() },
+    dispose() { alive = false; for (const e of cardMeshes.values()) { e.tex.dispose(); e.mat.dispose(); e.slices.forEach((m) => m.dispose()) }; cancelAnimationFrame(raf); disposables.forEach((d) => d.dispose && d.dispose()); renderer.dispose() },
   }
 }
