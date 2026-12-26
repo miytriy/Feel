@@ -30,6 +30,8 @@ function Board3DInner({ counts }) {
       const b = st.current.b; const els = rows(); if (!b || els.some((e) => !e)) return
       els.forEach((e) => { e.style.transform = ''; e.style.zIndex = '' })
       const hr = host.getBoundingClientRect()
+      const vw = Math.max(hr.width, document.documentElement.clientWidth); const offX = hr.left // 盤面は、画面の左右いっぱいに広げて描く(黒い帯を出さない)。canvas は画面の幅、カードは今までどおり中央の列
+      const vh = Math.max(hr.height, window.innerHeight); const offY = hr.top; cv.style.left = '0px'; cv.style.top = '0px' // 親のはみ出しで切られないよう、画面に固定して置く
       const nat = els.map((e) => {
         const r = e.getBoundingClientRect(); const g = e.querySelector('[data-row-grid]')
         let col = 0, gap = 0, stripW = r.width, packed = false
@@ -45,7 +47,7 @@ function Board3DInner({ counts }) {
       nat.forEach((n) => { n.fh = fhRef })
       const L = Math.min(...nat.map((n) => n.left)), T = Math.min(...nat.map((n) => n.top))
       const R = Math.max(...nat.map((n) => n.left + n.w)), B = Math.max(...nat.map((n) => n.top + n.fh))
-      const out = b.layout({ W: hr.width, H: hr.height, box: { x: L, y: T, w: R - L, h: B - T }, pitchX: 1 + ref.gap / cw, cardH, slotW: ref.packed ? 0.8 : 0.97 })
+      const out = b.layout({ W: vw, H: vh, box: { x: L + offX, y: T + offY, w: R - L, h: B - T }, pitchX: 1 + ref.gap / cw, cardH, slotW: ref.packed ? 0.8 : 0.97 })
       els.forEach((e, i) => {
         const n = nat[i]; const q = out[i]; const s = q.ppu / cw
         const stripW = n.stripW // 5枠ぶんの幅
@@ -53,7 +55,7 @@ function Board3DInner({ counts }) {
         e.style.transformOrigin = `${stripW / 2}px ${n.fh / 2}px`
         // 盤面に立たせる: 枠の足元を軸に、上を奥へ少し倒す(遠近つき)。演出・操作は同じ要素の中なので、いっしょに傾く
         const stand = `translateY(${n.fh / 2}px) perspective(${n.fh * STAND_PERSP}px) rotateX(${STAND_DEG}deg) translateY(${-n.fh / 2}px)`
-        e.style.transform = `translate(${q.cx - stripCx}px, ${q.cy - (n.top + n.fh / 2)}px) scale(${s}) ${stand}`
+        e.style.transform = `translate(${q.cx - offX - stripCx}px, ${q.cy - offY - (n.top + n.fh / 2)}px) scale(${s}) ${stand}`
         e.style.zIndex = String(i + 1); e.style.position = 'relative'
       })
     }
@@ -67,12 +69,12 @@ function Board3DInner({ counts }) {
         b.setOccupancy(counts)
         apply()
         ro = new ResizeObserver(() => apply()); ro.observe(host); rows().forEach((e) => e && ro.observe(e))
-        window.addEventListener('resize', apply)
+        window.addEventListener('resize', apply); window.addEventListener('scroll', apply, true)
         cv.style.opacity = '1'
       } catch (e) { /* WebGLが使えなければ、今までの平らな盤面のまま */ }
     })()
     return () => {
-      dead = true; if (ro) ro.disconnect(); window.removeEventListener('resize', apply)
+      dead = true; if (ro) ro.disconnect(); window.removeEventListener('resize', apply); window.removeEventListener('scroll', apply, true)
       rows().forEach((e) => { if (e) { e.style.transform = ''; e.style.zIndex = ''; e.style.position = '' } })
       if (st.current.b) { st.current.b.dispose(); st.current.b = null }
     }
@@ -84,5 +86,5 @@ function Board3DInner({ counts }) {
     b.setOccupancy(counts); if (st.current.apply) st.current.apply()
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <canvas ref={cvRef} aria-hidden="true" data-testid="board3d" style={{ position: 'absolute', left: 0, top: 0, pointerEvents: 'none', zIndex: -1, opacity: 0, transition: 'opacity 0.4s', WebkitMaskImage: 'radial-gradient(ellipse 62% 66% at 50% 50%, #000 62%, transparent 100%)', maskImage: 'radial-gradient(ellipse 62% 66% at 50% 50%, #000 62%, transparent 100%)' }} />
+  return <canvas ref={cvRef} aria-hidden="true" data-testid="board3d" style={{ position: 'fixed', left: 0, top: 0, pointerEvents: 'none', zIndex: -1, opacity: 0, transition: 'opacity 0.4s', WebkitMaskImage: 'radial-gradient(ellipse 85% 85% at 50% 50%, #000 72%, transparent 100%)', maskImage: 'radial-gradient(ellipse 85% 85% at 50% 50%, #000 72%, transparent 100%)' }} />
 }

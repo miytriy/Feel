@@ -62,7 +62,7 @@ export async function createBoard3D(canvas) {
     for (let i = 0; i < 40; i++) { const x = Math.random() * S, y = Math.random() * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 160, y + (Math.random() - 0.5) * 160); g.stroke() }
   }))
   const fadeTex = keep(canvasTex(256, (g, S) => { const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#fff'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, S, S) }))
-  const table = new THREE.Mesh(keep(new THREE.PlaneGeometry(26, 17)), keep(new THREE.MeshStandardMaterial({ map: tableTex, alphaMap: fadeTex, transparent: true, roughness: 0.9, metalness: 0.05 })))
+  const table = new THREE.Mesh(keep(new THREE.PlaneGeometry(52, 17)), keep(new THREE.MeshStandardMaterial({ map: tableTex, alphaMap: fadeTex, transparent: true, roughness: 0.9, metalness: 0.05 })))
   table.rotation.x = -Math.PI / 2; scene.add(table)
 
   // ---- 魔法陣(卓の上に薄く。ゆっくり回る) ----

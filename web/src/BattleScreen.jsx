@@ -202,7 +202,7 @@ export function ActionBar({ state, big = false, avFx = null }) {
       </div>
   )
   return (
-    <div className="no-sb" style={{ display: 'flex', gap: big ? 6 : 4, overflowX: 'auto', overflowY: 'hidden', padding: '6px 2px', alignItems: 'stretch', position: 'relative' }}>
+    <div className="no-sb" style={{ display: 'flex', gap: big ? 6 : 4, overflowX: 'auto', overflowY: 'hidden', padding: '6px 2px', alignItems: 'stretch', position: 'relative', zIndex: 3 }}>
       {/* いまのラウンド: 左端に、ずっと残す(これから先のラウンドの区切りは、下の R○ で並ぶ) */}
       <div
         data-testid="av-round-now"

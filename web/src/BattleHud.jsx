@@ -31,7 +31,7 @@ const CSS = `
 @keyframes bh-rise { from { opacity: 0; transform: translateY(26px); } to { opacity: 1; transform: none; } }
 @keyframes bh-pulse { 0%, 100% { box-shadow: 0 0 0 2px var(--tc), 0 0 6px var(--tc); } 50% { box-shadow: 0 0 0 2px var(--tc), 0 0 16px var(--tc); } }
 
-.bh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: relative; z-index: 3; } /* 画面いっぱいに広げた3D盤面より手前に出す */
 .bh-leave { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 36px; padding: 0; line-height: 1; font-size: 20px; border: 0; background: #f2f2f3; color: #1c1c1f; font-family: ${FONT}; font-weight: 700; cursor: pointer; min-height: 0; transition: background 0.15s; }
 .bh-leave:hover, .bh-leave:focus-visible { background: ${C.player}; outline: none; }
 .bh-icon { width: 36px; height: 36px; display: grid; place-items: center; border: 0; background: rgba(255,255,255,0.12); color: #fff; font-size: 22px; cursor: pointer; padding: 0; min-height: 0; transition: background 0.15s, color 0.15s; }
