@@ -659,6 +659,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       data-selected={selected ? '1' : undefined}
       tabIndex={unit.alive ? 0 : undefined}
       role="button"
+      data-frame3d={framedMode ? '1' : undefined}
       aria-label={unit.name}
       onClick={onClick}
       onFocus={onFocusCard}
@@ -1392,7 +1393,7 @@ function Row({ title, color, children, big = false, extra = null, tight = false 
   return (
     <div style={{ marginTop: big ? 0 : tight ? 4 : 10 }}>
       {(title || extra) && <div style={{ fontSize: big ? 13 : 11, color, fontWeight: 700, marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>{title}{extra}</div>}
-      {packed ? <div style={{ containerType: 'inline-size' }}><div data-row-grid="1" style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div></div> : <div style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div>}
+      {packed ? <div style={{ containerType: 'inline-size' }}><div data-row-grid="packed" style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div></div> : <div data-row-grid="flat" style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div>}
     </div>
   )
 }

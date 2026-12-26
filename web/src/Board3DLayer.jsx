@@ -2,12 +2,15 @@
 // 4段(data-row3d=0..3)のカードは、3Dのカメラで投影した位置・大きさに、transform だけで置き直す(演出・操作・キーボードは今までどおり)。
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { loadSettings } from './settings.js'
+import { useUnitLook } from './charArt.jsx'
 
 export default function Board3DLayer({ counts }) {
   // 設定の「盤面の表示」(3D / 2D)。変えると、すぐ切り替わる
   const [on, setOn] = useState(() => loadSettings().board3d !== false)
   useEffect(() => { const f = () => setOn(loadSettings().board3d !== false); window.addEventListener('feel-settings', f); window.addEventListener('storage', f); return () => { window.removeEventListener('feel-settings', f); window.removeEventListener('storage', f) } }, [])
-  return on ? <Board3DInner counts={counts} /> : null
+  // 3Dはイラストモードのときだけ(文字モードは平らなまま)
+  const look = useUnitLook()
+  return on && look === 'art' ? <Board3DInner counts={counts} /> : null
 }
 
 function Board3DInner({ counts }) {
@@ -26,19 +29,26 @@ function Board3DInner({ counts }) {
       const hr = host.getBoundingClientRect()
       const nat = els.map((e) => {
         const r = e.getBoundingClientRect(); const g = e.querySelector('[data-row-grid]')
-        const cw = g ? parseFloat(getComputedStyle(g).gridTemplateColumns.split(' ')[0]) || 0 : 0
-        return { cx: r.left - hr.left + r.width / 2, cy: r.top - hr.top + r.height / 2, left: r.left - hr.left, top: r.top - hr.top, w: r.width, h: r.height, cw }
+        let col = 0, gap = 0, stripW = r.width, packed = false
+        if (g) {
+          const cs = getComputedStyle(g); const cols = cs.gridTemplateColumns.split(' ').map(parseFloat).filter((x) => x > 0)
+          col = cols[0] || 0; gap = parseFloat(cs.columnGap) || 0; stripW = cols.reduce((a, b) => a + b, 0) + gap * Math.max(0, cols.length - 1); packed = g.getAttribute('data-row-grid') === 'packed'
+        }
+        const fr = e.querySelector('[data-frame3d]'); const fh = fr ? fr.getBoundingClientRect().height : 0 // 枠の高さ(HPバー等は含めない)
+        return { cx: r.left - hr.left + r.width / 2, cy: r.top - hr.top + r.height / 2, left: r.left - hr.left, top: r.top - hr.top, w: r.width, h: r.height, col, gap, stripW, packed, fh }
       })
-      const cw = nat[3].cw || nat[0].cw; if (!cw) return
+      const ref = nat.find((n) => n.col > 0); if (!ref) return
+      const cw = ref.col; const fhRef = Math.max(0, ...nat.map((n) => n.fh)) || cw * 1.19; const cardH = fhRef / cw
+      nat.forEach((n) => { n.fh = fhRef })
       const L = Math.min(...nat.map((n) => n.left)), T = Math.min(...nat.map((n) => n.top))
-      const R = Math.max(...nat.map((n) => n.left + n.w)), B = Math.max(...nat.map((n) => n.top + n.h))
-      const out = b.layout({ W: hr.width, H: hr.height, box: { x: L, y: T, w: R - L, h: B - T }, pitchX: 1 + 2 / cw })
+      const R = Math.max(...nat.map((n) => n.left + n.w)), B = Math.max(...nat.map((n) => n.top + n.fh))
+      const out = b.layout({ W: hr.width, H: hr.height, box: { x: L, y: T, w: R - L, h: B - T }, pitchX: 1 + ref.gap / cw, cardH, slotW: ref.packed ? 0.8 : 0.97 })
       els.forEach((e, i) => {
         const n = nat[i]; const q = out[i]; const s = q.ppu / cw
-        const stripW = 5 * cw + 8 // 5枠ぶんの幅(左づめ)
+        const stripW = n.stripW // 5枠ぶんの幅
         const stripCx = n.left + stripW / 2
-        e.style.transformOrigin = `${stripW / 2}px ${n.h / 2}px`
-        e.style.transform = `translate(${q.cx - stripCx}px, ${q.cy - n.cy}px) scale(${s})`
+        e.style.transformOrigin = `${stripW / 2}px ${n.fh / 2}px`
+        e.style.transform = `translate(${q.cx - stripCx}px, ${q.cy - (n.top + n.fh / 2)}px) scale(${s})`
         e.style.zIndex = String(i + 1); e.style.position = 'relative'
       })
     }

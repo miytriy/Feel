@@ -10,7 +10,8 @@ const PITCH_Z = 1.34 // 段と段の間(奥行き方向)
 const PITCH_DEG = 50 // 見下ろす角度(水平から)
 const CAM_DIST = 10
 const FOV = 28
-const ROW_Z = [-1.5, -0.5, 0.5, 1.5].map((r) => r * PITCH_Z) // 相手 / 相手の召喚物 / 自分の召喚物 / 自分(手前)
+const ROW_K = [-1.5, -0.5, 0.5, 1.5] // 相手 / 相手の召喚物 / 自分の召喚物 / 自分(手前)
+const ROW_Z = ROW_K.map((r) => r * PITCH_Z) // 段の奥行き位置(カードの縦横比で変わる。layout で更新)
 
 function roundedRect(w, h, r) {
   const s = new THREE.Shape(); const x = -w / 2, y = -h / 2
@@ -83,11 +84,11 @@ export async function createBoard3D(canvas) {
   const slotGeo = keep(new THREE.ShapeGeometry(frameShape(0.80, CARD_H - 0.04, 0.07, 0.02), 8))
   const slotEnemy = keep(new THREE.MeshBasicMaterial({ color: 0xff7a7a, transparent: true, opacity: 0.28, depthWrite: false }))
   const slotPlayer = keep(new THREE.MeshBasicMaterial({ color: 0x7ad2ff, transparent: true, opacity: 0.3, depthWrite: false }))
-  const lanes = new THREE.Group(); scene.add(lanes)
+  const lanes = new THREE.Group(); scene.add(lanes); const laneMeshes = []
   const slotMeshes = []
   ROW_Z.forEach((z, i) => {
     const enemy = i < 2
-    const lane = new THREE.Mesh(laneGeo, enemy ? enemyMat : playerMat); lane.rotation.x = -Math.PI / 2; lane.position.set(0, 0, z); lanes.add(lane)
+    const lane = new THREE.Mesh(laneGeo, enemy ? enemyMat : playerMat); lane.rotation.x = -Math.PI / 2; lane.position.set(0, 0, z); lanes.add(lane); laneMeshes.push(lane)
     const row = []
     for (let j = 0; j < COLS; j++) { const m = new THREE.Mesh(slotGeo, enemy ? slotEnemy : slotPlayer); m.rotation.x = -Math.PI / 2; m.position.set(0, 0.066, z); lanes.add(m); row.push(m) }
     slotMeshes.push(row)
@@ -111,20 +112,28 @@ export async function createBoard3D(canvas) {
   const motes = new THREE.Points(pg, keep(new THREE.PointsMaterial({ size: 0.07, map: dotTex, transparent: true, opacity: 0.5, color: 0xaecbff, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })))
   scene.add(motes)
 
-  let W = 1, H = 1, pitchX = 1.013, raf = 0, last = performance.now(), alive = true
+  let W = 1, H = 1, pitchX = 1.013, cardH = CARD_H, slotW = 0.8, raf = 0, last = performance.now(), alive = true
   const v = new THREE.Vector3()
   const P = (x, y, z) => { v.set(x, y, z).project(camera); return [((v.x + 1) / 2) * W, ((1 - v.y) / 2) * H] }
   const rowRect = (i) => {
-    const z = ROW_Z[i]; const [cx, cy] = P(0, CARD_H / 2, z); const [x1] = P(-0.5, CARD_H / 2, z); const [x2] = P(0.5, CARD_H / 2, z)
-    const ppu = Math.abs(x2 - x1); return { cx, cy, ppu, l: cx - ((COLS * pitchX) / 2) * ppu, r: cx + ((COLS * pitchX) / 2) * ppu, t: cy - (CARD_H / 2) * ppu, b: cy + (CARD_H / 2) * ppu }
+    const z = ROW_Z[i] + cardH / 2 - 0.2 // カードは枠の手前の縁に足をつけて立つ
+    const [cx, cy] = P(0, cardH / 2, z); const [x1] = P(-0.5, cardH / 2, z); const [x2] = P(0.5, cardH / 2, z)
+    const ppu = Math.abs(x2 - x1); return { cx, cy, ppu, l: cx - ((COLS * pitchX) / 2) * ppu, r: cx + ((COLS * pitchX) / 2) * ppu, t: cy - (cardH / 2) * ppu, b: cy + (cardH / 2) * ppu }
   }
   const bbox = () => { let l = 1e9, t = 1e9, r = -1e9, b = -1e9; for (let i = 0; i < 4; i++) { const q = rowRect(i); l = Math.min(l, q.l); t = Math.min(t, q.t); r = Math.max(r, q.r); b = Math.max(b, q.b) } return { l, t, r, b } }
 
-  function placeSlots() { slotMeshes.forEach((row, i) => row.forEach((m, j) => m.position.x = (j - (COLS - 1) / 2) * pitchX)); shadows.forEach((row) => row.forEach((m, j) => m.position.x = (j - (COLS - 1) / 2) * pitchX)) }
+  function placeSlots() {
+    const pz = cardH + 0.15
+    ROW_K.forEach((k, i) => { ROW_Z[i] = k * pz })
+    laneMeshes.forEach((m, i) => { m.position.z = ROW_Z[i]; m.scale.set((COLS * pitchX + 0.5) / (COLS + 0.5), (cardH + 0.1) / (CARD_H + 0.1), 1) })
+    slotMeshes.forEach((row, i) => row.forEach((m, j) => { m.position.set((j - (COLS - 1) / 2) * pitchX, 0.066, ROW_Z[i]); m.scale.set(slotW / 0.8, (cardH - 0.04) / (CARD_H - 0.04), 1) }))
+    shadows.forEach((row, i) => row.forEach((m, j) => { m.position.set((j - (COLS - 1) / 2) * pitchX, 0.075, ROW_Z[i] - 0.12); m.scale.set(slotW / 0.8, cardH / CARD_H, 1) }))
+    divider.scale.x = dividerGlow.scale.x = (COLS * pitchX + 1.2) / (COLS + 1.2)
+  }
 
   // 画面の大きさ(W×H)と、段が入る範囲(box: {x,y,w,h})を受け取り、カメラを合わせて、段ごとの { cx, cy, ppu }(画面での、中心とカード幅)を返す
   function layout(o) {
-    W = Math.max(1, Math.round(o.W)); H = Math.max(1, Math.round(o.H)); pitchX = o.pitchX || pitchX
+    W = Math.max(1, Math.round(o.W)); H = Math.max(1, Math.round(o.H)); pitchX = o.pitchX || pitchX; cardH = o.cardH || CARD_H; slotW = o.slotW || 0.8
     renderer.setSize(W, H, false); canvas.style.width = W + 'px'; canvas.style.height = H + 'px'
     camera.aspect = W / H; camera.zoom = 1; camera.clearViewOffset(); camera.updateProjectionMatrix(); camera.updateMatrixWorld()
     placeSlots()
