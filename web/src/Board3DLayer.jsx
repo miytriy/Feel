@@ -43,7 +43,7 @@ function Board3DInner({ counts }) {
   useEffect(() => {
     const cv = cvRef.current; const host = cv && cv.parentElement
     if (!host || new URLSearchParams(location.search).has('flat')) return
-    let dead = false; let ro = null; let offCards = null
+    let dead = false; let ro = null; let offCards = null; let offSet = null
     const rows = () => [0, 1, 2, 3].map((i) => host.querySelector(`[data-row3d="${i}"]`))
     const apply = () => {
       const b = st.current.b; const els = rows(); if (!b || els.some((e) => !e)) return
@@ -101,6 +101,10 @@ function Board3DInner({ counts }) {
         if (dead) return
         const b = await createBoard3D(cv); if (dead) { b.dispose(); return }
         st.current.b = b
+        b.setPitch(loadSettings().boardAngle ?? 50)
+        st.current.angle = loadSettings().boardAngle ?? 50
+        const onSet = () => { const a = loadSettings().boardAngle ?? 50; if (a !== st.current.angle) { st.current.angle = a; b.setPitch(a); apply() } }
+        window.addEventListener('feel-settings', onSet); offSet = () => window.removeEventListener('feel-settings', onSet)
         b.setOccupancy(counts)
         if (!new URLSearchParams(location.search).has('nocards')) { st.current.cards = true; setCards3D(true); let q = 0; offCards = onCardsChange(() => { if (!q) q = requestAnimationFrame(() => { q = 0; apply() }) }) } // カードを3Dの板で描く(?nocards で、今までのカードに戻せる)
         apply()
@@ -110,7 +114,7 @@ function Board3DInner({ counts }) {
       } catch (e) { /* WebGLが使えなければ、今までの平らな盤面のまま */ }
     })()
     return () => {
-      dead = true; if (offCards) offCards(); if (st.current.cards) { st.current.cards = false; setCards3D(false) }; if (ro) ro.disconnect(); window.removeEventListener('resize', apply); window.removeEventListener('scroll', apply, true)
+      dead = true; if (offCards) offCards(); if (offSet) offSet(); if (st.current.cards) { st.current.cards = false; setCards3D(false) }; if (ro) ro.disconnect(); window.removeEventListener('resize', apply); window.removeEventListener('scroll', apply, true)
       rows().forEach((e) => { if (e) { e.style.transform = ''; e.style.zIndex = ''; e.style.position = '' } })
       if (st.current.b) { st.current.b.dispose(); st.current.b = null }
     }

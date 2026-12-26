@@ -8,7 +8,7 @@ import { cardOf } from './cards3d.js'
 const COLS = 5
 const CARD_H = 1.19 // カードの高さ(幅=1のとき)。盤面のカード(縦横 1:1.19)に合わせる
 const PITCH_Z = 1.34 // 段と段の間(奥行き方向)
-const PITCH_DEG = 50 // 見下ろす角度(水平から)
+let PITCH_DEG = 50 // 見下ろす角度(水平から)。設定の「カメラの角度」で変わる(setPitch)
 const CAM_DIST = 10
 const FOV = 28
 const ROW_K = [-1.5, -0.5, 0.5, 1.5] // 相手 / 相手の召喚物 / 自分の召喚物 / 自分(手前)
@@ -111,10 +111,9 @@ export async function createBoard3D(canvas) {
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 80)
-  const rad = (PITCH_DEG * Math.PI) / 180
   const target = new THREE.Vector3(0, 0.55, 0)
-  camera.position.set(0, target.y + Math.sin(rad) * CAM_DIST, Math.cos(rad) * CAM_DIST)
-  camera.lookAt(target)
+  const aimCamera = () => { const rad = (PITCH_DEG * Math.PI) / 180; camera.position.set(0, target.y + Math.sin(rad) * CAM_DIST, Math.cos(rad) * CAM_DIST); camera.lookAt(target); camera.updateMatrixWorld() }
+  aimCamera()
 
   scene.add(new THREE.AmbientLight(0xbfc8ff, 0.9))
   const key = new THREE.DirectionalLight(0xfff0dd, 1.1); key.position.set(3, 8, 6); scene.add(key)
@@ -221,7 +220,7 @@ export async function createBoard3D(canvas) {
 
 
   // ---- 各段は、盤面に立つ1枚の傾いた板(足元を軸に、上を奥へ倒す)。カードの板は、その上の5つの場所に立つ ----
-  let leanDeg = 76
+  let leanDeg = Math.min(90, PITCH_DEG + 26) // カードは、カメラに向いた面から26度だけ奥へ倒す(真上からのときは、盤面に寝る)
   const rowGroups = ROW_Z.map(() => { const g = new THREE.Group(); scene.add(g); return g })
   const footZ = (i) => ROW_Z[i] + cardH / 2 - 0.05
   const placeRows = () => rowGroups.forEach((g, i) => { g.position.set(0, 0.08, footZ(i)); g.rotation.x = -(leanDeg * Math.PI) / 180 })
@@ -279,6 +278,7 @@ export async function createBoard3D(canvas) {
 
   return {
     layout, setOccupancy, syncCards, rowQuad, setLean(v) { leanDeg = v },
+    setPitch(deg) { PITCH_DEG = deg; leanDeg = Math.min(90, deg + 26); aimCamera() },
     dispose() { alive = false; for (const e of cardMeshes.values()) { e.tex.dispose(); e.mat.dispose() }; cancelAnimationFrame(raf); disposables.forEach((d) => d.dispose && d.dispose()); renderer.dispose() },
   }
 }
