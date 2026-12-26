@@ -12,6 +12,7 @@ import { forgeRelic, normalizeEquip, RELIC_INV_MAX } from './relics.js'
 import { farmStageOf, isFarmLevel, dropsText, FARM_COST, SANITY_MAX, SANITY_REGEN_SEC, sanityNow, sanitySpend, MATERIAL_ITEMS } from '../web/src/farm.js'
 import { PART_IDS } from '../web/src/battle/relicRules.js'
 import { lvOf, expOf, promoOf, skillOf, levelUp, autoUse, promote, skillUp, craft, PROMO_ITEM, CREDIT_ITEM } from '../web/src/growth.js'
+import { popularParties } from './popular.js'
 import { emptyRank } from '../web/src/battle/rank.js'
 import {
   dayKey, loginBonusStatus, claimLoginBonus, passStatus, buyPass, passBonusOf, isValidBattleLevel, judgeBattleReward, judgeFarmReward,
@@ -788,6 +789,15 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
     try {
       const snap = await db.collection('users').doc(req.user.uid).get()
       res.json({ rank: { ...emptyRank(), ...((snap.exists && snap.data().rank) || {}) } })
+    } catch (e) {
+      handleError(res, e)
+    }
+  })
+
+  // 編成ガイド: アクティブなユーザーに人気の編成(10分ごとに集計し直す)
+  app.get('/api/parties/popular', requireAuth, async (_req, res) => {
+    try {
+      res.json({ popular: await popularParties(db) })
     } catch (e) {
       handleError(res, e)
     }

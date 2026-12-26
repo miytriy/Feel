@@ -49,6 +49,7 @@ export const exchangeTicket = (kind, count) => request('/api/exchange-ticket', {
 export const exchangeCrystal = (mode, amount) => request('/api/crystal', { method: 'POST', body: JSON.stringify({ mode, amount }) })
 export const buyPass = () => request('/api/pass/buy', { method: 'POST', body: JSON.stringify({}) })
 export const saveKeys = (keys) => request('/api/keys', { method: 'POST', body: JSON.stringify({ keys }) })
+export const fetchPopularParties = () => request('/api/parties/popular') // 編成ガイド: アクティブなユーザーに人気の編成
 export const saveParties = (list, active) => request('/api/parties', { method: 'POST', body: JSON.stringify({ list, active }) }) // パーティー(編成)は、アカウントに保存する
 export const levelUpChar = (id, use, auto = false) => request('/api/char/levelup', { method: 'POST', body: JSON.stringify({ id, use, auto }) }) // use = { exp1, exp2, exp3 }(使う個数)。auto = 上限まで
 export const skillUpChar = (id, count = 1) => request('/api/char/skillup', { method: 'POST', body: JSON.stringify({ id, count }) })
