@@ -56,7 +56,7 @@ async function run(label, query) {
           const arr = st.sg.get(uid) || []; arr.push(performance.now()); st.sg.set(uid, arr) }
         if (/feel-float/.test(an) && /^\d/.test(el.textContent || '')) st.floats++ } }) }).observe(document, { childList: true, subtree: true })
   })
-  await p.goto(`http://localhost:${port}/?${query}`); await p.waitForTimeout(1500)
+  await p.goto(`http://localhost:${port}/?${query}&flat=1`); await p.waitForTimeout(1500)
   const start = p.getByRole('button', { name: '対戦開始' }); if (await start.count()) await start.first().click()
   const auto = p.getByRole('button', { name: 'オート' }); if (await auto.count()) await auto.first().click() // 自分の番も自動で進める
   await p.waitForTimeout(WAIT)

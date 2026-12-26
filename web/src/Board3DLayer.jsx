@@ -1,8 +1,16 @@
 // 盤面の3D(見下ろし)の層。親(desk-board)の中に置き、three.js の盤を描く canvas を出す。
 // 4段(data-row3d=0..3)のカードは、3Dのカメラで投影した位置・大きさに、transform だけで置き直す(演出・操作・キーボードは今までどおり)。
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { loadSettings } from './settings.js'
 
 export default function Board3DLayer({ counts }) {
+  // 設定の「盤面の表示」(3D / 2D)。変えると、すぐ切り替わる
+  const [on, setOn] = useState(() => loadSettings().board3d !== false)
+  useEffect(() => { const f = () => setOn(loadSettings().board3d !== false); window.addEventListener('feel-settings', f); window.addEventListener('storage', f); return () => { window.removeEventListener('feel-settings', f); window.removeEventListener('storage', f) } }, [])
+  return on ? <Board3DInner counts={counts} /> : null
+}
+
+function Board3DInner({ counts }) {
   const cvRef = useRef(null)
   const st = useRef({ b: null, apply: null })
   const key = counts.join(',')
