@@ -50,61 +50,69 @@ void main() {
 
   vec2 dir = normalize(p + vec2(1e-5));
   float angle = atan(p.y, p.x);
-  float baseR = softDiamondDist(p);
+  float R = softDiamondDist(p);
+  float t = uTime;
 
-  // 基準リング位置（外形は固定）
   float ringR = 0.50;
-  float outDist = max(baseR - ringR, 0.0);
+  float inner0 = ringR - 0.09;                 // 炎の根元(リングの少し内側から、明るい帯が始まる)
+  float outDist = max(R - inner0, 0.0);
 
-  // 外側へ流れる移流座標（-uTime * speed で波紋・炎が外へ押し出される）
-  float flow1 = baseR * 5.2 - uTime * 1.35;
-  float flow2 = baseR * 8.5 - uTime * 2.15;
+  // --- 炎の舌: 外へ向かって細長く伸びる(角度方向は細かく、半径方向はゆるく変わるノイズ)。時間とともに外へ流れる
+  float rho = 2.4 + R * 1.6 - t * 0.9;
+  float n1 = fbm(dir * rho);
+  float n2 = fbm(dir * (rho * 1.7 + 3.0) + vec2(7.3, 1.9));
+  float reach = 0.15 + 0.46 * pow(n1, 1.4) + 0.08 * n2;           // 舌の長さ(角度ごとに違う)
+  float edgeN = fbm(dir * (rho * 2.0 + 5.0) + vec2(R * 9.0, 0.0));        // 舌のふちをギザギザに
+  float tongue = pow(clamp(1.0 - outDist / reach * (0.75 + 0.5 * edgeN), 0.0, 1.0), 1.1);
+  tongue = smoothstep(0.04, 0.55, tongue);
+  float inRing = smoothstep(inner0 - 0.02, inner0 + 0.14, R); // リングの外側だけ
+  tongue *= inRing * (0.25 + 0.95 * smoothstep(0.30, 0.62, n2 + 0.25 * n1));   // 舌と舌のあいだに、暗いすき間
 
-  vec2 warpUv1 = dir * flow1 + vec2(cos(angle), sin(angle)) * 0.85;
-  vec2 warpUv2 = dir * flow2 + vec2(cos(angle * 2.0), sin(angle * 2.0)) * 0.55;
+  // --- 内側の、茶色〜オリーブの暗い帯(リングの内側のふち)。中心は透明(暗いまま)
+  float band = smoothstep(inner0 - 0.22, inner0 + 0.02, R) * (1.0 - smoothstep(inner0 + 0.0, inner0 + 0.12, R));
+  band *= band;
+  band *= 0.45 + 0.75 * fbm(dir * (rho * 1.3 + 9.0));
 
-  float nWarp = fbm(p * 3.4 - dir * (uTime * 0.45));
-  float outwardFlame = fbm(warpUv1 + vec2(nWarp * 1.55));
-  float outwardStreak = fbm(vec2(angle * 6.5 + nWarp * 1.2, flow2));
+  // --- 色: 内側は茶色 → リングは淡いミント緑 → 舌の先は青緑。ところどころ金色
+  vec3 cBrown = vec3(0.42, 0.32, 0.14);
+  vec3 cPale  = vec3(0.46, 0.80, 0.46);
+  vec3 cGreen = vec3(0.30, 0.74, 0.40);
+  vec3 cMint  = vec3(0.26, 0.72, 0.68);
+  vec3 cGold  = vec3(0.98, 0.90, 0.52);
+  float k = clamp(outDist / max(reach, 0.001), 0.0, 1.0);
+  vec3 col = mix(cPale, cGreen, smoothstep(0.1, 0.7, k));
+  col = mix(col, cMint, smoothstep(0.35, 0.95, k) * (0.6 + 0.4 * n2));
+  float warm = smoothstep(0.2, 0.9, 0.5 + 0.5 * sin(angle - 0.4)) * (0.4 + 0.6 * n1);
+  col = mix(col, cGold, warm * 0.62 * (1.0 - k * 0.6));
+  col = mix(col, cBrown, (1.0 - smoothstep(0.0, 0.14, R - inner0)) * 0.35); // リングの根元は茶色っぽく
 
-  // 外側へ流れる炎の舌（リング境界から外へ減衰）
-  float radialEnvelope = smoothstep(0.24, 0.52, baseR) * exp(-outDist * 4.4);
-  float frontWave = exp(-pow((outDist - (0.04 + 0.14 * outwardFlame)) * 6.2, 2.0));
+  col = mix(col, vec3(0.72, 0.92, 0.68), smoothstep(0.62, 0.95, tongue) * (0.2 + 0.4 * n2) * (1.0 - k)); // 舌の根もとの明るい部分
+  float aT = tongue * 0.8;
+  float aB = band * 0.22;
+  // --- ごく弱い光の筋(外へ。数は少なく、細く、暗め)
+  float rays = pow(max(fbm(vec2(angle * 7.0, 3.1)), 0.0), 3.0) * smoothstep(0.5, 0.62, R) * exp(-outDist * 3.0) * 0.18;
 
-  // 放射状の光条も外側へ伸びる
-  float rayAngleNoise = pow(max(fbm(vec2(angle * 15.0, nWarp * 0.9)), 0.0), 2.1);
-  float outwardRays = rayAngleNoise * smoothstep(0.36, 0.55, baseR) * exp(-outDist * 3.4);
+  // --- 火の粉: 小さな金色の点が、外へ漂う(まばら)
+  float sp = 0.0;
+  for (int L = 0; L < 2; L++) {
+    float sc = 15.0 + 7.0 * float(L);
+    vec2 q = (p + dir * (t * (0.05 + 0.03 * float(L)))) * sc;
+    vec2 id = floor(q); vec2 f = fract(q);
+    float h = hash21(id + float(L) * 7.3);
+    vec2 c = vec2(fract(h * 43.7), fract(h * 91.3));
+    float d = length(f - c);
+    float on = step(0.935, h) * smoothstep(0.38, 0.60, R) * (1.0 - smoothstep(0.62, 0.86, R));
+    sp += on * smoothstep(0.11, 0.0, d) * (0.6 + 0.4 * sin(t * 4.0 + h * 40.0));
+  }
+  vec3 cSpark = vec3(1.0, 0.68, 0.24);
 
-  // 根元〜内側の暗い緑黒スモーク（外向きにわずかに押される）
-  float darkSmoke = smoothstep(0.25, 0.72, fbm(p * 4.6 - dir * (uTime * 0.25)));
-
-  // 配色（エメラルド緑 / ミントシアン / 淡い黄白・金）
-  vec3 cEmerald = vec3(0.10, 0.80, 0.34);
-  vec3 cMint    = vec3(0.22, 0.96, 0.78);
-  vec3 cGold    = vec3(0.98, 0.93, 0.50);
-  vec3 cShadow  = vec3(0.04, 0.09, 0.05);
-
-  float colorMix = clamp(outwardFlame * 0.75 + outwardStreak * 0.45, 0.0, 1.0);
-  vec3 col = mix(cEmerald, cMint, smoothstep(0.38, 0.88, colorMix));
-
-  float warmWave = 0.5 + 0.5 * sin(angle - 0.65);
-  float warmMask = smoothstep(0.25, 0.95, warmWave) * (0.45 + 0.55 * outwardFlame);
-  col = mix(col, cGold, warmMask * 0.58);
-
-  float body = (frontWave * 1.15 + outwardFlame * 0.95 + outwardStreak * 0.55) * radialEnvelope;
-  col = mix(cShadow, col, smoothstep(0.16, 0.74, body * 1.25));
-
-  float intensity = body * 1.25 + outwardRays * 0.65;
-  vec3 finalCol = col * intensity;
-
-  float alpha = clamp(intensity * 0.94, 0.0, 1.0);
-  alpha *= smoothstep(0.23, 0.47, baseR);
-
-  vec3 darkBgCol = finalCol + cShadow * darkSmoke * radialEnvelope * 0.30;
-  float darkBgAlpha = clamp(alpha + darkSmoke * radialEnvelope * 0.20, 0.0, 1.0);
-
-  vec3 outRgb = mix(darkBgCol, finalCol * alpha, uTransparent);
-  float outAlpha = mix(darkBgAlpha, alpha, uTransparent);
-
-  fragColor = vec4(outRgb, outAlpha);
+  // 合成(プリマルチプライ)。明るさは抑えめ
+  float aTot = clamp(aT + aB + rays, 0.0, 0.92);
+  vec3 rgb = (col * aT + cBrown * aB * 1.0 + cMint * rays) * 0.92 + cSpark * sp * 0.9;
+  float alpha = clamp(aTot + sp * 0.8, 0.0, 1.0);
+  alpha *= 1.0; 
+  vec3 outRgb = rgb;
+  float outAlpha = alpha;
+  if (uTransparent < 0.5) { outRgb = rgb + vec3(0.0); }
+  fragColor = vec4(min(outRgb, vec3(outAlpha)), outAlpha);
 }

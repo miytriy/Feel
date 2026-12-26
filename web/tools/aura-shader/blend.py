@@ -10,5 +10,5 @@ for i in range(N):
     a = m[..., 3:4]
     rgb = np.where(a > 1e-4, m[..., :3] / np.maximum(a, 1e-4), 0)   # プリマルチプライ → 通常
     img = np.dstack([np.clip(rgb, 0, 1), np.clip(a, 0, 1)])
-    Image.fromarray((img * 255).astype(np.uint8), 'RGBA').resize((W // 2, H // 2), Image.LANCZOS).save(f'{out}/aura-{i}.webp', quality=82, method=6)
+    Image.fromarray((img * 255).astype(np.uint8), 'RGBA').resize((W * 3 // 4, H * 3 // 4), Image.LANCZOS).save(f'{out}/aura-{i}.webp', quality=76, method=6)
 print('done', N)
