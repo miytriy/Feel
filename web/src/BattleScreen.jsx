@@ -740,7 +740,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           <span style={{ position: 'absolute', inset: 0, opacity: 0.95, animation: 'feel-int-pulse 2.4s ease-in-out infinite', willChange: 'opacity' }}>
             {(framedMode ? Array.from({ length: 16 }, (_, k) => k) : [0, 1, 2, 3, 4, 5, 6, 7]).map((k) => (
               framedMode ? ( // 枠つき: 外へ流れるエメラルド〜ミント〜金色の炎のリング(WebGL2のシェーダーから16コマのループに焼いてある。tools/aura-shader/)。リングを絵の窓の縁に合わせる
-                <img key={k} src={`${import.meta.env.BASE_URL || '/'}fx/aura-${k}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, width: `${(fw[2] * 1.04) / 0.48}%`, height: `${(fw[3] * 1.1) / 0.57}%`, transform: 'translate(-50%, -50%)', opacity: 0, animation: `feel-int-f16 1.6s steps(1, end) ${k * 0.1}s infinite` }} />
+                <img key={k} src={`${import.meta.env.BASE_URL || '/'}fx/aura-${k}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, width: `${(fw[2] * 1.04) / 0.48}%`, height: `${(fw[3] * 1.1) / 0.57}%`, transform: 'translate(-50%, -50%)', opacity: 0, animation: `feel-int-x16 1.6s linear ${-k * 0.1}s infinite`, willChange: 'opacity' }} />
               ) : (
               <img key={k} src={`/fx/intimidate-${k}.webp`} alt="" draggable={false} decoding="async" style={{ position: 'absolute', left: '50%', top: '50%', height: '200%', aspectRatio: '1', transform: 'translate(-50%, -50%)', opacity: 0, animation: `feel-int-f8 0.9s steps(1, end) ${k * 0.1125}s infinite` }} />
               )

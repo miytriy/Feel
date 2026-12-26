@@ -166,6 +166,7 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-d-fadem { 0% { opacity: 0.35; scale: 1.04 1.14; } 100% { opacity: 0.4; scale: 1 1; } }
     @keyframes feel-d-glow { 0% { opacity: 0; } 100% { opacity: 0.45; } }
     @keyframes feel-int-f16 { 0%, 6.2% { opacity: 1; } 6.3%, 100% { opacity: 0; } }
+    @keyframes feel-int-x16 { 0% { opacity: 0; } 6.25% { opacity: 1; } 12.5%, 100% { opacity: 0; } }
     @keyframes feel-int-f8 { 0%, 12.4% { opacity: 1; } 12.5%, 100% { opacity: 0; } }
     .tip { position: relative; display: inline-block; cursor: help; border-bottom: 2px dotted currentColor; outline: none; }
     .tip-box { position: absolute; left: 0; top: calc(100% + 8px); z-index: 3500; width: max-content; max-width: min(300px, 78vw); padding: 10px 14px; border-radius: 6px; background: #1c1c20; color: #f1f1f2; border: 1px solid rgba(255,255,255,0.35); box-shadow: 0 6px 18px rgba(0,0,0,0.4); font-size: 14px; font-weight: 400; line-height: 1.6; text-align: left; font-style: normal; opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity 0.15s ease-out, transform 0.15s ease-out; will-change: opacity, transform; }
