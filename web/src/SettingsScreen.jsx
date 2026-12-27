@@ -163,7 +163,7 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
       rows: [
         // 「音量」のチェックを外すと、BGMもSEもすべて無音。もう一度つけると、外す前の大きさに戻る(大きさは消さずに残す)
         { type: 'check', label: '音量', checked: settings.sound !== false, onToggle: (on) => { onChange({ ...settings, sound: on }); refreshSfxConfig(); bgmRefresh(); if (on) setTimeout(() => sfx('hit'), 250) } },
-        { type: 'slider', label: 'BGM', value: settings.bgmVolume ?? 0.5, disabled: settings.sound === false, onSet: (v) => { onChange({ ...settings, bgmVolume: v }); bgmRefresh() } },
+        { type: 'slider', label: 'BGM(1〜100)', min: 1, value: settings.bgmVolume ?? 0.5, disabled: settings.sound === false, onSet: (v) => { onChange({ ...settings, bgmVolume: v }); bgmRefresh() } },
         { type: 'slider', label: 'SE(効果音)', value: settings.volume ?? 0.6, disabled: settings.sound === false, onSet: (v) => { onChange({ ...settings, volume: v }); refreshSfxConfig() }, onDone: () => sfx('hit') },
       ],
       note: 'チェックを外すと、すべての音が消えます。もう一度つけると、BGMとSEの大きさは外す前のままです。BGMは、対戦の中で流れます。この端末のブラウザに保存されます。',
@@ -262,7 +262,7 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
                 )}
                 {r.type === 'slider' && (
                   <span className={`st-slider${r.disabled ? ' dis' : ''}`}>
-                    <input type="range" min="0" max="100" step="1" value={Math.round(r.value * 100)} disabled={r.disabled} aria-label={r.label} style={{ '--p': `${Math.round(r.value * 100)}%` }}
+                    <input type="range" min={r.min ?? 0} max="100" step="1" value={Math.max(r.min ?? 0, Math.round(r.value * 100))} disabled={r.disabled} aria-label={r.label} style={{ '--p': `${Math.round(r.value * 100)}%` }}
                       onChange={(e) => r.onSet(Number(e.target.value) / 100)} onPointerUp={() => r.onDone && r.onDone()} onKeyUp={() => r.onDone && r.onDone()} />
                     <span className="st-pct">{Math.round(r.value * 100)}</span>
                   </span>

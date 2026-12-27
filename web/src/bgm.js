@@ -1,13 +1,13 @@
 // Feel - BGM。場面(scene)ごとに曲を決める。
 //   'home'   対戦以外の、すべての画面 … public/bgm/home.mp3 を1曲ぐるぐる(くり返し。最初と最後の無音は切ってある)。bgmBase('home') で、ずっと流す。
-//   'battle' 対戦                      … public/bgm/battle1.mp3 → battle2.mp3 の順にくり返す。対戦の画面が bgmPlay('battle')、出るとき bgmStop('battle')。出ると、ホームの曲に戻る。
+//   'battle' 対戦(ステージ)            … public/bgm/battle_runecraft.mp3 の1曲だけをくり返す。対戦の画面が bgmPlay('battle')、出るとき bgmStop('battle')。出ると、ホームの曲に戻る。
 // 場面が変わるときは、いまの曲を短く小さくしてから、次の曲を大きくしていく。
 // 大きさ: 設定の「音量」のチェックがオフなら無音。オンなら「BGM」のスライダー(0〜1)× BGM_BASE。
 // 曲は長いので <audio> でストリーミングする(全部をメモリに読み込まない)。タブが隠れたら止め、戻ったら続きから流す。
 import { loadSettings } from './settings.js'
 
-const SCENES = { home: ['/bgm/home.mp3'], battle: ['/bgm/battle1.mp3', '/bgm/battle2.mp3'] }
-const BGM_BASE = 0.4 // スライダーが100のときの <audio> の音量。曲の音量が効果音よりかなり大きい(RMS 0.14〜0.22 対 0.05)ので、下げておく
+const SCENES = { home: ['/bgm/home.mp3'], battle: ['/bgm/battle_runecraft.mp3'] }
+const BGM_BASE = 0.5 // スライダーが100のときの <audio> の音量。曲(battle_runecraft.mp3 は、平均 -21.6dB に整えてある)が、効果音(RMS 約 -26dB)より、うるさくならない大きさにしてある
 const FADE_MS = 400
 
 let audio = null
@@ -20,8 +20,9 @@ function targetVolume() {
   try {
     const s = loadSettings()
     if (s.sound === false) return 0
-    return Math.max(0, Math.min(1, typeof s.bgmVolume === 'number' ? s.bgmVolume : 0.5)) * BGM_BASE
-  } catch { return 0.5 * BGM_BASE }
+    const v = Math.max(0, Math.min(1, typeof s.bgmVolume === 'number' ? s.bgmVolume : 0.5))
+    return v * v * BGM_BASE // 耳に合わせて、小さいほうを細かく変えられるように2乗にする(スライダーの50は、100の4分の1の音量)
+  } catch { return 0.25 * BGM_BASE }
 }
 
 function ensure() {
