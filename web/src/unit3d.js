@@ -5,20 +5,67 @@
 import * as THREE from 'three'
 
 
-// アーチ型(上が半円・下の角が丸い)の輪郭。中心 (cx, cy)・幅 w・高さ h
-function arch(cx, cy, w, h, rb) {
-  const s = new THREE.Shape(); const r = w / 2; const x0 = cx - r, x1 = cx + r, y0 = cy - h / 2, top = cy + h / 2
-  s.moveTo(x0 + rb, y0); s.lineTo(x1 - rb, y0); s.quadraticCurveTo(x1, y0, x1, y0 + rb)
-  s.lineTo(x1, top - r); s.absarc(cx, top - r, r, 0, Math.PI, false)
-  s.lineTo(x0, y0 + rb); s.quadraticCurveTo(x0, y0, x0 + rb, y0)
-  return s
+const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/'
+const SLAB = 0.03 // 枠の厚み(カードの幅=1 のとき)
+
+// 枠の画像の透明でない部分の輪郭(外側と窓)を取る。画像は、そのまま(形も盾もひし形も)使い、厚みだけ輪郭に沿って足す。
+// 戻り値: { shapes: THREE.Shape[] (穴つき), win: 窓の輪郭 [[x,y]...] (0〜1・左上が原点) , wbox: [l,t,w,h] }
+const outlineCache = new Map()
+function loadOutline(name) {
+  let e = outlineCache.get(name)
+  if (e) return e
+  e = { data: null, subs: new Set() }; outlineCache.set(name, e)
+  const img = new Image(); img.decoding = 'async'
+  img.onload = () => {
+    const N = 320; const hN = Math.round(N * (img.height / img.width))
+    const cv = document.createElement('canvas'); cv.width = N; cv.height = hN; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, N, hN)
+    const px = g.getImageData(0, 0, N, hN).data
+    const ins = (x, y) => (x >= 0 && y >= 0 && x < N && y < hN && px[(y * N + x) * 4 + 3] > 110 ? 1 : 0)
+    // マーチングスクエア: 辺の中点どうしをつなぐ線分を集めて、閉じた輪郭にする
+    const key = (x2, y2) => y2 * 4096 + x2 // 座標は2倍の整数
+    const nb = new Map(); const link = (a, b) => { (nb.get(a) || nb.set(a, []).get(a)).push(b); (nb.get(b) || nb.set(b, []).get(b)).push(a) }
+    for (let y = -1; y < hN; y++) for (let x = -1; x < N; x++) {
+      const tl = ins(x, y), tr = ins(x + 1, y), br = ins(x + 1, y + 1), bl = ins(x, y + 1)
+      const c = tl * 8 + tr * 4 + br * 2 + bl; if (c === 0 || c === 15) continue
+      const T = key(2 * x + 3, 2 * y + 2), R = key(2 * x + 4, 2 * y + 3), B = key(2 * x + 3, 2 * y + 4), L = key(2 * x + 2, 2 * y + 3)
+      const segs = { 1: [[L, B]], 2: [[B, R]], 3: [[L, R]], 4: [[T, R]], 5: [[L, T], [B, R]], 6: [[T, B]], 7: [[L, T]], 8: [[L, T]], 9: [[T, B]], 10: [[L, B], [T, R]], 11: [[T, R]], 12: [[L, R]], 13: [[B, R]], 14: [[L, B]] }[c]
+      segs.forEach(([p, q]) => link(p, q))
+    }
+    const used = new Set(); const loops = []
+    for (const [start] of nb) {
+      if (used.has(start)) continue
+      const loop = []; let prev = -1, cur = start
+      while (cur !== undefined && !used.has(cur)) {
+        used.add(cur); loop.push(cur)
+        const ns = nb.get(cur); const next = ns.find((n) => n !== prev && !used.has(n)); prev = cur; cur = next
+      }
+      if (loop.length > 12) loops.push(loop.map((k) => [((k % 4096) - 2) / 2 / N, (Math.floor(k / 4096) - 2) / 2 / hN]))
+    }
+    const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length]; a += x1 * y2 - x2 * y1 } return a / 2 }
+    const smooth = (p) => { // 角を丸める(2回)+間引き
+      let q = p
+      for (let it = 0; it < 2; it++) { const o = []; for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]) } q = o }
+      const out = []; q.forEach((pt, i) => { if (i % 2 === 0) out.push(pt) }); return out
+    }
+    const inside = (pt, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) c = !c } return c }
+    const ls = loops.map((p) => ({ p: smooth(p), a: Math.abs(area(p)) })).filter((l) => l.a > 0.0004).sort((u, v) => v.a - u.a)
+    ls.forEach((l, i) => { l.depth = 0; for (let j = 0; j < i; j++) if (inside(l.p[0], ls[j].p)) { l.depth++; l.parent = ls[j] } })
+    const toShape = (pts) => { const sh = new THREE.Shape(); pts.forEach(([x, y], i) => { const X = x, Y = 1 - y; i ? sh.lineTo(X, Y) : sh.moveTo(X, Y) }); sh.closePath(); return sh }
+    const shapes = []; const holesOf = new Map()
+    ls.forEach((l) => { if (l.depth % 2 === 0) { const sh = toShape(l.p); l.shape = sh; shapes.push(sh) } })
+    ls.forEach((l) => { if (l.depth % 2 === 1 && l.parent && l.parent.shape) { l.parent.shape.holes.push(new THREE.Path().setFromPoints(l.p.map(([x, y]) => new THREE.Vector2(x, 1 - y)))) } })
+    const win = ls.find((l) => l.depth === 1) // 一番大きい穴 = 絵の窓
+    let wbox = null; if (win) { let l = 9, t = 9, r = -9, b = -9; win.p.forEach(([x, y]) => { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y) }); wbox = [l, t, r - l, b - t] }
+    e.data = { shapes, win: win ? win.p : null, wbox, aspect: img.height / img.width }
+    e.subs.forEach((f) => f(e.data)); e.subs.clear()
+  }
+  img.src = `${BASE}art/frame_${name}.webp`
+  return e
 }
-function poly(pts, k) { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x * k, y * k) : s.moveTo(x * k, y * k))); s.closePath(); return s }
-const CREST = [[0, 0.5], [0.46, 0.14], [0.46, -0.2], [0.27, -0.5], [0, -0.36], [-0.27, -0.5], [-0.46, -0.2], [-0.46, 0.14]] // 攻撃力(ひし形の紋章)
-const SHIELD = [[-0.46, 0.4], [0, 0.5], [0.46, 0.4], [0.46, -0.04], [0, -0.5], [-0.46, -0.04]] // 体力(盾)
 
 export function createUnitFactory(envMap) {
-  const texCache = new Map(); const numCache = new Map()
+  const texCache = new Map(); const numCache = new Map(); const frameTexCache = new Map()
+  const frameTex = (name) => { let t = frameTexCache.get(name); if (!t) { t = loader.load(`${BASE}art/frame_${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; frameTexCache.set(name, t) } return t } // 枠の画像(ユニットで共有。捨てるのは factory.dispose)
   const loader = new THREE.TextureLoader()
 
   const metal = (color, extra) => new THREE.MeshPhysicalMaterial({ color, metalness: 0.88, roughness: 0.3, envMap, envMapIntensity: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.3, ...extra })
@@ -56,65 +103,56 @@ export function createUnitFactory(envMap) {
 
   // d: カードの記述(cards3d.js)。W×H: カードの板の大きさ(幅=1 のとき H=縦横比)。下の7.7%は、HPバーの場所(枠は、その上)
   function makeUnit(d0, W, H) {
-    const d = { art: d0.art ? d0.art.src : null, fx: d0.art ? d0.art.fx : 50, fy: d0.art ? d0.art.fy : 30, evo: d0.img === 'follower_evo', name: d0.name, win: d0.win.map(parseFloat), atk: d0.atkP, hp: d0.hpP, cir: d0.cir, spd: d0.spd, atkV: d0.atk, atkUp: d0.atkUp, hpV: d0.hp, hpTone: d0.hpColor, ratio: d0.ratio, hpColor: d0.barColor }
+    const d = { art: d0.art ? d0.art.src : null, fx: d0.art ? d0.art.fx : 50, fy: d0.art ? d0.art.fy : 30, img: d0.img, evo: d0.img === 'follower_evo', name: d0.name, atk: d0.atkP, hp: d0.hpP, cir: d0.cir, spd: d0.spd, atkV: d0.atk, atkUp: d0.atkUp, hpV: d0.hp, hpTone: d0.hpColor, ratio: d0.ratio, hpColor: d0.barColor }
     const barZone = 0.077 * W // 枠の下の、HPバーの場所
     const yo = barZone, Hf = H - barZone // 枠の下端の高さと、枠の高さ
     const root = new THREE.Group(); const card = new THREE.Group(); root.add(card); card.position.x = -W / 2
     const own = [] // 後で捨てるもの(ジオメトリ・材質)
     const keep = (x) => { own.push(x); return x }
-    const evo = !!d.evo
+    let gone = false
     const X = (p) => (p / 100) * W, Y = (p) => yo + (1 - p / 100) * Hf // % → カード内の座標(カードの左下が原点)
-    const bev = 0.022, depth = 0.085
-    const [wx, wy, ww0, wh0] = d.win.map((v, i) => (i % 2 ? (v / 100) * Hf : (v / 100) * W))
-    const wcx = wx + ww0 / 2 - W / 2, wcy = Hf - (wy + wh0 / 2) - Hf / 2 // 枠の中心から見た、窓の中心
-    // 枠: 外側(アーチ)と窓(アーチ)。面取りは外へふくらむので、そのぶん小さく/大きく作る
-    const outer = arch(0, 0, W - bev * 2, Hf - bev * 2, 0.09)
-    outer.holes.push(new THREE.Path().setFromPoints(arch(wcx, wcy, ww0 + bev * 2, wh0 + bev * 2, 0.04).getPoints(24)))
-    const frameGeo = keep(new THREE.ExtrudeGeometry(outer, { depth, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 4, curveSegments: 28 }))
-    const frameMat = keep(metal(evo ? 0xd9b85c : 0xb9b3cf, { roughness: 0.34, iridescence: 0.6, iridescenceIOR: 1.4, iridescenceThicknessRange: [180, 420] }))
-    const frame = new THREE.Mesh(frameGeo, frameMat); frame.position.set(W / 2, yo + Hf / 2, 0); card.add(frame)
-    const front = depth + bev // 枠の前面の高さ(z)
-    // 絵: 窓の奥(枠の前面から少しへこんだ位置)
-    const artShape = arch(wcx + W / 2, wcy + yo + Hf / 2, ww0 + 0.01, wh0 + 0.01, 0.035)
-    const artGeo = keep(new THREE.ShapeGeometry(artShape, 24))
-    { const pos = artGeo.attributes.position; const uv = artGeo.attributes.uv; const x0 = wcx + W / 2 - (ww0 + 0.01) / 2, y0 = wcy + yo + Hf / 2 - (wh0 + 0.01) / 2
-      for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / (ww0 + 0.01), (pos.getY(i) - y0) / (wh0 + 0.01)) }
-    const artMat = keep(new THREE.MeshStandardMaterial({ color: d.art ? 0xffffff : 0x141c26, emissive: 0xffffff, emissiveIntensity: d.art ? 0.35 : 0, roughness: 0.85, metalness: 0 }))
-    if (d.art) { artMat.emissive.set(0xffffff); artTex(d.art, d.fx, d.fy, ww0, wh0, artMat, own) } else { artMat.emissive.set(0x0d1218); artMat.emissiveIntensity = 1 }
-    const art = new THREE.Mesh(artGeo, artMat); art.position.z = depth * 0.35; card.add(art)
-    // 絵がないとき: 名前の帯
-    if (!d.art) {
-      const nt = keep(nameTex(d.name || '')); const band = new THREE.Mesh(keep(new THREE.PlaneGeometry(ww0 * 0.92, ww0 * 0.92 * (96 / 512))), keep(new THREE.MeshBasicMaterial({ map: nt, transparent: true })))
-      band.position.set(wcx + W / 2, yo + Hf * 0.55, depth * 0.35 + 0.004); card.add(band)
+    const front = SLAB + 0.002
+    // 枠: 画像の輪郭に沿った薄い板(側面は金属)+ 前面に画像そのまま
+    const build = (o) => {
+      if (gone) return
+      const slabGeo = keep(new THREE.ExtrudeGeometry(o.shapes, { depth: SLAB, bevelEnabled: false, curveSegments: 1, steps: 1 }))
+      slabGeo.scale(W, Hf, 1) // 輪郭は 0〜1 の座標 → カードの大きさへ
+      const sideMat = keep(metal(d.evo ? 0xd9b85c : 0xc9c2e0, { roughness: 0.32 }))
+      const slab = new THREE.Mesh(slabGeo, sideMat); slab.position.set(0, yo, 0); card.add(slab)
+      const tex = frameTex(d.img); const fm = keep(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }))
+      const face = new THREE.Mesh(keep(new THREE.PlaneGeometry(W, Hf)), fm); face.position.set(W / 2, yo + Hf / 2, front); face.renderOrder = 3; card.add(face)
+      // 絵: 窓の奥(板の中にへこませる)
+      if (o.win) {
+        const pts = o.win.map(([x, y]) => new THREE.Vector2(x * W, yo + (1 - y) * Hf))
+        const artShape = new THREE.Shape(pts); const artGeo = keep(new THREE.ShapeGeometry(artShape, 1))
+        const [wl, wt, ww, wh] = [o.wbox[0] * W, o.wbox[1] * Hf, o.wbox[2] * W, o.wbox[3] * Hf]; const x0 = wl, y0 = yo + Hf - wt - wh
+        const pos = artGeo.attributes.position, uv = artGeo.attributes.uv
+        for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / ww, (pos.getY(i) - y0) / wh)
+        const artMat = keep(new THREE.MeshStandardMaterial({ color: d.art ? 0xffffff : 0x141c26, emissive: d.art ? 0xffffff : 0x0d1218, emissiveIntensity: d.art ? 0.4 : 1, roughness: 0.85, metalness: 0 }))
+        if (d.art) artTex(d.art, d.fx, d.fy, ww, wh, artMat, own)
+        const art = new THREE.Mesh(artGeo, artMat); art.position.z = SLAB * 0.25; card.add(art)
+        const lip = new THREE.Mesh(keep(new THREE.ShapeGeometry(artShape, 1)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })))
+        lip.position.z = SLAB * 0.25 + 0.002; card.add(lip)
+        if (!d.art) { // 絵がないとき: 名前の帯
+          const nt = keep(nameTex(d.name || '')); const band = new THREE.Mesh(keep(new THREE.PlaneGeometry(ww * 0.92, ww * 0.92 * (96 / 512))), keep(new THREE.MeshBasicMaterial({ map: nt, transparent: true })))
+          band.position.set(wl + ww / 2, yo + Hf * 0.55, SLAB * 0.25 + 0.004); card.add(band)
+        }
+      }
     }
-    // 窓のふちの影(へこみを見せる)
-    const lip = new THREE.Mesh(keep(new THREE.ShapeGeometry(artShape, 24)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })))
-    lip.position.z = depth * 0.35 + 0.002; card.add(lip)
-
-    // 数字の板・バッジ
-    const badge = (shape, size, rim, body, bx, by, text, tcolor) => {
-      const g = new THREE.Group(); g.position.set(X(bx), Y(by), front - 0.02)
-      const rimGeo = keep(new THREE.ExtrudeGeometry(shape, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3 }))
-      const bodyGeo = keep(new THREE.ExtrudeGeometry(poly(shape.__pts, size * 0.8), { depth: 0.04, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 2 }))
-      const r = new THREE.Mesh(rimGeo, keep(metal(rim, { metalness: 0.95, roughness: 0.22 }))); g.add(r)
-      const b = new THREE.Mesh(bodyGeo, keep(metal(body, { metalness: 0.5, roughness: 0.35 }))); b.position.z = 0.012; g.add(b)
-      const n = new THREE.Mesh(keep(new THREE.PlaneGeometry(size * 0.74, size * 0.37)), keep(new THREE.MeshBasicMaterial({ map: numTex(text, tcolor), transparent: true, depthWrite: false })))
-      n.position.set(0, 0, 0.072); g.add(n); card.add(g); return g
+    const o = loadOutline(d.img); if (o.data) build(o.data); else o.subs.add(build)
+    // 数字(画像の盾・ひし形の上に、浮かせて置く)・速度の丸
+    const num = (text, color, bx, by, w) => {
+      const n = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, w / 2)), keep(new THREE.MeshBasicMaterial({ map: numTex(text, color), transparent: true, depthWrite: false })))
+      n.position.set(X(bx), Y(by), front + 0.012); n.renderOrder = 4; card.add(n)
     }
-    if (d.atk && d.hp) {
-      const sa = W * 0.3, sh = W * 0.29
-      const crest = poly(CREST, sa); crest.__pts = CREST
-      const shield = poly(SHIELD, sh); shield.__pts = SHIELD
-      badge(crest, sa, 0xe8cf8a, 0x1d4fd1, d.atk[0], d.atk[1], String(d.atkV), d.atkUp ? '#7dff9c' : '#ffffff')
-      badge(shield, sh, 0xe8cf8a, 0xc22a35, d.hp[0], d.hp[1], String(d.hpV), d.hpTone || '#ffffff')
-    }
+    if (d.atk && d.hp) { num(String(d.atkV), d.atkUp ? '#7dff9c' : '#ffffff', d.atk[0], d.atk[1], W * 0.27); num(String(d.hpV), d.hpTone || '#ffffff', d.hp[0], d.hp[1], W * 0.27) }
     if (d.cir) { // 速度の丸(窓の左上)
       const sp = W * 0.15; const circ = new THREE.Shape(); circ.absarc(0, 0, sp * 0.5, 0, Math.PI * 2)
-      const g = new THREE.Group(); g.position.set(X(d.cir[0]), Y(d.cir[1]), front - 0.02)
-      const rm = new THREE.Mesh(keep(new THREE.ExtrudeGeometry(circ, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 3, curveSegments: 24 })), keep(metal(0xe8cf8a, { metalness: 0.95, roughness: 0.22 }))); g.add(rm)
+      const g = new THREE.Group(); g.position.set(X(d.cir[0]), Y(d.cir[1]), front - 0.004)
+      const rm = new THREE.Mesh(keep(new THREE.ExtrudeGeometry(circ, { depth: 0.016, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 2, curveSegments: 20 })), keep(metal(0xe8cf8a, { metalness: 0.95, roughness: 0.22 }))); g.add(rm)
       const c2 = new THREE.Shape(); c2.absarc(0, 0, sp * 0.4, 0, Math.PI * 2)
-      const bm = new THREE.Mesh(keep(new THREE.ShapeGeometry(c2, 24)), keep(new THREE.MeshBasicMaterial({ color: 0x141c26 }))); bm.position.z = 0.04; g.add(bm)
-      const n = new THREE.Mesh(keep(new THREE.PlaneGeometry(sp * 0.74, sp * 0.37)), keep(new THREE.MeshBasicMaterial({ map: numTex(String(d.spd), '#ffffff'), transparent: true, depthWrite: false }))); n.position.z = 0.047; g.add(n)
+      const bm = new THREE.Mesh(keep(new THREE.ShapeGeometry(c2, 20)), keep(new THREE.MeshBasicMaterial({ color: 0x141c26 }))); bm.position.z = 0.026; g.add(bm)
+      const n = new THREE.Mesh(keep(new THREE.PlaneGeometry(sp * 0.74, sp * 0.37)), keep(new THREE.MeshBasicMaterial({ map: numTex(String(d.spd), '#ffffff'), transparent: true, depthWrite: false }))); n.position.z = 0.03; g.add(n)
       card.add(g)
     }
     // HPバー: 枠の下(板の下の7.7%の場所)
@@ -123,8 +161,8 @@ export function createUnitFactory(envMap) {
     const ratio = Math.max(0.001, Math.min(1, d.ratio ?? 1))
     const fill = new THREE.Mesh(keep(new THREE.BoxGeometry(barW, barH * 0.8, 0.036)), keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(d.hpColor || '#37d6a0'), emissive: new THREE.Color(d.hpColor || '#37d6a0'), emissiveIntensity: 0.5, roughness: 0.4 })))
     fill.scale.x = ratio; fill.position.set(-barW * (1 - ratio) / 2, barY, 0.018); root.add(fill)
-    root.userData.dispose = () => { own.forEach((o) => o.dispose && o.dispose()) }
+    root.userData.dispose = () => { gone = true; own.forEach((o) => o.dispose && o.dispose()) }
     return root
   }
-  return { makeUnit, dispose() { numCache.forEach((t) => t.dispose()) } }
+  return { makeUnit, dispose() { numCache.forEach((t) => t.dispose()); frameTexCache.forEach((t) => t.dispose()) } }
 }
