@@ -90,7 +90,7 @@ function Board3DInner({ counts }) {
       })
       if (cardsOn) {
         const list = []
-        els.forEach((e, i) => e.querySelectorAll('[data-uid]').forEach((c, j) => list.push({ uid: c.getAttribute('data-uid'), row: i, col: j })))
+        els.forEach((e, i) => e.querySelectorAll('[data-uid]').forEach((c, j) => list.push({ uid: c.getAttribute('data-uid'), row: i, col: j, el: c })))
         b.syncCards(list)
       }
     }

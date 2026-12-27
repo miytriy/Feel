@@ -598,7 +598,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
   const lastHp = useRef(unit.hp)
   const lookMode = useUnitLook() // 開発者設定: ユニットの見た目(イラスト / 文章)
   useArtStatus()
-  const framedMode = lookMode === 'art' && unit.alive // 最高権限の設定「イラスト」: フォロワー・アミュレットは、縦長の枠のカードで出す(アミュレットは専用の枠)(全フォロワー。イラストがないキャラは、枠の中を暗くして出す)
+  const framedMode = lookMode === 'art' && (unit.alive || !!(fx && fx.die)) // 倒れる演出のあいだも、枠つきのまま(3Dの板も、DOMの動きについて消える)。 最高権限の設定「イラスト」: フォロワー・アミュレットは、縦長の枠のカードで出す(アミュレットは専用の枠)(全フォロワー。イラストがないキャラは、枠の中を暗くして出す)
   const art = framedMode ? artOf(unit.defId) : null
   // フォロワーの枠: 進化前(frame_follower_pre)と進化後(frame_follower_evo)。窓・攻撃力(青)・体力(赤)の位置は、画像から測った値(%)。枠には、名前の帯と速度の丸がないので、窓の中に重ねる
   const FOLLOWER_FRAMES = {
@@ -619,10 +619,8 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
   const hpTxtColor = (hpStyle(hpShown, unit, true) || {}).color || '#fff'
   const barColor = ratio > 0.5 ? '#37d67a' : ratio > 0.25 ? '#e0b030' : '#e04545'
   const desc3d = framedMode ? JSON.stringify({ img: FR.img, follower: !!FR.follower, amulet: !!unit.isAmulet, win: fw, cir: FR.cir, atkP: FR.atk, hpP: FR.hp, ban: FR.ban, name: unit.name, art: art ? { src: art.src, fx: art.fx, fy: art.fy } : null, atk: atkNow, hp: hpNow, spd: Math.round(unit.spd), atkUp: unit.atk > unit.base?.atk, hpColor: hpTxtColor, ratio, barColor }) : null
-  useLayoutEffect(() => {
-    if (desc3d && unit.alive) publishCard(unit.uid, desc3d); else removeCard(unit.uid)
-    return () => removeCard(unit.uid)
-  }, [desc3d, unit.alive, unit.uid])
+  useLayoutEffect(() => { if (desc3d) publishCard(unit.uid, desc3d); else removeCard(unit.uid) }, [desc3d, unit.uid])
+  useLayoutEffect(() => () => removeCard(unit.uid), [unit.uid])
   // カウントダウンの数字は、演出の途中(球と光が最も強いころ)で新しい数に切り替わる(動画のとおり)。それまでは、進む前の数を見せる
   const [cdOld, setCdOld] = useState(false)
   const [cdFrom, setCdFrom] = useState(null)

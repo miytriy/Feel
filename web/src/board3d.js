@@ -256,7 +256,8 @@ export async function createBoard3D(canvas) {
         if (e && (e.desc !== d || e.cardH !== cardH)) { dropUnit(e); cardMeshes.delete(c.uid); e = null }
         if (!e) { const obj = factory.makeUnit(dd, 1, CARD_ASPECT); obj.scale.set(1, cardH / CARD_ASPECT, 1); e = { obj, desc: d, row: -1, cardH }; cardMeshes.set(c.uid, e) }
         if (e.row !== c.row) { if (e.obj.parent) e.obj.parent.remove(e.obj); rowGroups[c.row].add(e.obj); e.row = c.row }
-        e.obj.position.set(c.col * pitchX + 0.5 - stripW() / 2, 0, 0)
+        e.base = { x: c.col * pitchX + 0.5 - stripW() / 2, sy: cardH / CARD_ASPECT, h: cardH }; e.el = c.el || null
+        e.obj.position.set(e.base.x, 0, 0)
         continue
       }
       if (e && e.obj) { dropUnit(e); cardMeshes.delete(c.uid); e = null }
@@ -290,6 +291,25 @@ export async function createBoard3D(canvas) {
     const a = motes.geometry.attributes.position
     for (let i = 0; i < N; i++) { let y = a.getY(i) + spd[i] * dt; if (y > 3) y = 0; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(now / 3000 + i) * dt * 0.05) }
     a.needsUpdate = true
+    // DOMのカードの動き(召喚の落下・攻撃の突進・ゆれ・消える・持ち上げ)を、そのまま3Dの板に写す
+    for (const e of cardMeshes.values()) {
+      if (!e.obj || !e.el || !e.base) continue
+      const cwPx = e.el.offsetWidth || 1
+      const cs = getComputedStyle(e.el)
+      const m = cs.transform
+      let ax = 1, dy = 1, tx = 0, ty = 0, rot = 0
+      if (m && m !== 'none') {
+        const v = m.slice(m.indexOf('(') + 1, -1).split(',').map(parseFloat)
+        if (m.startsWith('matrix3d')) { ax = v[0]; dy = v[5]; tx = v[12]; ty = v[13]; rot = Math.atan2(v[1], v[0]) }
+        else { ax = v[0]; dy = v[3]; tx = v[4]; ty = v[5]; rot = Math.atan2(v[1], v[0]) }
+      }
+      const sx = Math.hypot(ax, 0) || 1, sy = Math.abs(dy) || 1, c = e.base.h / 2
+      e.obj.scale.set(sx, e.base.sy * sy, 1)
+      e.obj.position.set(e.base.x + tx / cwPx, -ty / cwPx + c * (1 - sy), 0)
+      e.obj.rotation.z = -rot
+      const op = parseFloat(cs.opacity); const o = Number.isFinite(op) ? op : 1
+      if (e.op !== o) { e.op = o; e.obj.userData.setOpacity && e.obj.userData.setOpacity(o) }
+    }
     renderer.render(scene, camera)
   }
   raf = requestAnimationFrame(tick)

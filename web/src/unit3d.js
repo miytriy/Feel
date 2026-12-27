@@ -63,6 +63,18 @@ function loadOutline(name) {
   return e
 }
 
+// 材質ぜんぶの不透明度を、まとめて変える(DOMのカードの透明度に合わせる)。1のときは、元の設定に戻す
+function setOpacity(root, o) {
+  root.traverse((m) => {
+    const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : []
+    mats.forEach((mt) => {
+      if (mt.userData.o0 === undefined) { mt.userData.o0 = mt.opacity; mt.userData.t0 = mt.transparent }
+      if (o >= 0.999) { if (mt.opacity !== mt.userData.o0 || mt.transparent !== mt.userData.t0) { mt.opacity = mt.userData.o0; mt.transparent = mt.userData.t0; mt.needsUpdate = true } }
+      else { if (!mt.transparent) { mt.transparent = true; mt.needsUpdate = true } mt.opacity = mt.userData.o0 * o }
+    })
+  })
+}
+
 export function createUnitFactory(envMap) {
   const texCache = new Map(); const numCache = new Map(); const frameTexCache = new Map()
   const frameTex = (name) => { let t = frameTexCache.get(name); if (!t) { t = loader.load(`${BASE}art/frame_${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; frameTexCache.set(name, t) } return t } // 枠の画像(ユニットで共有。捨てるのは factory.dispose)
@@ -158,12 +170,13 @@ export function createUnitFactory(envMap) {
     }
     // HPバー: 枠の下(板の下の7.7%の場所)
     const barW = W * 0.86, barH = W * 0.048, barY = barZone - W * 0.024 - barH / 2
-    if (d.amulet) { root.userData.dispose = () => { gone = true; own.forEach((o) => o.dispose && o.dispose()) }; return root } // アミュレットには、HPバーがない
+    if (d.amulet) { root.userData.dispose = () => { gone = true; own.forEach((o) => o.dispose && o.dispose()) }; root.userData.setOpacity = (o) => setOpacity(root, o); return root } // アミュレットには、HPバーがない
     const back = new THREE.Mesh(keep(new THREE.BoxGeometry(barW, barH, 0.03)), keep(new THREE.MeshStandardMaterial({ color: 0x1b3a43, roughness: 0.5, metalness: 0.2 }))); back.position.set(0, barY, 0.015); root.add(back)
     const ratio = Math.max(0.001, Math.min(1, d.ratio ?? 1))
     const fill = new THREE.Mesh(keep(new THREE.BoxGeometry(barW, barH * 0.8, 0.036)), keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(d.hpColor || '#37d6a0'), emissive: new THREE.Color(d.hpColor || '#37d6a0'), emissiveIntensity: 0.5, roughness: 0.4 })))
     fill.scale.x = ratio; fill.position.set(-barW * (1 - ratio) / 2, barY, 0.018); root.add(fill)
     root.userData.dispose = () => { gone = true; own.forEach((o) => o.dispose && o.dispose()) }
+    root.userData.setOpacity = (o) => setOpacity(root, o)
     return root
   }
   return { makeUnit, dispose() { numCache.forEach((t) => t.dispose()); frameTexCache.forEach((t) => t.dispose()) } }
