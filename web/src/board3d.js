@@ -251,7 +251,7 @@ export async function createBoard3D(canvas) {
       seen.add(c.uid)
       let e = cardMeshes.get(c.uid)
       const dd = JSON.parse(d)
-      if (dd.follower) { // フォロワー: 立体のモデル(アーチ型の枠・へこませた絵・立体の数字)
+      if (dd.follower || dd.amulet) { // フォロワー・アミュレット: 立体のモデル(アーチ型の枠・へこませた絵・立体の数字)
         if (e && !e.obj) { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); e.tex.dispose(); e.mat.dispose(); cardMeshes.delete(c.uid); e = null }
         if (e && (e.desc !== d || e.cardH !== cardH)) { dropUnit(e); cardMeshes.delete(c.uid); e = null }
         if (!e) { const obj = factory.makeUnit(dd, 1, CARD_ASPECT); obj.scale.set(1, cardH / CARD_ASPECT, 1); e = { obj, desc: d, row: -1, cardH }; cardMeshes.set(c.uid, e) }

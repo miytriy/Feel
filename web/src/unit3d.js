@@ -103,7 +103,7 @@ export function createUnitFactory(envMap) {
 
   // d: カードの記述(cards3d.js)。W×H: カードの板の大きさ(幅=1 のとき H=縦横比)。下の7.7%は、HPバーの場所(枠は、その上)
   function makeUnit(d0, W, H) {
-    const d = { art: d0.art ? d0.art.src : null, fx: d0.art ? d0.art.fx : 50, fy: d0.art ? d0.art.fy : 30, img: d0.img, evo: d0.img === 'follower_evo', name: d0.name, atk: d0.atkP, hp: d0.hpP, cir: d0.cir, spd: d0.spd, atkV: d0.atk, atkUp: d0.atkUp, hpV: d0.hp, hpTone: d0.hpColor, ratio: d0.ratio, hpColor: d0.barColor }
+    const d = { art: d0.art ? d0.art.src : null, fx: d0.art ? d0.art.fx : 50, fy: d0.art ? d0.art.fy : 30, img: d0.img, evo: d0.img === 'follower_evo', name: d0.name, atk: d0.atkP, hp: d0.hpP, cir: d0.cir, spd: d0.spd, atkV: d0.atk, atkUp: d0.atkUp, hpV: d0.hp, hpTone: d0.hpColor, ratio: d0.ratio, hpColor: d0.barColor, amulet: !!d0.amulet, ban: d0.ban }
     const barZone = 0.077 * W // 枠の下の、HPバーの場所
     const yo = barZone, Hf = H - barZone // 枠の下端の高さと、枠の高さ
     const root = new THREE.Group(); const card = new THREE.Group(); root.add(card); card.position.x = -W / 2
@@ -112,20 +112,21 @@ export function createUnitFactory(envMap) {
     let gone = false
     const X = (p) => (p / 100) * W, Y = (p) => yo + (1 - p / 100) * Hf // % → カード内の座標(カードの左下が原点)
     const front = SLAB + 0.002
+    const fx0 = d.amulet ? 0.0775 * W : 0, Wf = d.amulet ? 0.845 * W : W // アミュレットの枠は、カードの左右に7.75%ずつ空ける
     // 枠: 画像の輪郭に沿った薄い板(側面は金属)+ 前面に画像そのまま
     const build = (o) => {
       if (gone) return
       const slabGeo = keep(new THREE.ExtrudeGeometry(o.shapes, { depth: SLAB, bevelEnabled: false, curveSegments: 1, steps: 1 }))
-      slabGeo.scale(W, Hf, 1) // 輪郭は 0〜1 の座標 → カードの大きさへ
+      slabGeo.scale(Wf, Hf, 1) // 輪郭は 0〜1 の座標 → カードの大きさへ
       const sideMat = keep(metal(d.evo ? 0xd9b85c : 0xc9c2e0, { roughness: 0.32 }))
-      const slab = new THREE.Mesh(slabGeo, sideMat); slab.position.set(0, yo, 0); card.add(slab)
+      const slab = new THREE.Mesh(slabGeo, sideMat); slab.position.set(fx0, yo, 0); card.add(slab)
       const tex = frameTex(d.img); const fm = keep(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }))
-      const face = new THREE.Mesh(keep(new THREE.PlaneGeometry(W, Hf)), fm); face.position.set(W / 2, yo + Hf / 2, front); face.renderOrder = 3; card.add(face)
+      const face = new THREE.Mesh(keep(new THREE.PlaneGeometry(Wf, Hf)), fm); face.position.set(fx0 + Wf / 2, yo + Hf / 2, front); face.renderOrder = 3; card.add(face)
       // 絵: 窓の奥(板の中にへこませる)
       if (o.win) {
-        const pts = o.win.map(([x, y]) => new THREE.Vector2(x * W, yo + (1 - y) * Hf))
+        const pts = o.win.map(([x, y]) => new THREE.Vector2(fx0 + x * Wf, yo + (1 - y) * Hf))
         const artShape = new THREE.Shape(pts); const artGeo = keep(new THREE.ShapeGeometry(artShape, 1))
-        const [wl, wt, ww, wh] = [o.wbox[0] * W, o.wbox[1] * Hf, o.wbox[2] * W, o.wbox[3] * Hf]; const x0 = wl, y0 = yo + Hf - wt - wh
+        const [wl, wt, ww, wh] = [fx0 + o.wbox[0] * Wf, o.wbox[1] * Hf, o.wbox[2] * Wf, o.wbox[3] * Hf]; const x0 = wl, y0 = yo + Hf - wt - wh
         const pos = artGeo.attributes.position, uv = artGeo.attributes.uv
         for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / ww, (pos.getY(i) - y0) / wh)
         const artMat = keep(new THREE.MeshStandardMaterial({ color: d.art ? 0xffffff : 0x141c26, emissive: d.art ? 0xffffff : 0x0d1218, emissiveIntensity: d.art ? 0.4 : 1, roughness: 0.85, metalness: 0 }))
@@ -133,9 +134,9 @@ export function createUnitFactory(envMap) {
         const art = new THREE.Mesh(artGeo, artMat); art.position.z = SLAB * 0.25; card.add(art)
         const lip = new THREE.Mesh(keep(new THREE.ShapeGeometry(artShape, 1)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })))
         lip.position.z = SLAB * 0.25 + 0.002; card.add(lip)
-        if (!d.art) { // 絵がないとき: 名前の帯
+        if (!d.art || d.amulet) { // 絵がないとき・アミュレット: 名前の帯
           const nt = keep(nameTex(d.name || '')); const band = new THREE.Mesh(keep(new THREE.PlaneGeometry(ww * 0.92, ww * 0.92 * (96 / 512))), keep(new THREE.MeshBasicMaterial({ map: nt, transparent: true })))
-          band.position.set(wl + ww / 2, yo + Hf * 0.55, SLAB * 0.25 + 0.004); card.add(band)
+          if (d.amulet && d.ban) { const [bl, bt, bw, bh] = d.ban.map(parseFloat); band.geometry.dispose(); band.geometry = keep(new THREE.PlaneGeometry(Wf * bw / 100, Hf * bh / 100)); band.position.set(fx0 + Wf * (bl + bw / 2) / 100, yo + Hf * (1 - (bt + bh / 2) / 100), SLAB * 0.25 + 0.004) } else band.position.set(wl + ww / 2, yo + Hf * 0.55, SLAB * 0.25 + 0.004); card.add(band)
         }
       }
     }
@@ -145,8 +146,8 @@ export function createUnitFactory(envMap) {
       const n = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, w / 2)), keep(new THREE.MeshBasicMaterial({ map: numTex(text, color), transparent: true, depthWrite: false })))
       n.position.set(X(bx), Y(by), front + 0.012); n.renderOrder = 4; card.add(n)
     }
-    if (d.atk && d.hp) { num(String(d.atkV), d.atkUp ? '#7dff9c' : '#ffffff', d.atk[0], d.atk[1], W * 0.27); num(String(d.hpV), d.hpTone || '#ffffff', d.hp[0], d.hp[1], W * 0.27) }
-    if (d.cir) { // 速度の丸(窓の左上)
+    if (!d.amulet && d.atk && d.hp) { num(String(d.atkV), d.atkUp ? '#7dff9c' : '#ffffff', d.atk[0], d.atk[1], W * 0.27); num(String(d.hpV), d.hpTone || '#ffffff', d.hp[0], d.hp[1], W * 0.27) }
+    if (!d.amulet && d.cir) { // 速度の丸(窓の左上)
       const sp = W * 0.15; const circ = new THREE.Shape(); circ.absarc(0, 0, sp * 0.5, 0, Math.PI * 2)
       const g = new THREE.Group(); g.position.set(X(d.cir[0]), Y(d.cir[1]), front - 0.004)
       const rm = new THREE.Mesh(keep(new THREE.ExtrudeGeometry(circ, { depth: 0.016, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 2, curveSegments: 20 })), keep(metal(0xe8cf8a, { metalness: 0.95, roughness: 0.22 }))); g.add(rm)
@@ -157,6 +158,7 @@ export function createUnitFactory(envMap) {
     }
     // HPバー: 枠の下(板の下の7.7%の場所)
     const barW = W * 0.86, barH = W * 0.048, barY = barZone - W * 0.024 - barH / 2
+    if (d.amulet) { root.userData.dispose = () => { gone = true; own.forEach((o) => o.dispose && o.dispose()) }; return root } // アミュレットには、HPバーがない
     const back = new THREE.Mesh(keep(new THREE.BoxGeometry(barW, barH, 0.03)), keep(new THREE.MeshStandardMaterial({ color: 0x1b3a43, roughness: 0.5, metalness: 0.2 }))); back.position.set(0, barY, 0.015); root.add(back)
     const ratio = Math.max(0.001, Math.min(1, d.ratio ?? 1))
     const fill = new THREE.Mesh(keep(new THREE.BoxGeometry(barW, barH * 0.8, 0.036)), keep(new THREE.MeshStandardMaterial({ color: new THREE.Color(d.hpColor || '#37d6a0'), emissive: new THREE.Color(d.hpColor || '#37d6a0'), emissiveIntensity: 0.5, roughness: 0.4 })))
