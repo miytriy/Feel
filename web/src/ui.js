@@ -1,5 +1,6 @@
 // Feel - 画面の共通部品: スマホ/PCの切り替え(画面の幅で自動)と、全体の見た目の基本設定
 import { useEffect, useState } from 'react'
+import { loadSettings } from './settings.js'
 
 export const DESKTOP_MIN = 900 // この幅(px)以上ならPC用の画面にする
 export const FONT = '"Hiragino Sans","Noto Sans JP",system-ui,sans-serif'
@@ -30,12 +31,21 @@ C.red = C.enemy
 export const alpha = (color, pct) => `color-mix(in srgb, ${color} ${pct}%, transparent)`
 const vars = (p) => Object.entries(p).map(([k, v]) => `--c-${k}: ${v};`).join(' ')
 
+const layoutMode = () => { try { return loadSettings().layoutMode || 'auto' } catch { return 'auto' } }
 const query = `(min-width: ${DESKTOP_MIN}px)`
 const detect = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(query).matches : false)
 
-// 画面の幅が DESKTOP_MIN 以上のとき true(ウィンドウの大きさを変えると、すぐに切り替わる)
+// PC用の画面にするかどうか。設定の「画面の配置」で、自動 / スマホ用 / パソコン用 を選べる。
+// 自動: 画面の幅が DESKTOP_MIN 以上のとき true(ウィンドウの大きさを変えると、すぐに切り替わる)
 export function useIsDesktop() {
   const [desktop, setDesktop] = useState(detect)
+  const [mode, setMode] = useState(layoutMode)
+  useEffect(() => {
+    const onSet = () => setMode(layoutMode())
+    window.addEventListener('feel-settings', onSet)
+    window.addEventListener('storage', onSet)
+    return () => { window.removeEventListener('feel-settings', onSet); window.removeEventListener('storage', onSet) }
+  }, [])
   useEffect(() => {
     if (!window.matchMedia) return
     const mq = window.matchMedia(query)
@@ -44,7 +54,37 @@ export function useIsDesktop() {
     mq.addEventListener ? mq.addEventListener('change', on) : mq.addListener(on)
     return () => (mq.removeEventListener ? mq.removeEventListener('change', on) : mq.removeListener(on))
   }, [])
-  return desktop
+  return mode === 'pc' ? true : mode === 'phone' ? false : desktop
+}
+
+// スマホ・タブレットでの、画面の見え方(viewport)を決める。
+//   自動: 横向きのときは、幅1280pxの画面を縮めて全体を1画面に収める(パソコン用の配置)/ 縦向きは、端末の幅に合わせる(スマホ用の配置)
+//   スマホ用: いつも端末の幅に合わせる / パソコン用: いつも幅1280pxを縮めて出す
+// 縮めるのは、ブラウザの表示(viewport)ごとなので、座標・当たり判定・3D盤面は、そのまま合う。
+export const DESIGN_H = 720 // 設計上の高さ。横幅は、端末の縦横比に合わせて決める(横長の端末ほど広く)
+export const designWidth = () => { const a = Math.max(screen.width, screen.height), b = Math.min(screen.width, screen.height); return Math.round(Math.max(1280, Math.min(1800, (a / b) * DESIGN_H))) }
+export function useViewportFit() {
+  useEffect(() => {
+    const meta = document.querySelector('meta[name=viewport]')
+    if (!meta || !window.matchMedia) return
+    const touch = window.matchMedia('(pointer: coarse)').matches
+    if (!touch) return // マウスのパソコンは、そのまま
+    const base = 'width=device-width, initial-scale=1.0, minimum-scale=1.0'
+    const small = Math.max(screen.width, screen.height) < 1500 // 大きなタブレット以外
+    let last = ''
+    const update = () => {
+      const mode = layoutMode()
+      const landscape = window.matchMedia('(orientation: landscape)').matches
+      const scaled = small && (mode === 'pc' || (mode === 'auto' && landscape))
+      const c = scaled ? `width=${designWidth()}, minimum-scale=0.1` : base // initial-scale は付けない: 幅1280が画面に収まる倍率に、ブラウザが決める
+      if (c !== last) { last = c; meta.setAttribute('content', c) }
+    }
+    update()
+    window.addEventListener('orientationchange', update)
+    window.addEventListener('resize', update)
+    window.addEventListener('feel-settings', update)
+    return () => { window.removeEventListener('orientationchange', update); window.removeEventListener('resize', update); window.removeEventListener('feel-settings', update) }
+  }, [])
 }
 
 // 全体の基本設定(1回だけ入れる): スマホで画面幅に合わせる・余白をなくす・ボタンを押しやすくする

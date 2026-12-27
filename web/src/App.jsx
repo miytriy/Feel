@@ -46,7 +46,7 @@ import { ALL_SPELLS } from './battle/spells/index.js'
 import { loadParties, saveParty, getActiveParty, setActiveParty, partyToSlots, partyToSpells, partyCount, putParty, cacheParties, hasAnyParty, normalize as normalizeParties, partiesOf, flatIndex, localIndex } from './battle/parties.js'
 import ErrorBoundary from './ErrorBoundary.jsx'
 import GateScreen from './GateScreen.jsx'
-import { useIsDesktop, useRemembered, C, FONT } from './ui.js'
+import { useIsDesktop, useViewportFit, useRemembered, C, FONT } from './ui.js'
 
 const PITY_COUNT = 40
 const COST = 500 // ガチャ1回の交易石(server/config.js の COST_PER_PULL と同じにする)
@@ -891,6 +891,7 @@ function App() {
 }
 
 export default function AppRoot() {
+  useViewportFit() // スマホの横向きは、幅1280pxの画面を縮めて、全体を1画面に出す
   return <Suspense fallback={<LoadingScreen duration={1400} />}><App /></Suspense>
 }
 
