@@ -67,6 +67,11 @@ function Board3DInner({ counts }) {
       const L = Math.min(...nat.map((n) => n.left)), T = Math.min(...nat.map((n) => n.top))
       const R = Math.max(...nat.map((n) => n.left + n.w)), B = Math.max(...nat.map((n) => n.top + n.fh))
       const out = b.layout({ W: vw, H: vh, box: { x: L + offX, y: T + offY, w: R - L, h: B - T }, pitchX: 1 + ref.gap / cw, cardH, slotW: ref.packed ? 0.8 : 0.97 })
+      try { // 3Dの境界線が、段の枠(レイアウト上)の境目から何px下にあるか。盤面をずらしても変わらない値として、画面側(BattleScreen)に渡す
+        const cv = cvRef.current; const bd = els[1].parentElement; const dm = bd.getBoundingClientRect().top + (els[1].offsetTop + els[1].offsetHeight + els[2].offsetTop) / 2
+        const off = cv.getBoundingClientRect().top + b.dividerY() - dm
+        if (Number.isFinite(off) && Math.abs((window.__boardMidOff ?? -1e9) - off) > 0.25) { window.__boardMidOff = off; window.dispatchEvent(new Event('feel-boardmid')) }
+      } catch { /* 取れないときは、段の枠の境目から決める */ }
       const cardsOn = !!st.current.cards
       els.forEach((e, i) => {
         const n = nat[i]; const q = out[i]; const s = q.ppu / cw

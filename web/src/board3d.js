@@ -334,6 +334,7 @@ export async function createBoard3D(canvas) {
   raf = requestAnimationFrame(tick)
 
   return {
+    dividerY: () => P(0, 0.07, 0)[1], // 相手と自分の境界線の、画面での縦の位置(canvas内)
     layout, setOccupancy, syncCards, rowQuad, setLean(v) { leanDeg = v },
     setBaseLean(v) { baseLean = v; leanDeg = leanOf(PITCH_DEG) },
     setPitch(deg) { PITCH_DEG = deg; leanDeg = leanOf(deg); aimCamera() },

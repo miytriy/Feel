@@ -1076,7 +1076,7 @@ function CrestSlots({ state, team, inline = false, flagFx = {}, inspectId = null
                   </>
                 ) : (c ? c.name.slice(0, 1) : '')}
                 {c && <CrestGlow tick={flagFx[`crest:${team}:${c.name}`] || 0} id={`crest:${team}:${c.name}`} />}
-                {c && c.countdown != null && <span style={{ position: 'absolute', top: -6, right: -6, minWidth: 16, height: 16, padding: '0 3px', borderRadius: 8, boxSizing: 'border-box', background: C.mute, color: C.paper, fontSize: 10, lineHeight: '16px', textAlign: 'center' }}>{c.countdown}</span>}
+                {c && c.countdown != null && c.countdown > 0 && <span aria-hidden="true" data-testid="crest-cd-num" style={{ position: 'absolute', right: -6, bottom: -4, zIndex: 3, pointerEvents: 'none', fontFamily: 'Georgia, "Times New Roman", serif', fontWeight: 700, lineHeight: 1, fontSize: 26, color: '#9ff5d0', textShadow: '0 0 6px rgba(80,230,190,0.85), 0 0 14px rgba(60,200,170,0.6), 0 2px 3px rgba(0,30,40,0.9)', WebkitTextStroke: '0.8px rgba(0,60,60,0.55)' }}>{c.countdown}</span>}
               </span>
             )
           })}
@@ -2063,6 +2063,30 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const namesRef = useRef({ A: [], B: [] })
   const savedRef = useRef(null) // 記録ずみの対戦(二重に記録しない)
   const desktop = useIsDesktop() // 画面の幅が広い(PC)ときは、画面全体を使うレイアウトにする
+  // 相手と自分の場の境界線(3D盤面の中央)が、いつも画面の縦の真ん中に来るよう、盤面の上の余白を調整する
+  const deskRef = useRef(null)
+  const [deskTop, setDeskTop] = useState(8)
+  const deskRefs = useRef({ n: 0 })
+  useLayoutEffect(() => {
+    if (!desktop) return undefined
+    const fit = () => {
+      const board = deskRef.current
+      if (!board) return
+      const a = board.querySelector('[data-row3d="1"]'), b = board.querySelector('[data-row3d="2"]')
+      if (!a || !b) return
+      const mid = board.getBoundingClientRect().top + (a.offsetTop + a.offsetHeight + b.offsetTop) / 2 + (Number.isFinite(window.__boardMidOff) ? window.__boardMidOff : 0) // 段の枠の境目 + 3D盤面の境界線とのずれ
+      const d = window.innerHeight / 2 - mid
+      if (Math.abs(d) <= 1) return
+      if (++deskRefs.current.n > 14) return // 行き来し続けないよう、1回の見直しで調整する回数に上限を付ける
+      setDeskTop((h) => Math.max(-60, Math.round((h + d) * 2) / 2)) // 余白が足りないときは、上に少し食い込ませる(行動順バーの下に隠れる分)
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    if (deskRef.current) ro.observe(deskRef.current)
+    const onResize = () => { deskRefs.current.n = 0; fit() }
+    window.addEventListener('resize', onResize); window.addEventListener('feel-boardmid', fit)
+    return () => { ro.disconnect(); window.removeEventListener('resize', onResize); window.removeEventListener('feel-boardmid', fit) }
+  })
 
   const actor = state ? getActiveUnit(state) : null
   const cpuTurn = !online && !!actor && actor.team === 'B' && !state.winner
@@ -3252,8 +3276,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
-            <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 8 }} />
-            <div data-testid="desk-board" style={{ position: 'relative', isolation: 'isolate', display: 'grid', gridTemplateColumns: 'minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)', columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
+            <div aria-hidden="true" style={{ flex: 'none', height: Math.max(0, deskTop) }} />
+            <div ref={deskRef} data-testid="desk-board" style={{ marginTop: Math.min(0, deskTop), position: 'relative', isolation: 'isolate', display: 'grid', gridTemplateColumns: `minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)`, columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
               <Board3DLayer counts={[enemies.length, enemySummons.length, playerSummons.length, players.length]} />
               {/* 左: ポーズ・バトルログ / 自分のクレスト・クラス能力・情報(左下) */}
               <div style={{ gridColumn: 1, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'end' }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
@@ -3273,7 +3297,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
                 <SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} />
               </div>
             </div>
-            <div aria-hidden="true" style={{ flex: '3 1 0', minHeight: 0 }} />
+            <div aria-hidden="true" style={{ flex: '1 1 0', minHeight: 0 }} />
           </div>
           {(spellsBlock || artifactBlock) && (
             <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
