@@ -101,9 +101,9 @@ function Board3DInner({ counts }) {
         if (dead) return
         const b = await createBoard3D(cv); if (dead) { b.dispose(); return }
         st.current.b = b
-        b.setPitch(loadSettings().boardAngle ?? 50)
-        st.current.angle = loadSettings().boardAngle ?? 50
-        const onSet = () => { const a = loadSettings().boardAngle ?? 50; if (a !== st.current.angle) { st.current.angle = a; b.setPitch(a); apply() } }
+        const ls0 = loadSettings(); b.setBaseLean(ls0.cardLean ?? 90); b.setPitch(ls0.boardAngle ?? 50)
+        st.current.angle = `${ls0.boardAngle ?? 50}/${ls0.cardLean ?? 90}`
+        const onSet = () => { const s2 = loadSettings(); const key = `${s2.boardAngle ?? 50}/${s2.cardLean ?? 90}`; if (key !== st.current.angle) { st.current.angle = key; b.setBaseLean(s2.cardLean ?? 90); b.setPitch(s2.boardAngle ?? 50); apply() } }
         window.addEventListener('feel-settings', onSet); offSet = () => window.removeEventListener('feel-settings', onSet)
         b.setOccupancy(counts)
         if (!new URLSearchParams(location.search).has('nocards')) { st.current.cards = true; setCards3D(true); let q = 0; offCards = onCardsChange(() => { if (!q) q = requestAnimationFrame(() => { q = 0; apply() }) }) } // カードを3Dの板で描く(?nocards で、今までのカードに戻せる)

@@ -222,7 +222,8 @@ export async function createBoard3D(canvas) {
 
 
   // ---- 各段は、盤面に立つ1枚の傾いた板(足元を軸に、上を奥へ倒す)。カードの板は、その上の5つの場所に立つ ----
-  const leanOf = (p) => (p <= 60 ? 14 : 14 + ((p - 60) / 29) * 76) // カードは、盤面に立つ(垂直から14度だけ奥へ)。真上に近いほど、盤面に寝る
+  let baseLean = 90 // 設定の「カードの傾き」(垂直から奥へ何度倒すか)
+  const leanOf = (p) => (p <= 60 ? baseLean : baseLean + ((p - 60) / 29) * (90 - baseLean)) // 真上に近いほど、盤面に寝る
   let leanDeg = leanOf(PITCH_DEG)
   const rowGroups = ROW_Z.map(() => { const g = new THREE.Group(); scene.add(g); return g })
   const footZ = (i) => ROW_Z[i] + cardH / 2 - 0.05
@@ -295,6 +296,7 @@ export async function createBoard3D(canvas) {
 
   return {
     layout, setOccupancy, syncCards, rowQuad, setLean(v) { leanDeg = v },
+    setBaseLean(v) { baseLean = v; leanDeg = leanOf(PITCH_DEG) },
     setPitch(deg) { PITCH_DEG = deg; leanDeg = leanOf(deg); aimCamera() },
     dispose() { alive = false; for (const e of cardMeshes.values()) { if (e.obj) dropUnit(e); else { e.tex.dispose(); e.mat.dispose() } } factory.dispose(); envTex.dispose(); cancelAnimationFrame(raf); disposables.forEach((d) => d.dispose && d.dispose()); renderer.dispose() },
   }
