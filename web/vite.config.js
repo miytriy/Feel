@@ -25,7 +25,7 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any', // 縦・横どちらでも回転できる(端末の自動回転に従う)
         background_color: '#0b0b12',
         theme_color: '#0b0b12',
         icons: [
