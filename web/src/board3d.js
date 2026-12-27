@@ -282,6 +282,8 @@ export async function createBoard3D(canvas) {
     for (const [k, e] of cardMeshes) if (!seen.has(k)) { if (e.obj) dropUnit(e); else { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); e.tex.dispose(); e.mat.dispose() } cardMeshes.delete(k) }
   }
 
+  const DROP_MS = (typeof window !== "undefined" && window.__dropMs) || 620 // 召喚の落下の長さ(検査用に window.__dropMs で変えられる)
+  const DROP_H = 1.5 // 落ちてくる高さ(カードの幅=1)
   const tick = (now) => {
     if (!alive) return
     raf = requestAnimationFrame(tick)
@@ -303,11 +305,28 @@ export async function createBoard3D(canvas) {
         if (m.startsWith('matrix3d')) { ax = v[0]; dy = v[5]; tx = v[12]; ty = v[13]; rot = Math.atan2(v[1], v[0]) }
         else { ax = v[0]; dy = v[3]; tx = v[4]; ty = v[5]; rot = Math.atan2(v[1], v[0]) }
       }
-      const sx = Math.hypot(ax, 0) || 1, sy = Math.abs(dy) || 1, c = e.base.h / 2
+      let sx = Math.hypot(ax, 0) || 1, sy = Math.abs(dy) || 1; const c = e.base.h / 2
+      // 召喚: 盤面の上から、本物の高さで落ちて、ポンと置かれる(落ちる→つぶれる→小さく弾む→止まる)
+      const sm = e.el.getAttribute('data-summon')
+      if (sm && sm !== e.sm) { e.sm = sm; e.drop = now }
+      let lift = 0, op3 = 1
+      if (e.drop != null) {
+        const p = (now - e.drop) / DROP_MS
+        if (p >= 1) e.drop = null
+        else if (p < 0) lift = DROP_H
+        else {
+          op3 = Math.min(1, p / 0.12)
+          if (p < 0.5) { const q = p / 0.5; lift = DROP_H * (1 - q * q) }
+          else if (p < 0.78) { const q = (p - 0.5) / 0.28; lift = 0.2 * Math.sin(Math.PI * q) }
+          if (p >= 0.5 && p < 0.7) { const q = Math.sin(Math.PI * (p - 0.5) / 0.2); sx *= 1 + 0.07 * q; sy *= 1 - 0.06 * q } // 着地でつぶれる
+        }
+      }
       e.obj.scale.set(sx, e.base.sy * sy, 1)
-      e.obj.position.set(e.base.x + tx / cwPx, -ty / cwPx + c * (1 - sy), 0)
+      // 「上」は、板の向きに合わせて、板の座標へ直す(平置きなら、板に垂直な向き)
+      const la = (leanDeg * Math.PI) / 180
+      e.obj.position.set(e.base.x + tx / cwPx, -ty / cwPx + c * (1 - sy) + lift * Math.cos(la), lift * Math.sin(la))
       e.obj.rotation.z = -rot
-      const op = parseFloat(cs.opacity); const o = Number.isFinite(op) ? op : 1
+      const op = parseFloat(cs.opacity); const o = (Number.isFinite(op) ? op : 1) * op3
       if (e.op !== o) { e.op = o; e.obj.userData.setOpacity && e.obj.userData.setOpacity(o) }
     }
     renderer.render(scene, camera)
