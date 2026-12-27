@@ -3,7 +3,9 @@
 // → 操作・演出・キーボードは今までどおり。盤面の「奥行き」だけが本物の3Dになる。
 // 使い方: const b = await createBoard3D(canvas); b.layout({ W, H, box, pitchX }) → 段ごとの { cx, cy, ppu }; b.setOccupancy([n0,n1,n2,n3]); b.dispose()
 import * as THREE from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { cardOf } from './cards3d.js'
+import { createUnitFactory } from './unit3d.js'
 
 const COLS = 5
 const CARD_H = 1.19 // カードの高さ(幅=1のとき)。盤面のカード(縦横 1:1.19)に合わせる
@@ -233,7 +235,11 @@ export async function createBoard3D(canvas) {
     const hw = stripW() / 2
     return [toScreen(i, -hw, 0), toScreen(i, hw, 0), toScreen(i, hw, cardH), toScreen(i, -hw, cardH)]
   }
-  const cardMeshes = new Map() // key → { mesh, tex, canvas, desc }
+  // ユニットの金属の映り込み用の環境(盤面の材質には使わない)
+  const pmrem = new THREE.PMREMGenerator(renderer); const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose()
+  const factory = createUnitFactory(envTex)
+  const dropUnit = (e) => { if (e.obj.parent) e.obj.parent.remove(e.obj); e.obj.userData.dispose && e.obj.userData.dispose() }
+  const cardMeshes = new Map() // key → { mesh, tex, canvas, desc }(フォロワーは { obj, desc, row }: 立体モデル)
   const cardGeo = keep(new THREE.PlaneGeometry(1, CARD_ASPECT))
   function syncCards(list) {
     placeRows()
@@ -242,6 +248,16 @@ export async function createBoard3D(canvas) {
       const d = cardOf(c.uid); if (!d) continue
       seen.add(c.uid)
       let e = cardMeshes.get(c.uid)
+      const dd = JSON.parse(d)
+      if (dd.follower) { // フォロワー: 立体のモデル(アーチ型の枠・へこませた絵・立体の数字)
+        if (e && !e.obj) { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); e.tex.dispose(); e.mat.dispose(); cardMeshes.delete(c.uid); e = null }
+        if (e && (e.desc !== d || e.cardH !== cardH)) { dropUnit(e); cardMeshes.delete(c.uid); e = null }
+        if (!e) { const obj = factory.makeUnit(dd, 1, CARD_ASPECT); obj.scale.set(1, cardH / CARD_ASPECT, 1); e = { obj, desc: d, row: -1, cardH }; cardMeshes.set(c.uid, e) }
+        if (e.row !== c.row) { if (e.obj.parent) e.obj.parent.remove(e.obj); rowGroups[c.row].add(e.obj); e.row = c.row }
+        e.obj.position.set(c.col * pitchX + 0.5 - stripW() / 2, 0, 0)
+        continue
+      }
+      if (e && e.obj) { dropUnit(e); cardMeshes.delete(c.uid); e = null }
       if (!e) {
         const cv = document.createElement('canvas'); cv.width = TEX_W; cv.height = Math.round(TEX_W * CARD_ASPECT)
         const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter
@@ -260,7 +276,7 @@ export async function createBoard3D(canvas) {
         need.forEach((n) => { if (!n.ok) n.subs.add(() => { if (e.desc === d) redraw() }) })
       }
     }
-    for (const [k, e] of cardMeshes) if (!seen.has(k)) { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); e.tex.dispose(); e.mat.dispose(); cardMeshes.delete(k) }
+    for (const [k, e] of cardMeshes) if (!seen.has(k)) { if (e.obj) dropUnit(e); else { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); e.tex.dispose(); e.mat.dispose() } cardMeshes.delete(k) }
   }
 
   const tick = (now) => {
@@ -279,6 +295,6 @@ export async function createBoard3D(canvas) {
   return {
     layout, setOccupancy, syncCards, rowQuad, setLean(v) { leanDeg = v },
     setPitch(deg) { PITCH_DEG = deg; leanDeg = Math.min(90, deg + 26); aimCamera() },
-    dispose() { alive = false; for (const e of cardMeshes.values()) { e.tex.dispose(); e.mat.dispose() }; cancelAnimationFrame(raf); disposables.forEach((d) => d.dispose && d.dispose()); renderer.dispose() },
+    dispose() { alive = false; for (const e of cardMeshes.values()) { if (e.obj) dropUnit(e); else { e.tex.dispose(); e.mat.dispose() } } factory.dispose(); envTex.dispose(); cancelAnimationFrame(raf); disposables.forEach((d) => d.dispose && d.dispose()); renderer.dispose() },
   }
 }
