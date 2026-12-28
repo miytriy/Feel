@@ -89,7 +89,25 @@ const CPU_LEVEL_LIST = CPU_LEVELS.filter((l) => !l.hidden).map((l) => ({
 }))
 
 function App() {
-  const [screen, setScreen] = useState('home')
+  const [screen, setScreenRaw] = useState('home')
+  // 画面の履歴: 「戻る」は、ひとつ前にいた画面へ戻る(固定の行き先に送らない)。ホームへ行ったら、履歴は空にする。
+  //   すでに履歴にある画面へ進むときは、その画面まで戻ったことにする(行ったり来たりで、履歴が増え続けない)。「読み込み」は履歴に残さない
+  const curRef = useRef('home')
+  const hist = useRef([])
+  const setScreen = (t) => {
+    const from = curRef.current
+    if (t === from) return
+    const h = hist.current
+    if (t === 'home') h.length = 0
+    else { const i = h.lastIndexOf(t); if (i >= 0) h.length = i; else if (from !== 'loading') h.push(from) }
+    curRef.current = t; setScreenRaw(t)
+  }
+  const back = (fallback, skip = []) => { // ひとつ前の画面へ(skip の画面は飛ばす)。履歴が空なら fallback へ
+    const h = hist.current
+    while (h.length && skip.includes(h[h.length - 1])) h.pop()
+    const t = h.length ? h.pop() : fallback
+    curRef.current = t; setScreenRaw(t)
+  }
   const [user, setUser] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [me, setMe] = useState(null)
@@ -135,7 +153,7 @@ function App() {
   const [farmStage, setFarmStage] = useRemembered('farm.stage', 'exp') // 周回: 最後に開いていたステージ
   const [farmSel, setFarmSel] = useRemembered('farm.level', 'lv1') // 周回: 最後に選んでいたレベル
   const [farmRun, setFarmRun] = useState(null) // 周回の対戦中: そのステージのid(チーム選び・対戦から、周回の画面へ戻る印)
-  const backOf = (lv, stage) => (stage ? 'farm' : lv >= 6 ? 'play' : 'cpu') // 「戻る」: 周回は周回へ / 高難易度(Lv.6)は案内所へ / ふつうのCPU戦はレベル選びへ
+  const exitFlow = (lv, stage) => back(stage ? 'farm' : lv >= 6 ? 'play' : 'cpu', ['team', 'loading', 'battle']) // 対戦から出る: 始めた画面へ(チーム選びは飛ばす)。履歴がなければ、周回は周回へ / 高難易度は案内所へ / ふつうのCPU戦はレベル選びへ
   const openFarm = (id) => { if (farmStageOf(id)) setFarmStage(id); setFarmRun(null); setScreen('farm') }
   const [rankRun, setRankRun] = useState(null) // ランクマッチで使うチーム { team, spells }(なければ、保存した編成)
   const [replayRun, setReplayRun] = useState(null) // 再生中のリプレイ { id, client, init, side, opp, ok }
@@ -484,7 +502,7 @@ function App() {
       ? { team: partyToSlots(activeP, ALL_CHARACTERS).filter(Boolean), spells: partyToSpells(activeP, ALL_SPELLS) }
       : { team: (loadFormation(ALL_CHARACTERS) || defaultFormation(ALL_CHARACTERS, DEFAULT_PLAYER_IDS)).filter(Boolean), spells: loadSpellSet(ALL_SPELLS) })
     return (
-      <ErrorBoundary onExit={() => setScreen('play')}>
+      <ErrorBoundary onExit={() => back('play')}>
         <RandomMatchScreen
           settingsView={battleSettings}
           team={saved.team}
@@ -495,14 +513,14 @@ function App() {
           onChangeTeam={() => setScreen('randomteam')}
           loggedIn={!!user}
           onRoom={() => { setPvpRun({ id: Date.now(), team: saved.team, spells: saved.spells, format: randomFormat }); setScreen('pvp') }}
-          onExit={() => setScreen('play')}
+          onExit={() => back('play')}
         />
       </ErrorBoundary>
     )
   }
   if (current === 'randomteam') {
     return (
-      <ErrorBoundary onExit={() => setScreen('random')}>
+      <ErrorBoundary onExit={() => back('random')}>
         <FormationScreen
           title="使用デッキ"
           guideFormat={randomFormat}
@@ -514,7 +532,7 @@ function App() {
           onSaveParty={randomPartyApi ? randomPartyApi.save : null}
           onPartyChange={randomPartyApi ? randomPartyApi.setActive : null}
           onStart={(chars, spells) => { setRankRun({ team: chars.filter(Boolean), spells: spells || [] }); setScreen('random') }}
-          onExit={() => setScreen('random')}
+          onExit={() => back('random')}
         />
       </ErrorBoundary>
     )
@@ -524,8 +542,8 @@ function App() {
   if (current === 'pvp') {
     if (!pvpRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
-      <ErrorBoundary onExit={() => setScreen('play')}>
-        <PvpScreen settingsView={battleSettings} key={pvpRun.id} team={pvpRun.team} spells={pvpRun.spells} format={pvpRun.format} onExit={() => setScreen('random')} />
+      <ErrorBoundary onExit={() => back('play')}>
+        <PvpScreen settingsView={battleSettings} key={pvpRun.id} team={pvpRun.team} spells={pvpRun.spells} format={pvpRun.format} onExit={() => back('random')} />
       </ErrorBoundary>
     )
   }
@@ -543,7 +561,7 @@ function App() {
       rewards: Object.entries(st.drops[n]).map(([id, amount]) => ({ label: itemName(id), amount: Array.isArray(amount) ? `${amount[0]}〜${amount[1]}` : amount })),
     }))
     return (
-      <ErrorBoundary onExit={() => setScreen('play')}>
+      <ErrorBoundary onExit={() => back('play')}>
         <CpuBattleScreen
           title={st.name}
           levels={farmLevels}
@@ -552,7 +570,7 @@ function App() {
           levelIdInit={farmSel}
           onSelect={(l) => setFarmSel(l.id)}
           onChallenge={(l) => { setFarmSel(l.id); setCpuLevel(l.num); setFarmRun(st.id); setCpuSel(`lv${l.num}`); setScreen('team') }}
-          onExit={() => setScreen('play')}
+          onExit={() => back('play')}
         />
       </ErrorBoundary>
     )
@@ -561,7 +579,7 @@ function App() {
   // CPU戦: レベルを選ぶ
   if (current === 'cpu') {
     return (
-      <ErrorBoundary onExit={() => setScreen('play')}>
+      <ErrorBoundary onExit={() => back('play')}>
         <CpuBattleScreen
           levels={unlockLv >= 1 ? [...CPU_LEVEL_LIST, TEST_ENTRY, DPT_ENTRY] : CPU_LEVEL_LIST}
           format={cpuFormat}
@@ -569,7 +587,7 @@ function App() {
           levelIdInit={unlockLv >= 1 || (cpuSel !== 'test' && cpuSel !== 'dpt') ? cpuSel : `lv${cpuLevel}`}
           onSelect={(l) => { setCpuSel(l.id); if (!l.test) setCpuLevel(l.num) }}
           onChallenge={(l) => { setFarmRun(null); setCpuSel(l.id); if (!l.test) setCpuLevel(l.num); setScreen('team') }}
-          onExit={() => setScreen('play')}
+          onExit={() => back('play')}
         />
       </ErrorBoundary>
     )
@@ -578,7 +596,7 @@ function App() {
   // チーム: 対戦に出すキャラ・スペルを選ぶ(アカウントなら、保存したパーティーも選べる)
   if (current === 'team') {
     return (
-      <ErrorBoundary onExit={() => setScreen(backOf(cpuLevel, farmRun))}>
+      <ErrorBoundary onExit={() => exitFlow(cpuLevel, farmRun)}>
         <FormationScreen
           title="チーム"
           guideFormat={cpuFormat}
@@ -594,7 +612,7 @@ function App() {
             if (cpuSel === 'test' && unlockLv >= 1) { setTestMine({ team: chars, spells: spells || [] }); setScreen('testopp'); return }
             setCpuRun({ id: Date.now(), level: cpuLevel, team: chars, spells: spells || [], format: cpuFormat, ...(farmRun ? { stage: farmRun } : {}) }); setScreen('loading')
           }}
-          onExit={() => setScreen(backOf(cpuLevel, farmRun))}
+          onExit={() => exitFlow(cpuLevel, farmRun)}
         />
       </ErrorBoundary>
     )
@@ -604,8 +622,8 @@ function App() {
   if (current === 'dpt') {
     if (unlockLv < 1 || !dptRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
-      <ErrorBoundary onExit={() => setScreen('cpu')}>
-        <DptScreen team={dptRun.team} spells={dptRun.spells} format={cpuFormat} onChangeTeam={() => setScreen('team')} onManual={(enemies, o) => { setCpuRun({ id: Date.now(), level: 1, team: dptRun.team, spells: dptRun.spells, format: cpuFormat, test: { team: enemies, spells: [] }, dpt: o }); setScreen('loading') }} onExit={() => setScreen('cpu')} />
+      <ErrorBoundary onExit={() => back('cpu')}>
+        <DptScreen team={dptRun.team} spells={dptRun.spells} format={cpuFormat} onChangeTeam={() => setScreen('team')} onManual={(enemies, o) => { setCpuRun({ id: Date.now(), level: 1, team: dptRun.team, spells: dptRun.spells, format: cpuFormat, test: { team: enemies, spells: [] }, dpt: o }); setScreen('loading') }} onExit={() => back('cpu')} />
       </ErrorBoundary>
     )
   }
@@ -614,7 +632,7 @@ function App() {
   if (current === 'testopp') {
     if (unlockLv < 1 || !testMine) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
-      <ErrorBoundary onExit={() => setScreen('cpu')}>
+      <ErrorBoundary onExit={() => back('cpu')}>
         <FormationScreen
           title="相手のチーム(テスト戦)"
           allChars={ALL_CHARACTERS}
@@ -637,7 +655,7 @@ function App() {
   if (current === 'battle') {
     if (!cpuRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
-      <ErrorBoundary onExit={() => setScreen(cpuRun.dpt ? 'dpt' : backOf(cpuRun.level, cpuRun.stage))}>
+      <ErrorBoundary onExit={() => (cpuRun.dpt ? back('dpt') : exitFlow(cpuRun.level, cpuRun.stage))}>
         <BattleScreen
           settingsView={battleSettings}
           key={cpuRun.id}
@@ -647,8 +665,8 @@ function App() {
           spellsInit={cpuRun.spells}
           testInit={cpuRun.test || null}
           dptMode={cpuRun.dpt || null}
-          onExit={() => setScreen(cpuRun.dpt ? 'dpt' : backOf(cpuRun.level, cpuRun.stage))}
-          onBackLevel={() => setScreen(cpuRun.dpt ? 'dpt' : backOf(cpuRun.level, cpuRun.stage))}
+          onExit={() => (cpuRun.dpt ? back('dpt') : exitFlow(cpuRun.level, cpuRun.stage))}
+          onBackLevel={() => (cpuRun.dpt ? back('dpt') : exitFlow(cpuRun.level, cpuRun.stage))}
           onBackTeam={() => setScreen('team')}
           rewardApi={farmRewardApi}
           partyApi={partyApiFor(cpuRun.format || 'rotation')}
@@ -689,7 +707,7 @@ function App() {
   }
 
   if (current === 'replay') {
-    return <ErrorBoundary onExit={() => setScreen('career')}><ReplayScreen onExit={() => setScreen('career')} fetchReplays={fetchReplays} deleteReplay={deleteReplay} onPlay={async (r) => {
+    return <ErrorBoundary onExit={() => back('career')}><ReplayScreen onExit={() => back('career')} fetchReplays={fetchReplays} deleteReplay={deleteReplay} onPlay={async (r) => {
       const { data, enc, meta } = await fetchReplay(r.id)
       const rec = await unpackReplay(data, enc)
       const rp = replayClient(rec)
@@ -700,28 +718,28 @@ function App() {
   }
 
   if (current === 'replayView') {
-    if (!replayRun) return <ErrorBoundary onExit={() => setScreen('replay')}><ReplayScreen onExit={() => setScreen('career')} fetchReplays={fetchReplays} deleteReplay={deleteReplay} onPlay={() => Promise.resolve()} /></ErrorBoundary>
+    if (!replayRun) return <ErrorBoundary onExit={() => back('replay')}><ReplayScreen onExit={() => back('career')} fetchReplays={fetchReplays} deleteReplay={deleteReplay} onPlay={() => Promise.resolve()} /></ErrorBoundary>
     return (
-      <ErrorBoundary onExit={() => setScreen('replay')}>
-        <BattleScreen settingsView={battleSettings} key={replayRun.id} online={{ replay: true, client: replayRun.client, side: replayRun.side, opp: replayRun.opp, init: replayRun.init, left: null, ranked: false }} onExit={() => setScreen('replay')} cpuDelay={cpuDelayOf(settings)} />
+      <ErrorBoundary onExit={() => back('replay')}>
+        <BattleScreen settingsView={battleSettings} key={replayRun.id} online={{ replay: true, client: replayRun.client, side: replayRun.side, opp: replayRun.opp, init: replayRun.init, left: null, ranked: false }} onExit={() => back('replay')} cpuDelay={cpuDelayOf(settings)} />
       </ErrorBoundary>
     )
   }
 
   if (current === 'career') {
-    return <ErrorBoundary onExit={() => setScreen('home')}><CareerScreen onExit={() => setScreen('home')} onReplay={user ? () => setScreen('replay') : null} fetchCareer={user ? fetchCareer : () => Promise.resolve({ matches: [], pvp: [] })} clearCareer={user ? clearCareer : () => Promise.resolve()} /></ErrorBoundary>
+    return <ErrorBoundary onExit={() => back('home')}><CareerScreen onExit={() => back('home')} onReplay={user ? () => setScreen('replay') : null} fetchCareer={user ? fetchCareer : () => Promise.resolve({ matches: [], pvp: [] })} clearCareer={user ? clearCareer : () => Promise.resolve()} /></ErrorBoundary>
   }
 
   if (current === 'rules') {
-    return <ErrorBoundary onExit={() => setScreen('home')}><RulesScreen first={rulesFirst} onExit={() => { setRulesFirst(false); setScreen(rulesFirst ? 'home' : rulesBack) }} /></ErrorBoundary>
+    return <ErrorBoundary onExit={() => back('home')}><RulesScreen first={rulesFirst} onExit={() => { setRulesFirst(false); back(rulesFirst ? 'home' : rulesBack) }} /></ErrorBoundary>
   }
 
   if (current === 'news') {
-    return <ErrorBoundary onExit={() => setScreen('home')}><NewsScreen onExit={() => setScreen('home')} /></ErrorBoundary>
+    return <ErrorBoundary onExit={() => back('home')}><NewsScreen onExit={() => back('home')} /></ErrorBoundary>
   }
 
   if (current === 'codex') {
-    return <ErrorBoundary onExit={() => setScreen('home')}><WikiScreen onExit={() => setScreen('home')} /></ErrorBoundary>
+    return <ErrorBoundary onExit={() => back('home')}><WikiScreen onExit={() => back('home')} /></ErrorBoundary>
   }
 
   // ---- 部品 ----
