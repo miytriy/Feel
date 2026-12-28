@@ -3149,7 +3149,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   )
   // ターン終了: 小さなボタン(PCは自分のキャラの段の右、スマホは右下)。キーボードの Space もこのボタンを押す
   const endBtn = playerTurn && canEnd && !mode && !showPrompt && (
-    <button type="button" data-testid="end-turn" data-keep="1" onClick={() => act({ type: 'endTurn' })} style={{ ...buttonStyle(skillTargets.length === 0, false), whiteSpace: 'nowrap', ...(desktop ? null : { position: 'fixed', right: 10, bottom: 'calc(10px + env(safe-area-inset-bottom))', zIndex: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.5)' }) }}>ターン終了</button>
+    <button type="button" data-testid="end-turn" data-keep="1" onClick={() => act({ type: 'endTurn' })} style={{ ...buttonStyle(skillTargets.length === 0, false), whiteSpace: 'nowrap', position: 'fixed', top: '50%', transform: 'translateY(-50%)', zIndex: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.5)', ...(desktop ? null : { right: 10 }) }}>ターン終了</button> // 相手と自分の場の境界線(いつも画面の縦中央)と同じ高さ。PCは右の列の中(横の位置はそのまま)、スマホは右端
   )
   // 選ぶ場面(対象・モード・使う/使わない・アクセラレート)だけ、小さな枠を下に出す(終わると消える)
   const promptCard = showPrompt && (
@@ -3292,7 +3292,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
               <div style={{ gridColumn: 3, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'start', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
                 <SupportCard state={view} team={OPP()} />
                 <MpOval state={view} team={OPP()} />
-                {endBtn || <div aria-hidden="true" style={{ height: 40 }} />}
+                <div style={{ height: 40, minWidth: 96 }}>{endBtn}</div>
                 <MpOval state={view} team={ME} onExtra={playerTurn && !view.pending ? () => act({ type: legal.some((a) => a.type === 'cancelExtraMp') ? 'cancelExtraMp' : 'extraMp' }) : null} canExtra={legal.some((a) => a.type === 'extraMp' || a.type === 'cancelExtraMp')} canceling={legal.some((a) => a.type === 'cancelExtraMp')} />
                 <SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} />
               </div>
