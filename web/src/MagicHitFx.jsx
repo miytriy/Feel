@@ -46,7 +46,7 @@ const Drop = ({ w, P, Q, C, amp, ms, delay }) => {
   )
 }
 
-export default function MagicHitFx({ srcUid, heavy = false, fromPlayer = false }) {
+export default function MagicHitFx({ srcUid, heavy = false, fromPlayer = null }) {
   const ref = useRef(null)
   const [g, setG] = useState(null)
   const rootRef = useRef(null)
@@ -54,9 +54,13 @@ export default function MagicHitFx({ srcUid, heavy = false, fromPlayer = false }
     const el = ref.current; if (!el || !el.parentElement) return
     const t = el.parentElement.getBoundingClientRect() // 相手のカード
     const T = { x: t.left + t.width / 2, y: t.top + t.height / 2 }
-    // スペル: プレイヤー(盤面の上下の中央・左右の中央に居る。画面には出さない)から飛ばす
+    // スペル: プレイヤー(いちばん上と下の段の、列の中央に居る。画面には出さない)から飛ばす
     let P = null
-    if (fromPlayer) { const bd = document.querySelector('[data-testid="desk-board"]'); const br = bd ? bd.getBoundingClientRect() : null; P = { x: br && br.width > 0 ? br.left + br.width / 2 : window.innerWidth / 2, y: Number.isFinite(window.__boardMidY) ? window.__boardMidY : window.innerHeight / 2 } }
+    if (fromPlayer) { // 自分のスペルは、盤面のいちばん下の段(自分の段)の中央から / 相手のスペルは、いちばん上の段の中央から
+      const bd = document.querySelector('[data-testid="desk-board"]'); const br = bd ? bd.getBoundingClientRect() : null
+      const row = bd ? bd.querySelector(`[data-row3d="${fromPlayer === 'me' ? 3 : 0}"]`) : null; const rr = row ? row.getBoundingClientRect() : null
+      P = { x: br && br.width > 0 ? br.left + br.width / 2 : window.innerWidth / 2, y: rr && rr.height > 0 ? rr.top + rr.height / 2 : (fromPlayer === 'me' ? window.innerHeight * 0.85 : window.innerHeight * 0.15) }
+    }
     const s = srcUid && !P ? document.querySelector(`[data-uid="${srcUid}"]`) : null
     const sr = s && s !== el.parentElement ? s.getBoundingClientRect() : null
     let S = P || (sr && sr.width > 0 ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null)

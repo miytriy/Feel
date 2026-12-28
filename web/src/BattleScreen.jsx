@@ -836,7 +836,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           {role === 'target' && fx && fx.kind === 'damage' && fx.physical ? (
             <HitBurstFx heavy={!!fx.heavy} />
           ) : role === 'target' && fx && fx.kind === 'damage' && fx.magic ? (
-            <MagicHitFx key={`mg-${tick}`} srcUid={fx.src} fromPlayer={!!fx.spell} heavy={!!fx.heavy} />
+            <MagicHitFx key={`mg-${tick}`} srcUid={fx.src} fromPlayer={fx.spell ? (fx.spellTeam === ME ? 'me' : 'opp') : null} heavy={!!fx.heavy} />
           ) : role === 'target' ? (
             <>
               <span style={{ position: 'absolute', inset: fx && fx.heavy ? -26 : -10, borderRadius: 14, background: 'radial-gradient(circle at 50% 50%, #fff 0%, rgba(255,120,110,0.85) 35%, rgba(255,60,60,0) 72%)', animation: 'feel-flash 0.55s ease-out forwards' }} />
@@ -2803,7 +2803,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       const magic = main.length > 0 && fin.length === 0 && main.every((x) => x.dmgType === 'magic') // 紫の魔法の被弾演出は、魔法だけ(参考動画「魔法500以上/未満」)
       const heavyMagic = magic && main.reduce((a, x) => a + x.amount, 0) >= HEAVY_DAMAGE
       const physical = main.length > 0 && fin.length === 0 && main.every((x) => (x.dmgType || 'physical') === 'physical') // 白い円盤の被弾演出は、物理だけ(魔法・確定は従来のまま)
-      return { kind: 'damage', heavy: heavy || heavyMagic, physical, magic, src: main[0]?.src, spell: main.some((x) => x.spell), text: parts.map((x) => x.text).join(' '), crit, parts, seq: allDmg.some((x) => x.seq), finisher: fin.length > 0 || allDmg.some((x) => x.means === '必殺'), hasMain: main.length > 0 || allDmg.some((x) => x.means !== '必殺') } // 数字を出さないときも、演出(鎌・光)は出す
+      return { kind: 'damage', heavy: heavy || heavyMagic, physical, magic, src: main[0]?.src, spell: main.some((x) => x.spell), spellTeam: main.find((x) => x.spell)?.spellTeam, text: parts.map((x) => x.text).join(' '), crit, parts, seq: allDmg.some((x) => x.seq), finisher: fin.length > 0 || allDmg.some((x) => x.means === '必殺'), hasMain: main.length > 0 || allDmg.some((x) => x.means !== '必殺') } // 数字を出さないときも、演出(鎌・光)は出す
     }
     if (ev.type === 'buff' || (ev.type === 'swap' && mine.some((x) => x.type === 'buff'))) { // 強化: ステータスは文字ではなくアイコンで見せる(アイコンがないステータスだけ、文字のまま)
       const bs = mine.filter((x) => x.type === 'buff')
