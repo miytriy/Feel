@@ -698,7 +698,7 @@ function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'p
   }
   dealDamage(target, amount, isTrue, dmgType)
   if (!target.alive) target.killedBy = source.uid
-  emit(state, 'damage', { src: source.uid, target: target.uid, amount: Math.round(amount), means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType, ...(state.hitSeq ? { seq: true } : null) })
+  emit(state, 'damage', { src: source.uid, target: target.uid, amount: Math.round(amount), means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType, ...(state.hitSeq ? { seq: true } : null), ...(state.spellHit ? { spell: true } : null) })
   seasonNightmareHit(state, source, target, amount) // シーズン補正②(ナイトメア)
   if (target.alive && amount > 0 && !state.noSurvive) surviveHit(state, target, source)
   return amount
@@ -1819,7 +1819,9 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           // スペルはプレイヤーの能力: ユニットが与えたダメージではない(そのユニットのクリティカル・与ダメ増減・クラス特性・潜伏・撃破の記録は関係しない)
           const { damage } = calcDamage(ctx.spell ? SPELL_DEALER : source, t, skill, ctx.opts)
           state.hitSeq = (TARGETS[e.target]?.pick === 'random' && !(eCount > 1 || e.countCrests || e.comboCount)) || e.repGroup != null // 「ランダム1体にダメージ」を何回も書いた(5回など)/「N回行う」は、画面で1回ずつ区切って見せる(トン・トン・トンのテンポ)。「ランダムN体に」と1つの効果で書いたものは、同時に流す
+          state.spellHit = !!ctx.spell // スペルのダメージは、演出で「プレイヤーから飛ばす」ために印を付ける
           const dealt = applyDamage(state, source, t, damage, skill.type === 'true', skill.type)
+          state.spellHit = false
           state.hitSeq = false
           if (ctx.spell) { if (!t.alive) t.killedBy = null } else loseStealth(source) // 能力でダメージを与えたら潜伏を失う(スペルは失わない)
           if (dealt > 0) state.log.push(ctx.spell ? `スペルで${t.name}に${Math.round(dealt)}ダメージ` : `${source.name}の効果で${t.name}に${Math.round(dealt)}ダメージ`)

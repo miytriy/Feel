@@ -46,17 +46,20 @@ const Drop = ({ w, P, Q, C, amp, ms, delay }) => {
   )
 }
 
-export default function MagicHitFx({ srcUid, heavy = false }) {
+export default function MagicHitFx({ srcUid, heavy = false, fromPlayer = false }) {
   const ref = useRef(null)
   const [g, setG] = useState(null)
   useLayoutEffect(() => {
     const el = ref.current; if (!el || !el.parentElement) return
     const t = el.parentElement.getBoundingClientRect() // 相手のカード
     const T = { x: t.left + t.width / 2, y: t.top + t.height / 2 }
-    const s = srcUid ? document.querySelector(`[data-uid="${srcUid}"]`) : null
+    // スペル: プレイヤー(盤面の上下の中央・左右の中央に居る。画面には出さない)から飛ばす
+    let P = null
+    if (fromPlayer) { const bd = document.querySelector('[data-testid="desk-board"]'); const br = bd ? bd.getBoundingClientRect() : null; P = { x: br && br.width > 0 ? br.left + br.width / 2 : window.innerWidth / 2, y: Number.isFinite(window.__boardMidY) ? window.__boardMidY : window.innerHeight / 2 } }
+    const s = srcUid && !P ? document.querySelector(`[data-uid="${srcUid}"]`) : null
     const sr = s && s !== el.parentElement ? s.getBoundingClientRect() : null
-    let S = sr && sr.width > 0 ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null
-    if (!S || Math.hypot(S.x - T.x, S.y - T.y) < t.height * 0.6) S = { x: T.x - t.width * 0.4, y: T.y + (T.y > window.innerHeight / 2 ? -1 : 1) * t.height * 1.9 } // 発動側が見つからない(スペルなど)ときは、画面の中央側にずらす
+    let S = P || (sr && sr.width > 0 ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null)
+    if (!P && (!S || Math.hypot(S.x - T.x, S.y - T.y) < t.height * 0.6)) S = { x: T.x - t.width * 0.4, y: T.y + (T.y > window.innerHeight / 2 ? -1 : 1) * t.height * 1.9 } // 発動側が見つからない(スペルなど)ときは、画面の中央側にずらす
     setG({ T, S, cw: t.width })
   }, [])
   const k = heavy ? 1.25 : 1
