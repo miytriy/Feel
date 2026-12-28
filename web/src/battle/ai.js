@@ -8,6 +8,7 @@ export const CPU_LEVELS = [
   { level: 4, name: 'Lv.4', description: '数手先まで読んで選ぶ' },
   { level: 5, name: 'Lv.5', description: 'Lv.4の読みに加えて、シナジーのある編成と、それに合う強いスペルを、有効に使う', rule: 'CPUは、キャラクター同士のシナジー(相性のよい組み合わせ)がある編成を使い、その編成に合う強いスペルを、効果が出る場面で使います。' },
 ]
+export const STRONG_LEVEL = 6 // 高難易度コンテンツ用(通常のCPU戦の一覧には出さない)。時間いっぱい先読みし、相手の編成を見極めて対処する。能力値には手を入れない
 export const SPELL_LEVEL = 5 // このレベル以上のCPUは、スペルセットを持って、スペルを使う
 
 const MISTAKE_RATE_LV2 = 0.3 // レベル2がランダムに行動してしまう確率
@@ -19,6 +20,7 @@ const SPELL_MIN_GAIN = 0.01 // レベル5: 盤面がこれ以上よくなるス�
 const MARGIN = 0 // レベル4: 先読みの結果が、レベル3の選択より少しでもよければ選び直す(0.15だと、レベル3の選択に引っ張られて弱かった。自動対戦で 0 のほうが 77勝41敗)
 const TEMPO_WEIGHT = 0.1 // 行動バーの進み具合を、盤面の評価にどれだけ入れるか
 
+let scoutOn = false // 相手の見極め(スカウティング)は、Lv.6(高難易度用)のときだけ使う
 const pickRandom = (list, rng) => list[Math.floor(rng() * list.length)]
 
 // 期待ダメージ(クリティカルは確率の平均で計算)
@@ -43,7 +45,22 @@ function scoreTarget(state, action) {
   const barrierPenalty = target.barrier > 0 ? 0.5 : 0 // バリアがあると攻撃が無駄になる
 
   const summonPenalty = target.field === 'summon' ? 0.6 : 0 // 召喚物を倒しても勝利には近づかないので、少し後回し
-  return effective / target.maxHp + (canKill ? 1 : 0) + 0.3 * (threat(target) / maxThreat) - barrierPenalty - summonPenalty
+  return effective / target.maxHp + (canKill ? 1 : 0) + 0.3 * (threat(target) / maxThreat) + (scoutOn ? 0.6 * scoutPriority(state, actor, target, dmg) : 0) - barrierPenalty - summonPenalty
+}
+
+// ---- 相手の編成の見極め(スカウティング) ----
+// 相手のキャラそれぞれについて、「どれだけ危ないか(1ターンの攻撃力×速さ)」と「どれだけ倒しやすいか(残りの体力と、いま自分が与えられるダメージ)」を比べて、
+// 『危なくて、倒しやすい』相手(一番の得意=ガラスの大砲、体力の薄いアタッカー・サポート)を先に狙う。
+// 『危なくなくて、固い』相手(苦手な壁役)は、ほかを倒したあとへ回す。どちらも、ふつうのプレイヤーにも見えている情報(編成と今の体力)だけで決める。
+function scoutPriority(state, actor, target, dmg) {
+  const foes = state.units.filter((u) => u.alive && u.team !== actor.team && u.field !== 'summon')
+  if (!foes.length || target.field === 'summon') return 0
+  const value = (u) => (unitPower(u) + 1) / Math.max(1, u.hp + u.armor + 40 * u.barrier * (u.maxHp / 100))
+  const vmax = Math.max(...foes.map(value), 1e-9)
+  const v = value(target) / vmax // 0〜1: 危険さ÷固さ
+  const turnsToKill = (target.hp + target.armor) / Math.max(1, dmg) // 何発で倒せるか
+  const handy = turnsToKill <= 1 ? 1 : turnsToKill <= 2 ? 0.5 : 0 // 1〜2発で倒せるなら、取り切る価値が高い
+  return v + 0.5 * handy
 }
 
 function pickBest(actions, scoreFn) {
@@ -237,6 +254,77 @@ function chooseLv5(state, actions) {
   return chooseLv4(state, actions.filter((a) => a.type !== 'spell'))
 }
 
+
+// ---- レベル5(最強): 時間いっぱい先読みする ----
+// 使える行動(攻撃の対象ごと・特性・進化・スペル)を、ぜんぶ候補にして、乱数(クリティカル)の種を共通にして、ゲームの最後まで近くまで何度も打ち進めて、平均がいちばんよいものを選ぶ。
+// 打ち進めるときは、自分も相手も、レベル3の指し方(盤面の評価を見て特性を使い、一番よい対象を撃つ)で進める。つまり「相手はそこそこ賢い」と見積もる。
+// 能力値には一切手を入れない(ふつうのプレイヤーと同じ条件で、読みだけを深くする)。
+const THINK_MS = 1400 // 1回の行動を決めるのに使う時間の上限
+const MAX_PLIES = 70 // 打ち進める最大手数
+const MAX_CANDIDATES = 14 // 候補が多すぎるときは、1手先の評価がよい順にこれだけに絞る
+const MIN_ROUNDS = 2
+
+function strongPolicy(state, rng) {
+  const actions = legalActions(state).filter((x) => x.type !== 'fuse' && x.type !== 'playArtifact' && x.type !== 'extraMp' && x.type !== 'cancelExtraMp' && x.type !== 'superEvolve' && x.type !== 'spell')
+  if (actions.length <= 1) return actions[0]
+  if (actions[0].type === 'choose') return pickChoice(state, actions, rng, SPELL_LEVEL)
+  if (state.activeKind === 'accel') return chooseAccel(state, actions, 3, rng)
+  return chooseLv3(state, actions)
+}
+
+// 候補の行動を実行し、そのあとの選択(スペルの対象など)は、いちばんよいものを選んで終わらせる
+function doAction(state, action, team, opts) {
+  let s = applyAction(state, action, opts)
+  for (let i = 0; i < 4 && s.pending && !s.winner; i++) {
+    const o = legalActions(s)
+    if (!o.length || o[0].type !== 'choose') break
+    const yes = s.pending.confirm ? o.find((a) => a.target === 'yes') : null
+    const pick = yes || pickBest(o, (a) => evaluate(applyAction(s, a, { expected: true }), team))
+    s = applyAction(s, pick, opts)
+  }
+  return s
+}
+
+function strongRollout(state, action, team, seed) {
+  const rng = seededRng(seed)
+  const opts = { rng }
+  let s = doAction(state, action, team, opts)
+  for (let i = 0; i < MAX_PLIES && !s.winner; i++) {
+    const a = strongPolicy(s, rng)
+    if (!a) break
+    s = applyAction(s, a, opts)
+  }
+  return evaluate(s, team)
+}
+
+function chooseStrong(state, actions) {
+  scoutOn = true
+  try { return chooseStrongInner(state, actions) } finally { scoutOn = false }
+}
+function chooseStrongInner(state, actions) {
+  const team = getActiveUnit(state).team
+  const hasSkill = actions.some((a) => a.type === 'skill')
+  let cands = actions.filter((a) => a.type !== 'endTurn' || !hasSkill)
+  if (cands.length === 1) return cands[0]
+  if (cands.length > MAX_CANDIDATES) {
+    const quick = (a) => { try { return evaluate(doAction(state, a, team, { expected: true }), team) } catch (e) { return -Infinity } }
+    cands = cands.map((a) => [a, quick(a)]).sort((x, y) => y[1] - x[1]).slice(0, MAX_CANDIDATES).map((x) => x[0])
+  }
+  const sum = new Array(cands.length).fill(0)
+  const t0 = Date.now()
+  let rounds = 0
+  while (rounds < MIN_ROUNDS || (Date.now() - t0 < THINK_MS && rounds < 40)) {
+    const seed = Math.floor(Math.random() * 1e9)
+    for (let i = 0; i < cands.length; i++) {
+      try { sum[i] += strongRollout(state, cands[i], team, seed) } catch (e) { sum[i] += -1e6 }
+    }
+    rounds++
+  }
+  let best = 0
+  for (let i = 1; i < cands.length; i++) if (sum[i] > sum[best]) best = i
+  return cands[best]
+}
+
 // アクセラレートの番: 実行する(本体の番を消費する)か、見送るか
 function chooseAccel(state, actions, level, rng) {
   const accels = actions.filter((a) => a.type === 'accelerate')
@@ -280,5 +368,6 @@ export function chooseAction(state, level = 1, rng = Math.random) {
   }
   if (level === 3) return chooseLv3(state, actions)
   if (level === 4) return chooseLv4(state, actions.filter((a) => a.type !== 'spell'))
+  if (level >= STRONG_LEVEL) return chooseStrong(state, actions)
   return chooseLv5(state, actions)
 }
