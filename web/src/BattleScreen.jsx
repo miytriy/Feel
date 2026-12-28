@@ -2681,7 +2681,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         <h2 style={{ margin: '4px 0 12px', fontSize: desktop ? 28 : 22 }}>CPU対戦</h2>
         <p style={{ margin: '0 0 8px', fontSize: desktop ? 15 : 13 }}>CPUの強さを選んでください</p>
         <div style={desktop ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10, marginBottom: 6 } : undefined}>
-        {CPU_LEVELS.map((l) => (
+        {CPU_LEVELS.filter((l) => !l.hidden).map((l) => (
           <button
             key={l.level}
             onClick={() => setLevel(l.level)}

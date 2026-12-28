@@ -76,7 +76,7 @@ const DPT_ENTRY = {
   rule: 'マスターパスワードを解除している間だけ使えます。的の数・HP・防御、ラウンド数、AIの強さを変えられます。報酬・戦績・記録はありません。',
   rewards: [],
 }
-const CPU_LEVEL_LIST = CPU_LEVELS.map((l) => ({
+const CPU_LEVEL_LIST = CPU_LEVELS.filter((l) => !l.hidden).map((l) => ({
   id: `lv${l.level}`,
   num: l.level,
   name: `Lv.${l.level}`,
@@ -457,7 +457,7 @@ function App() {
   const randomPartyApi = partyApiFor(randomFormat) // ランダムマッチ: 選んだ対戦ルールのパーティー
 
   if (current === 'play') {
-    return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
   }
 
   // 戦闘中のバトルメニュー(Esc)から開く設定(戦闘画面の上に重ねる。閉じると対戦に戻る)
@@ -521,7 +521,7 @@ function App() {
 
   // 部屋コードで対戦(カジュアル)。ランダムマッチ画面から入る
   if (current === 'pvp') {
-    if (!pvpRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (!pvpRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => setScreen('play')}>
         <PvpScreen settingsView={battleSettings} key={pvpRun.id} team={pvpRun.team} spells={pvpRun.spells} format={pvpRun.format} onExit={() => setScreen('random')} />
@@ -601,7 +601,7 @@ function App() {
 
   // DPTテスト場: 的を相手に、選んだチームの1ターンあたりのダメージを測る
   if (current === 'dpt') {
-    if (unlockLv < 1 || !dptRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (unlockLv < 1 || !dptRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => setScreen('cpu')}>
         <DptScreen team={dptRun.team} spells={dptRun.spells} format={cpuFormat} onChangeTeam={() => setScreen('team')} onManual={(enemies, o) => { setCpuRun({ id: Date.now(), level: 1, team: dptRun.team, spells: dptRun.spells, format: cpuFormat, test: { team: enemies, spells: [] }, dpt: o }); setScreen('loading') }} onExit={() => setScreen('cpu')} />
@@ -611,7 +611,7 @@ function App() {
 
   // テスト戦: 相手(CPU)のチームを選ぶ(マスターパスワードを解除している間だけ)
   if (current === 'testopp') {
-    if (unlockLv < 1 || !testMine) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (unlockLv < 1 || !testMine) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => setScreen('cpu')}>
         <FormationScreen
@@ -634,7 +634,7 @@ function App() {
   if (current === 'loading') return <LoadingScreen duration={1400} />
 
   if (current === 'battle') {
-    if (!cpuRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onCpu={() => setScreen('cpu')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (!cpuRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => setScreen(cpuRun.stage ? 'farm' : 'cpu')}>
         <BattleScreen

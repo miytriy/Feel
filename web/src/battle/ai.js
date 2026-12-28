@@ -7,6 +7,7 @@ export const CPU_LEVELS = [
   { level: 3, name: 'Lv.3', description: '倒せる相手や危険な相手を優先し、特性も有効に使う' },
   { level: 4, name: 'Lv.4', description: '数手先まで読んで選ぶ' },
   { level: 5, name: 'Lv.5', description: 'Lv.4の読みに加えて、シナジーのある編成と、それに合う強いスペルを、有効に使う', rule: 'CPUは、キャラクター同士のシナジー(相性のよい組み合わせ)がある編成を使い、その編成に合う強いスペルを、効果が出る場面で使います。' },
+  { level: 6, name: 'Lv.6', description: '時間いっぱい先読みし、相手の編成を見極めて、有効に立ち回る(高難易度用)', hidden: true },
 ]
 export const STRONG_LEVEL = 6 // 高難易度コンテンツ用(通常のCPU戦の一覧には出さない)。時間いっぱい先読みし、相手の編成を見極めて対処する。能力値には手を入れない
 export const SPELL_LEVEL = 5 // このレベル以上のCPUは、スペルセットを持って、スペルを使う
