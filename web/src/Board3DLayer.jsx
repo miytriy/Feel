@@ -107,6 +107,7 @@ function Board3DInner({ counts }) {
         const b = await createBoard3D(cv); if (dead) { b.dispose(); return }
         if (new URLSearchParams(location.search).has("fxcheck")) window.__b3dCardScreen = () => b.cardScreen() // 検査用(tools/fxcheck): 3Dカードの画面での位置
         st.current.b = b
+        window.__b3dFx = { magic: b.magic } // 演出(MagicHitFx など)が、3Dのボードの中で描かせるための入口
         const ls0 = loadSettings(); b.setBaseLean(ls0.cardLean ?? 90); b.setPitch(ls0.boardAngle ?? 50)
         st.current.angle = `${ls0.boardAngle ?? 50}/${ls0.cardLean ?? 90}`
         const onSet = () => { const s2 = loadSettings(); const key = `${s2.boardAngle ?? 50}/${s2.cardLean ?? 90}`; if (key !== st.current.angle) { st.current.angle = key; b.setBaseLean(s2.cardLean ?? 90); b.setPitch(s2.boardAngle ?? 50); apply() } }
