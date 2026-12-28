@@ -18,6 +18,7 @@ export const withGrowth = (def) => (def && def.stats && !def.amulet ? { ...def, 
 export const grownStats = (def) => (def && def.stats && !def.amulet ? growStats(def.stats, myGrowth(def.id)) : def?.stats)
 
 // 相手(CPU)のキャラへ: 推奨レベル(CPU Lv.n)。「相手を味方のレベルに合わせる」がオンなら、味方のレベルの平均
+import { pickStageUnitLevel } from './battle/cpuStage.js'
 export function withEnemyGrowth(enemyDefs, cpuLevel, myDefs = []) {
   let lv = recLevelOf(cpuLevel)
   if (mode().matchEnemy) {
@@ -25,5 +26,6 @@ export function withEnemyGrowth(enemyDefs, cpuLevel, myDefs = []) {
     if (ls.length) lv = Math.round(ls.reduce((a, b) => a + b, 0) / ls.length)
   }
   const g = growthAtLevel(lv)
-  return (enemyDefs || []).map((d) => (d && d.stats && !d.amulet ? { ...d, growth: g } : d))
+  const fixed = mode().matchEnemy // 味方のレベルに合わせるときは、全員同じ。ふつうは、CPUのレベルの範囲(cpuStage.js)で、ユニットごとにランダム
+  return (enemyDefs || []).map((d) => (d && d.stats && !d.amulet ? { ...d, growth: fixed ? g : growthAtLevel(pickStageUnitLevel(cpuLevel)) } : d))
 }

@@ -149,6 +149,6 @@ export function growStats(stats, gr) {
   return o
 }
 // 相手(CPU)のキャラのレベル = 試験空間の推奨キャラLv(難易度 I〜V = CPU Lv.1〜5 は Lv.1 / 10 / 20 / 30 / 40)。CPU戦も同じ。昇進とスキルLvは、そのレベルで届く最大
-export const REC_LEVELS = [1, 10, 20, 30, 40]
+export const REC_LEVELS = [1, 11, 21, 31, 41, 50] // 推奨Lv(CPU戦 Lv.1〜6)。CPUのユニットのレベルは、この値から次の範囲の中(battle/cpuStage.js)
 export const recLevelOf = (cpuLevel) => REC_LEVELS[Math.max(1, Math.min(REC_LEVELS.length, Math.floor(Number(cpuLevel)) || 1)) - 1]
 export const growthAtLevel = (lv) => { const l = Math.max(START_LEVEL, Math.min(maxLevel(), Math.floor(Number(lv)) || START_LEVEL)); return { lv: l, promo: Math.min(MAX_PROMO, Math.ceil(l / LEVEL_STEP) - 1), skillLv: skillCap(l) } }

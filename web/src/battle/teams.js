@@ -1,7 +1,9 @@
 // Feel Battle - 標準編成とCPUの編成(キャラのidだけを書きます。キャラ本体は characters/ フォルダ)
 // 自分側は、編成画面を一度も保存していないときの初期編成です。
 import { NEUTRAL, MAX_SLOTS, MAX_SPELL_SLOTS, isTokenSpell, canUseSpell } from './formation.js'
-import { SYNERGY_LEVEL, buildSynergyTeam, pickSynergySpells } from './synergy.js'
+import { SYNERGY_LEVEL, buildSynergyTeam, pickSynergySpells, explainTeam } from './synergy.js'
+import { buildStageTeam, MAX_STAGE } from './cpuStage.js'
+import { isSupportChar } from './formation.js'
 
 export const DEFAULT_PLAYER_IDS = ['test_17', 'test_18', 'test_19', 'test_20', 'test_21']
 export const CPU_TEAM_IDS = ['test_06', 'test_09', 'test_10', 'test_15', 'test_16'] // テストキャラ用の、固定のCPU編成
@@ -51,15 +53,23 @@ export function buildCpuSpells(allSpells, team, rng = Math.random, level = 0) {
 export function buildCpuTeam(allChars, mode = 'test', rng = Math.random, level = 0, allSpells = []) {
   const byId = (id) => allChars.find((c) => c.id === id)
   const fixed = () => CPU_TEAM_IDS.map(byId).filter(Boolean)
-  if (level >= SYNERGY_LEVEL) {
+  if (level >= MAX_STAGE) { // Lv.6(高難易度): 編成を基準に、シナジーの高いユニット同士で組む。【支援】のキャラは、あとで1体足す
     const real = allChars.filter((c) => !isTestChar(c) && !isTokenChar(c))
-    const pool = mode === 'real' && real.length ? real : allChars.filter((c) => isTestChar(c) && !isTokenChar(c))
+    const base = mode === 'real' && real.length ? real : allChars.filter((c) => isTestChar(c) && !isTokenChar(c))
+    const pool = base.filter((c) => !isSupportChar(c))
     const team = buildSynergyTeam(pool, allSpells, rng)
-    if (team.length) return team
+    if (team.length) {
+      const sup = pickSupportFor(base.filter(isSupportChar), team, rng)
+      return sup ? [...team, sup] : team
+    }
   }
   if (mode !== 'real') return fixed()
   const real = allChars.filter((c) => !isTestChar(c) && !isTokenChar(c))
   if (!real.length) return fixed()
+  if (level >= 1) { // CPU戦 Lv.1〜5: 仕様(cpuStage.js)どおりの、ランダムな編成
+    const team = buildStageTeam(real, level, rng, isSupportChar, NEUTRAL)
+    if (team.length) return team
+  }
   const classes = [...new Set(real.map((c) => c.class).filter((k) => k !== NEUTRAL))]
   const cls = classes.length ? classes[Math.floor(rng() * classes.length)] : null
   const pool = real.filter((c) => c.class === NEUTRAL || c.class === cls)
@@ -69,4 +79,12 @@ export function buildCpuTeam(allChars, mode = 'test', rng = Math.random, level =
     if (mains.length) team[0] = mains[Math.floor(rng() * mains.length)]
   }
   return team
+}
+
+// 支援フィールドに置くキャラ(Lv.6): 編成との点数(シナジー)がいちばん高い【支援】のキャラ
+export function pickSupportFor(sups, team, rng = Math.random) {
+  if (!sups.length) return null
+  let best = null, bestV = -Infinity
+  for (const c of sups) { const v = explainTeam([...team, c]).total + rng() * 0.05; if (v > bestV) { bestV = v; best = c } }
+  return best
 }
