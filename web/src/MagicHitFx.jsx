@@ -49,6 +49,7 @@ const Drop = ({ w, P, Q, C, amp, ms, delay }) => {
 export default function MagicHitFx({ srcUid, heavy = false, fromPlayer = false }) {
   const ref = useRef(null)
   const [g, setG] = useState(null)
+  const rootRef = useRef(null)
   useLayoutEffect(() => {
     const el = ref.current; if (!el || !el.parentElement) return
     const t = el.parentElement.getBoundingClientRect() // 相手のカード
@@ -61,6 +62,15 @@ export default function MagicHitFx({ srcUid, heavy = false, fromPlayer = false }
     let S = P || (sr && sr.width > 0 ? { x: sr.left + sr.width / 2, y: sr.top + sr.height / 2 } : null)
     if (!P && (!S || Math.hypot(S.x - T.x, S.y - T.y) < t.height * 0.6)) S = { x: T.x - t.width * 0.4, y: T.y + (T.y > window.innerHeight / 2 ? -1 : 1) * t.height * 1.9 } // 発動側が見つからない(スペルなど)ときは、画面の中央側にずらす
     setG({ T, S, cw: t.width })
+    // 演出の間にスクロールされても、相手のカードに付いて動く(画面に固定して描くため、カードの今の位置との差だけ、全体をずらす)
+    let raf = 0; const par = el.parentElement
+    const follow = () => {
+      const r = rootRef.current
+      if (r && par.isConnected) { const q = par.getBoundingClientRect(); const dx = q.left + q.width / 2 - T.x, dy = q.top + q.height / 2 - T.y; r.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : '' }
+      raf = requestAnimationFrame(follow)
+    }
+    raf = requestAnimationFrame(follow)
+    return () => cancelAnimationFrame(raf)
   }, [])
   const k = heavy ? 1.25 : 1
   const B0 = heavy ? 210 : 280 // 爆発が始まる時刻(ms)。動画: 500以上は約0.21秒、500未満は約0.28秒。録音の山が、このあとに来る
@@ -71,7 +81,7 @@ export default function MagicHitFx({ srcUid, heavy = false, fromPlayer = false }
     const dx = T.x - S.x, dy = T.y - S.y, L = Math.hypot(dx, dy), rot = Math.atan2(-dx, dy)
     const sx = S.x, sy = S.y, tx = T.x, ty = T.y
     body = (
-      <div aria-hidden="true" data-testid="fx-magic" style={{ position: 'fixed', left: 0, top: 0, width: 0, height: 0, pointerEvents: 'none', zIndex: 61 }}>
+      <div ref={rootRef} aria-hidden="true" data-testid="fx-magic" style={{ position: 'fixed', left: 0, top: 0, width: 0, height: 0, pointerEvents: 'none', zIndex: 61 }}>
         <Img src="mg_dome" w={cw * 1.5} x={sx} y={sy} anim="feel-mg" ms={170} delay={0} vars={{ '--s0': 0.85, '--s1': 1.08, '--o': 0.95 }} />
         <Disc src="mg_ring" w={cw * 2.4} x={sx} y={sy + cw * 0.08} rot={rot} ky={0.42} ms={RING_MS} delay={40} vars={{ '--s0': 0.5, '--s1': 1.05, '--o': 1, '--r0': '0deg', '--r1': '14deg' }} />
         <Disc src="mg_rim" w={cw * 2.4} x={sx} y={sy + cw * 0.08} rot={rot} ky={0.42} ms={RING_MS} delay={40} vars={{ '--s0': 0.5, '--s1': 1.05, '--o': 0.9, '--r0': '0deg', '--r1': '-70deg' }} />
