@@ -135,6 +135,7 @@ function App() {
   const [farmStage, setFarmStage] = useRemembered('farm.stage', 'exp') // 周回: 最後に開いていたステージ
   const [farmSel, setFarmSel] = useRemembered('farm.level', 'lv1') // 周回: 最後に選んでいたレベル
   const [farmRun, setFarmRun] = useState(null) // 周回の対戦中: そのステージのid(チーム選び・対戦から、周回の画面へ戻る印)
+  const backOf = (lv, stage) => (stage ? 'farm' : lv >= 6 ? 'play' : 'cpu') // 「戻る」: 周回は周回へ / 高難易度(Lv.6)は案内所へ / ふつうのCPU戦はレベル選びへ
   const openFarm = (id) => { if (farmStageOf(id)) setFarmStage(id); setFarmRun(null); setScreen('farm') }
   const [rankRun, setRankRun] = useState(null) // ランクマッチで使うチーム { team, spells }(なければ、保存した編成)
   const [replayRun, setReplayRun] = useState(null) // 再生中のリプレイ { id, client, init, side, opp, ok }
@@ -577,7 +578,7 @@ function App() {
   // チーム: 対戦に出すキャラ・スペルを選ぶ(アカウントなら、保存したパーティーも選べる)
   if (current === 'team') {
     return (
-      <ErrorBoundary onExit={() => setScreen(farmRun ? 'farm' : 'cpu')}>
+      <ErrorBoundary onExit={() => setScreen(backOf(cpuLevel, farmRun))}>
         <FormationScreen
           title="チーム"
           guideFormat={cpuFormat}
@@ -593,7 +594,7 @@ function App() {
             if (cpuSel === 'test' && unlockLv >= 1) { setTestMine({ team: chars, spells: spells || [] }); setScreen('testopp'); return }
             setCpuRun({ id: Date.now(), level: cpuLevel, team: chars, spells: spells || [], format: cpuFormat, ...(farmRun ? { stage: farmRun } : {}) }); setScreen('loading')
           }}
-          onExit={() => setScreen(farmRun ? 'farm' : 'cpu')}
+          onExit={() => setScreen(backOf(cpuLevel, farmRun))}
         />
       </ErrorBoundary>
     )
@@ -636,7 +637,7 @@ function App() {
   if (current === 'battle') {
     if (!cpuRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
-      <ErrorBoundary onExit={() => setScreen(cpuRun.stage ? 'farm' : 'cpu')}>
+      <ErrorBoundary onExit={() => setScreen(cpuRun.dpt ? 'dpt' : backOf(cpuRun.level, cpuRun.stage))}>
         <BattleScreen
           settingsView={battleSettings}
           key={cpuRun.id}
@@ -646,8 +647,8 @@ function App() {
           spellsInit={cpuRun.spells}
           testInit={cpuRun.test || null}
           dptMode={cpuRun.dpt || null}
-          onExit={() => setScreen(cpuRun.dpt ? 'dpt' : cpuRun.stage ? 'farm' : 'cpu')}
-          onBackLevel={() => setScreen(cpuRun.dpt ? 'dpt' : cpuRun.stage ? 'farm' : 'cpu')}
+          onExit={() => setScreen(cpuRun.dpt ? 'dpt' : backOf(cpuRun.level, cpuRun.stage))}
+          onBackLevel={() => setScreen(cpuRun.dpt ? 'dpt' : backOf(cpuRun.level, cpuRun.stage))}
           onBackTeam={() => setScreen('team')}
           rewardApi={farmRewardApi}
           partyApi={partyApiFor(cpuRun.format || 'rotation')}
