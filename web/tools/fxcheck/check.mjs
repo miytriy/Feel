@@ -5,6 +5,7 @@
 // 調べること(すべての場面で):
 //   C. 【全般】演出(data-testid が fx- で始まる)が出たとき、その出来事に関係ないユニット(target/src/uid のどれでもない)に出ていないか(=要らん演出が流れる)
 //      と、1つのまとまりの中で、同じユニットに同じ演出が、関係する出来事の数より多く出ていないか(=同じ演出が流れ直す)。召喚・攻撃・回復・強化・カウントダウンなど、種類は問わない
+//   D. 【位置】3Dのカードの画面での位置と、DOM のカード(演出の土台)の中心が、大きくずれていないか(WebGL は swiftshader)
 // 場面ごとに特に数えるもの:
 //   A. 召喚(summon)の出来事の数 = 召喚の演出(feel-sg)が始まった回数(1体につき1回。右の召喚物だけ流し直される、が起きていないか)
 //   B. 数字つきのダメージの出来事の数 = ダメージの数字が出た回数(全体攻撃の最後の1体だけ、途中で消えて流れ直す、が起きていないか)
@@ -77,6 +78,24 @@ async function run(label, query) {
 let bad = 0
 for (const name of ['summon2', 'aoe_on_summons']) bad += await run(name, `s=${name}`)
 // 全キャラ: 3体ずつのチームで、ダミー3体と戦う
+// D. 位置: 3Dのカードの画面での位置が、DOM のカード(演出が付く土台)の中心から、カードの大きさの半分以上ずれていないか(演出が3Dのカードからずれる不具合の検査)
+async function align() {
+  const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
+  const p = await br.newPage({ viewport: { width: 1366, height: 650 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
+  await p.addInitScript(() => localStorage.setItem('feel.unlock.v1', '962255388d5b3db96433bbda6758179ad5e89a5f88e86b12c53d031c1d9fd736'))
+  await p.goto(`http://localhost:${port}/?s=team&ids=dragon_4_01,witch_2_02,royal_2_01&fxcheck=1`); await p.waitForTimeout(1500)
+  const start = p.getByRole('button', { name: '対戦開始' }); if (await start.count()) await start.first().click()
+  await p.waitForTimeout(4000)
+  const r = await p.evaluate(() => { if (!window.__b3dCardScreen) return null
+    return window.__b3dCardScreen().map((c) => { const el = document.querySelector(`[data-uid="${c.uid}"]`); if (!el) return null; const q = el.getBoundingClientRect(); return { uid: c.uid, dx: Math.round(c.x - (q.left + q.width / 2)), dy: Math.round(c.y - (q.top + q.height / 2)), lim: Math.round(Math.max(q.width, q.height) * 0.5) } }).filter(Boolean) })
+  await br.close()
+  if (!r) { console.log('[位置] 3D盤面が見つからない(スキップ)'); return 0 }
+  const ng = r.filter((x) => Math.abs(x.dx) > x.lim || Math.abs(x.dy) > x.lim)
+  console.log(`[位置] 3Dカード ${r.length}枚 → ${ng.length || errs.length ? 'NG' : 'OK'}`)
+  for (const x of ng.slice(0, 6)) console.log(`    ${x.uid}: ずれ (${x.dx}, ${x.dy}) / 許容 ${x.lim}`)
+  return ng.length || errs.length ? 1 : 0
+}
+bad += await align()
 const probe = await b.newPage(); await probe.goto(`http://localhost:${port}/?s=summon2`); await probe.waitForTimeout(800)
 const ids = await probe.evaluate(() => window.__feelIds); await probe.close()
 const teams = []; for (let i = 0; i < ids.length; i += 3) teams.push(ids.slice(i, i + 3))

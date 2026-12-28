@@ -105,6 +105,7 @@ function Board3DInner({ counts }) {
         const { createBoard3D } = await import('./board3d.js')
         if (dead) return
         const b = await createBoard3D(cv); if (dead) { b.dispose(); return }
+        if (new URLSearchParams(location.search).has("fxcheck")) window.__b3dCardScreen = () => b.cardScreen() // 検査用(tools/fxcheck): 3Dカードの画面での位置
         st.current.b = b
         const ls0 = loadSettings(); b.setBaseLean(ls0.cardLean ?? 90); b.setPitch(ls0.boardAngle ?? 50)
         st.current.angle = `${ls0.boardAngle ?? 50}/${ls0.cardLean ?? 90}`

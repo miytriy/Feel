@@ -335,6 +335,11 @@ export async function createBoard3D(canvas) {
 
   return {
     dividerY: () => P(0, 0.07, 0)[1], // 相手と自分の境界線の、画面での縦の位置(canvas内)
+    cardScreen() { // 3Dのカードの、画面での中心(検査用): [{ uid, x, y }]
+      const o = []; const w = new THREE.Vector3()
+      for (const [uid, e] of cardMeshes) { const m = e.obj || e.mesh; if (!m) continue; m.getWorldPosition(w); const q = P(w.x, w.y + (e.obj ? (e.base?.h || 0) / 2 : 0), w.z); o.push({ uid, x: q[0], y: q[1] }) }
+      return o
+    },
     layout, setOccupancy, syncCards, rowQuad, setLean(v) { leanDeg = v },
     setBaseLean(v) { baseLean = v; leanDeg = leanOf(PITCH_DEG) },
     setPitch(deg) { PITCH_DEG = deg; leanDeg = leanOf(deg); aimCamera() },
