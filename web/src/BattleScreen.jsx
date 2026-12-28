@@ -2779,7 +2779,8 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       winner: null, active, lastAbility,
     }
   }
-  const groupEvs = play ? play.events.slice(gStart, gEnd + 1) : []
+  // 再生が最後まで終わった瞬間(play.i が件数と同じ)は、「いま流す出来事」はもうない。盤面だけ最後の状態を見せる(gStart は最後の1件に丸めてあるので、ここで空にしないと、最後のまとまり(全体攻撃の最後の1体など)の演出が、新しい番号でもう一度流れてしまう)
+  const groupEvs = play && play.i < play.events.length ? play.events.slice(gStart, gEnd + 1) : []
   if (typeof window !== 'undefined' && window.__feelGroup) window.__feelGroup(play ? play.i : -1, groupEvs) // 演出の再発チェック用(tools/fxcheck)。通常は何もしない
   const avFx = (() => { const m = {}; for (const x of groupEvs) if (x.type === 'av') m[x.target] = { dir: x.dir }; return Object.keys(m).length ? { ...m, tick: play ? play.i : 0 } : null })() // 行動順の上昇・下降: アクションバーの該当ユニットに出す
   const fxFor0 = (uid) => {
