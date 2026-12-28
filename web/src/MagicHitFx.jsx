@@ -57,7 +57,8 @@ export default function MagicHitFx({ srcUid, heavy = false, fromPlayer = null })
     // スペル: プレイヤー(画面のいちばん上と下の行の、列の中央に居る。画面には出さない)から飛ばす
     let P = null
     if (fromPlayer) { // 自分のスペルは、画面のいちばん下の行の中央から / 相手のスペルは、いちばん上の行の中央から(盤面の中にはプレイヤーは居ない)
-      P = { x: window.innerWidth / 2, y: fromPlayer === 'me' ? window.innerHeight : 0 }
+      const m = t.width * 0.85 // 魔法陣・光の玉が、画面からはみ出さない分だけ、端から内側へ寄せる
+      P = { x: window.innerWidth / 2, y: fromPlayer === 'me' ? window.innerHeight - m : m }
     }
     const s = srcUid && !P ? document.querySelector(`[data-uid="${srcUid}"]`) : null
     const sr = s && s !== el.parentElement ? s.getBoundingClientRect() : null
