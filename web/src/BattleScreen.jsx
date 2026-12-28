@@ -10,7 +10,9 @@ import { bgmPlay, bgmStop } from './bgm.js'
 import { seededRng, newSeed, packInit } from './battle/replay.js'
 import { packReplay } from './replayPack.js'
 import { EXPERIMENTAL, refStatValue, actionRate, createBattle, applyAction, addGhosts, getActiveUnit, legalActions, getUnit, gaugeOf, calcDamage, KEYWORDS, TRIGGER_LABELS, passiveLabel, bracket, isEnhance, enhanceBody, isActiveTrait, activeText, fusionFor, spellCostOf } from './battle/engine.js'
-import { chooseAction, CPU_LEVELS, SPELL_LEVEL } from './battle/ai.js'
+import { chooseAction, CPU_LEVELS, SPELL_LEVEL, STRONG_LEVEL } from './battle/ai.js'
+import { pickCounterTeam, playOut } from './battle/counter.js'
+import { synergyCandidates } from './battle/synergy.js'
 import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, loadCpuCharSetting, saveCpuCharSetting, isTestChar } from './battle/teams.js'
 import { enhanceDef } from './enhance.js'
 import { ALL_CHARACTERS, charById } from './battle/characters/index.js'
@@ -2429,8 +2431,23 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     setFeed([])
     setSideLog([])
     setFlagFx({})
-    const cpuTeam = testInit ? testInit.team : withEnemyGrowth(buildCpuTeam(ALL_CHARACTERS, cpuChars, Math.random, level, ALL_SPELLS), level, team) // Lv.5以上は、シナジーのある編成。テスト戦は、自分で選んだ相手のチーム
-    const cpuSpells = testInit ? testInit.spells : level >= SPELL_LEVEL ? buildCpuSpells(ALL_SPELLS, cpuTeam, Math.random, level) : [] // Lv.5以上のCPUは、編成に合う強いスペルを持つ
+    // Lv.6(高難易度): 相手(自分)の編成を見てから、候補の編成と自動対戦して、いちばんよく戦えるものを選ぶ(見つからなければ、ふつうのシナジー編成)
+    let counter = null
+    if (!testInit && level >= STRONG_LEVEL) {
+      try {
+        const real = ALL_CHARACTERS.filter((c) => !c.id.startsWith('test_') && c.token !== true)
+        const pool = cpuChars === 'real' && real.length ? real : ALL_CHARACTERS.filter((c) => c.id.startsWith('test_') && c.token !== true)
+        const mine = team.map((d) => enhanceDef(withGrowth(withRelicPieces(d, format))))
+        const opts = (a, b) => ({ catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG, pool: ownedPool(cpuChars), spells: { A: a, B: b }, season: seasonOpts() })
+        const cands = synergyCandidates(pool, ALL_SPELLS, Math.random, 24).map((c) => ({ ...c, spells: buildCpuSpells(ALL_SPELLS, c.team, Math.random, level) }))
+        counter = pickCounterTeam(cands, (c, swap) => {
+          const theirs = withEnemyGrowth(c.team, level, team)
+          return swap ? playOut(createBattle(theirs, mine, opts(c.spells, spellSet)), 'A') : playOut(createBattle(mine, theirs, opts(spellSet, c.spells)), 'B')
+        }, 2500)
+      } catch { counter = null }
+    }
+    const cpuTeam = testInit ? testInit.team : counter ? withEnemyGrowth(counter.team, level, team) : withEnemyGrowth(buildCpuTeam(ALL_CHARACTERS, cpuChars, Math.random, level, ALL_SPELLS), level, team) // Lv.5以上は、シナジーのある編成。テスト戦は、自分で選んだ相手のチーム
+    const cpuSpells = testInit ? testInit.spells : counter ? counter.spells : level >= SPELL_LEVEL ? buildCpuSpells(ALL_SPELLS, cpuTeam, Math.random, level) : [] // Lv.5以上のCPUは、編成に合う強いスペルを持つ
     const first = createBattle(team.map((d) => enhanceDef(withGrowth(withRelicPieces(d, format)))), cpuTeam, { catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG, pool: ownedPool(cpuChars), spells: { A: spellSet, B: cpuSpells }, keepTurn: { [ME]: loadSettings().autoEnd === false }, season: seasonOpts() })
     if (dptMode && dptMode.start) applyStart(first, dptMode.start, ME) // DPTテスト場: 開始時の状態(奥義ゲージ・MPなど)
     { const seed = newSeed(); replayRef.current = testInit || dptMode ? null : { seed, eng: seededRng(seed), init: packInit(first), actions: [] } }

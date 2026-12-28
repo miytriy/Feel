@@ -205,6 +205,19 @@ export function buildSynergyTeam(pool, allSpells = [], rng = Math.random) {
   return cands[0].team
 }
 
+// 編成の候補(点数の高い順)。高難易度のCPUが、相手の編成を見てから、その中で一番よく戦えるものを選ぶために使う
+export function synergyCandidates(pool, allSpells = [], rng = Math.random, limit = 24) {
+  const classes = [...new Set(pool.map((c) => c.class).filter((k) => k !== NEUTRAL))]
+  const groups = classes.length ? classes : [NEUTRAL]
+  const cands = []
+  for (const cls of groups) {
+    const members = pool.filter((c) => c.class === NEUTRAL || c.class === cls)
+    const spells = allSpells.filter((sp) => !isTokenSpell(sp) && (sp.class || '').split('/')[0] === cls)
+    cands.push(...bestInPool(members, makeContext(members, spells), rng, 0.1))
+  }
+  return cands.sort((a, b) => b.total - a.total).slice(0, limit)
+}
+
 // ---------------------------------------------------------------------------
 // 4. スペルを選ぶ(編成に合う、強いスペル)
 // ---------------------------------------------------------------------------
