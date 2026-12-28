@@ -21,6 +21,7 @@ const SPELL_MIN_GAIN = 0.01 // レベル5: 盤面がこれ以上よくなるス�
 const MARGIN = 0 // レベル4: 先読みの結果が、レベル3の選択より少しでもよければ選び直す(0.15だと、レベル3の選択に引っ張られて弱かった。自動対戦で 0 のほうが 77勝41敗)
 const TEMPO_WEIGHT = 0.1 // 行動バーの進み具合を、盤面の評価にどれだけ入れるか
 
+let evoSmart = false // Lv.5以上: 進化は、使いどきまで温存する(すぐに2連で使って腐らせない)
 let scoutOn = false // 相手の見極め(スカウティング)は、Lv.6(高難易度用)のときだけ使う
 const pickRandom = (list, rng) => list[Math.floor(rng() * list.length)]
 
@@ -125,10 +126,49 @@ function evaluate(state, team) {
   return power + 0.03 * faith + 0.12 * crests + TEMPO_WEIGHT * tempo
 }
 
+
+// ---- 進化を使うか、温存するか(Lv.5以上) ----
+// 進化は、攻撃力・体力+200と【突進】に加えて、キャラごとの【進化時】能力がある。EPは2つしかないので、使いどきを見極める:
+//  A. 進化した直後に、いまは倒せない相手を倒せる(決め手になる)
+//  B. ピンチ(自分のチームの体力が減っている・この子の体力が半分以下)で、体力+200が効く
+//  C. 【進化時】能力や強化で、盤面の評価が大きく上がる(最後の1つは、もっと大きく上がるときだけ)
+//  D. 終盤(進化できるラウンドからだいぶ経った)で、EPを余らせるより使ったほうがよい
+// どれでもなければ、温存する。
+function evolveOk(state, action) {
+  const actor = getActiveUnit(state)
+  const team = actor.team
+  const ep = state.ep[team] || 0
+  const last = ep <= 1
+  // B. ピンチ
+  const mine = state.units.filter((u) => u.alive && u.team === team && u.field === 'main')
+  const hpRatio = mine.reduce((a, u) => a + (u.hp + u.armor), 0) / Math.max(1, mine.reduce((a, u) => a + u.maxHp, 0))
+  if (hpRatio < (last ? 0.4 : 0.55) || actor.hp / actor.maxHp < (last ? 0.35 : 0.5)) return true
+  // D. 終盤
+  if (state.round >= 9) return true
+  const enemiesLeft = state.units.filter((u) => u.alive && u.team !== team && u.field === 'main').length
+  if (enemiesLeft <= 2) return true
+  let after
+  try { after = applyAction(state, action, { expected: true }) } catch (e) { return false }
+  // A. 決め手: 進化後の攻撃で、倒せる相手が増える
+  const killable = (st) => {
+    let n = 0
+    for (const a of legalActions(st)) {
+      if (a.type !== 'skill') continue
+      try { const t = getUnit(st, a.target); const me = getActiveUnit(st); if (t && t.alive && calcDamage(me, t, me.skill, { expected: true, bySkill: true }).damage >= t.hp + t.armor) n++ } catch (e) { /* 数えられない行動は無視 */ }
+    }
+    return n
+  }
+  if (killable(after) > killable(state)) return true
+  // C. 評価が大きく上がる
+  const gain = completedValue(state, action, team) - evaluate(state, team)
+  return gain >= (last ? 0.25 : 0.14)
+}
+const traitOk = (state, a) => a.type !== 'evolve' || !evoSmart || evolveOk(state, a)
+
 // ---- レベル3: 特性は「盤面がよくなるなら使う」、攻撃は対象の評価で選ぶ ----
 function chooseLv3(state, actions) {
   const skills = actions.filter((a) => a.type === 'skill')
-  const traits = actions.filter((a) => (a.type === 'trait' && !a.fusion) || a.type === 'evolve')
+  const traits = actions.filter((a) => ((a.type === 'trait' && !a.fusion) || a.type === 'evolve') && traitOk(state, a))
   const endAction = actions.find((a) => a.type === 'endTurn')
   const team = getActiveUnit(state).team
 
@@ -186,7 +226,7 @@ function quickPolicy(state) {
   if (actions[0] && actions[0].type === 'choose') return pickChoice(state, actions, () => 0.5)
   const accel = actions.find((a) => a.type === 'accelerate')
   if (accel) return accel
-  const trait = actions.find((a) => (a.type === 'trait' && !a.fusion) || a.type === 'evolve')
+  const trait = actions.find((a) => ((a.type === 'trait' && !a.fusion) || a.type === 'evolve') && traitOk(state, a))
   if (trait) return trait
   const skills = actions.filter((a) => a.type === 'skill')
   return skills.length ? pickBest(skills, (a) => scoreTarget(state, a)) : actions[0]
@@ -202,7 +242,7 @@ function rollout(state, action, team, seed) {
 function chooseLv4(state, actions) {
   const team = getActiveUnit(state).team
   const base = chooseLv3(state, actions)
-  const candidates = actions.filter((a) => a.type !== 'endTurn' || !actions.some((x) => x.type === 'skill'))
+  const candidates = actions.filter((a) => (a.type !== 'endTurn' || !actions.some((x) => x.type === 'skill')) && traitOk(state, a))
   const seeds = Array.from({ length: SAMPLES }, () => Math.floor(Math.random() * 1e9))
   const value = (a) => seeds.reduce((sum, seed) => sum + rollout(state, a, team, seed), 0) / SAMPLES
 
@@ -305,7 +345,7 @@ function chooseStrong(state, actions) {
 function chooseStrongInner(state, actions) {
   const team = getActiveUnit(state).team
   const hasSkill = actions.some((a) => a.type === 'skill')
-  let cands = actions.filter((a) => a.type !== 'endTurn' || !hasSkill)
+  let cands = actions.filter((a) => (a.type !== 'endTurn' || !hasSkill) && traitOk(state, a))
   if (cands.length === 1) return cands[0]
   if (cands.length > MAX_CANDIDATES) {
     const quick = (a) => { try { return evaluate(doAction(state, a, team, { expected: true }), team) } catch (e) { return -Infinity } }
@@ -351,6 +391,11 @@ function chooseAccel(state, actions, level, rng) {
 
 // 今の状態で、CPUが選ぶ行動を返す(特性を使ったあとも、同じキャラの番が続くので何度か呼ばれる)
 export function chooseAction(state, level = 1, rng = Math.random) {
+  const prev = evoSmart
+  evoSmart = level >= SPELL_LEVEL
+  try { return chooseActionInner(state, level, rng) } finally { evoSmart = prev }
+}
+function chooseActionInner(state, level, rng) {
   const actions = legalActions(state).filter((x) => x.type !== 'fuse' && x.type !== 'playArtifact' && x.type !== 'extraMp' && x.type !== 'cancelExtraMp' && x.type !== 'superEvolve') // CPUは、アーティファクトをまだ使わない
   if (actions.length <= 1) return actions[0]
   if (actions[0].type === 'choose') return level <= 1 ? pickRandom(actions, rng) : pickChoice(state, actions, rng, level) // 効果の対象を選ぶ場面
