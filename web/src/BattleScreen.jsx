@@ -3274,7 +3274,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         <ActionBar state={view} big avFx={avFx} />
         {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
-          <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
+          <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'hidden', /* PC表示は、スクロールさせない(演出が3Dのカードからずれないように) */ display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
             <div aria-hidden="true" style={{ flex: 'none', height: Math.max(0, deskTop) }} />
             <div ref={deskRef} data-testid="desk-board" style={{ marginTop: Math.min(0, deskTop), position: 'relative', isolation: 'isolate', display: 'grid', gridTemplateColumns: `minmax(146px, 1fr) minmax(0, 1040px) minmax(146px, 1fr)`, columnGap: 12, rowGap: 8, alignItems: 'stretch' }}>
