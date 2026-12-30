@@ -13,8 +13,8 @@ import { EXPERIMENTAL, refStatValue, actionRate, createBattle, applyAction, addG
 import { chooseAction, CPU_LEVELS, SPELL_LEVEL, STRONG_LEVEL } from './battle/ai.js'
 import { pickCounterTeam, playOut } from './battle/counter.js'
 import { synergyCandidates } from './battle/synergy.js'
-import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, loadCpuCharSetting, saveCpuCharSetting, isTestChar, pickSupportFor } from './battle/teams.js'
-import { isSupportChar } from './battle/formation.js'
+import { DEFAULT_PLAYER_IDS, buildCpuTeam, buildCpuSpells, pickSupportFor, addAmulets, loadCpuCharSetting, saveCpuCharSetting, isTestChar } from './battle/teams.js'
+import { isSupportChar, NEUTRAL as NEUTRAL_CLASS } from './battle/formation.js'
 import { enhanceDef } from './enhance.js'
 import { ALL_CHARACTERS, charById } from './battle/characters/index.js'
 import { ALL_SPELLS } from './battle/spells/index.js'
@@ -2438,11 +2438,12 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       try {
         const real = ALL_CHARACTERS.filter((c) => !c.id.startsWith('test_') && c.token !== true)
         const base = cpuChars === 'real' && real.length ? real : ALL_CHARACTERS.filter((c) => c.id.startsWith('test_') && c.token !== true)
-        const pool = base.filter((c) => !isSupportChar(c)) // 【支援】のキャラは、編成の5体には入れない(入れると支援の枠へ回されて4体になる)。5体を選んだあとに、1体足す(buildCpuTeam と同じ)
+        const pool = base.filter((c) => !isSupportChar(c) && !c.amulet) // 戦うキャラ5体を組む。アミュレット・【支援】のキャラは、別に足す
+        const amus = base.filter((c) => c.amulet)
         const sups = base.filter(isSupportChar)
         const mine = team.map((d) => enhanceDef(withGrowth(withRelicPieces(d, format))))
         const opts = (a, b) => ({ catalog: ALL_CHARACTERS, artifactCatalog: ARTIFACT_CATALOG, pool: ownedPool(cpuChars), spells: { A: a, B: b }, season: seasonOpts() })
-        const cands = synergyCandidates(pool, ALL_SPELLS, Math.random, 24).map((c) => { const sup = pickSupportFor(sups, c.team, Math.random); const full = sup ? [...c.team, sup] : c.team; return { ...c, team: full, spells: buildCpuSpells(ALL_SPELLS, full, Math.random, level) } })
+        const cands = synergyCandidates(pool, ALL_SPELLS, Math.random, 24).map((c) => { const sup = pickSupportFor(sups.filter((x) => x.class === NEUTRAL_CLASS || c.team.some((m) => m.class === x.class)), c.team); const team5 = [...addAmulets(c.team, amus, 3), ...(sup ? [sup] : [])]; return { ...c, team: team5, spells: buildCpuSpells(ALL_SPELLS, team5, Math.random, level) } })
         counter = pickCounterTeam(cands, (c, swap) => {
           const theirs = withEnemyGrowth(c.team, level, team)
           return swap ? playOut(createBattle(theirs, mine, opts(c.spells, spellSet)), 'A') : playOut(createBattle(mine, theirs, opts(spellSet, c.spells)), 'B')

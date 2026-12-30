@@ -56,11 +56,11 @@ export function buildCpuTeam(allChars, mode = 'test', rng = Math.random, level =
   if (level >= MAX_STAGE) { // Lv.6(高難易度): 編成を基準に、シナジーの高いユニット同士で組む。【支援】のキャラは、あとで1体足す
     const real = allChars.filter((c) => !isTestChar(c) && !isTokenChar(c))
     const base = mode === 'real' && real.length ? real : allChars.filter((c) => isTestChar(c) && !isTokenChar(c))
-    const pool = base.filter((c) => !isSupportChar(c))
+    const pool = base.filter((c) => !isSupportChar(c) && !c.amulet) // 戦うキャラ5体。アミュレットと支援は、あとで足す
     const team = buildSynergyTeam(pool, allSpells, rng)
     if (team.length) {
       const sup = pickSupportFor(base.filter(isSupportChar), team, rng)
-      return sup ? [...team, sup] : team
+      return [...addAmulets(team, base.filter((c) => c.amulet), 3), ...(sup ? [sup] : [])]
     }
   }
   if (mode !== 'real') return fixed()
@@ -79,6 +79,20 @@ export function buildCpuTeam(allChars, mode = 'test', rng = Math.random, level =
     if (mains.length) team[0] = mains[Math.floor(rng() * mains.length)]
   }
   return team
+}
+
+// アミュレットを足す(Lv.6): 戦うキャラ5体はそのままに、点数(シナジー)が上がるアミュレットを、最大3つまで
+export function addAmulets(team, amulets, max = 3) {
+  const out = [...team]
+  let cur = explainTeam(out).total
+  const left = amulets.filter((a) => a.class === NEUTRAL || team.some((m) => m.class === a.class))
+  for (let i = 0; i < max && left.length; i++) {
+    let best = null, bv = cur
+    for (const a of left) { const v = explainTeam([...out, a]).total; if (v > bv + 0.01) { bv = v; best = a } }
+    if (!best) break
+    out.push(best); left.splice(left.indexOf(best), 1); cur = bv
+  }
+  return out
 }
 
 // 支援フィールドに置くキャラ(Lv.6): 編成との点数(シナジー)がいちばん高い【支援】のキャラ
