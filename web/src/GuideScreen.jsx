@@ -111,7 +111,7 @@ function MaterialsView({ me }) {
   )
 }
 
-export default function GuideScreen({ gems = null, me = null, onCpu, onRandom = null, onFarm = null, onHard = null, onRules, onExit }) {
+export default function GuideScreen({ gems = null, me = null, onCpu, onRandom = null, onFarm = null, onHard = null, onGrandPrix = null, onRules, onExit }) {
   // 閉じる: すぐ消さずに、閉じる動き(出てきたときの逆向き)を見せてから、onExit を呼ぶ
   const [leaving, setLeaving] = useState(false)
   const leaveTimer = useRef(null)
@@ -162,7 +162,7 @@ export default function GuideScreen({ gems = null, me = null, onCpu, onRandom = 
         { key: 'char', label: 'キャラクター訓練', Icon: IconAgents, entries: [soonEntry('t-char', 'キャラクター訓練', 'キャラクター毎', 'キャラクターごとの内容を、訓練できます。')] },
       ],
     },
-    { key: 'always', label: '常時', Icon: IconCareer, cats: [{ key: 'always', label: '高難易度', Icon: IconCareer, entries: [{ key: 'a-hard-ai', title: '最強のCPU', sub: 'Lv.6', desc: '時間いっぱい先読みして、こちらの編成を見極めて戦う、最強のCPUです。能力値の上乗せはありません(読みだけが強い)。報酬はまだありません。', go: onHard || undefined }, soonEntry('a-hard', '高難易度コンテンツ', '一覧', '各種の高難易度戦闘コンテンツが、ここに並びます。')] }] },
+    { key: 'always', label: '常時', Icon: IconCareer, cats: [{ key: 'always-gp', label: 'グランプリ', Icon: IconCareer, entries: [{ key: 'a-gp', title: 'グランプリ', sub: '8人トーナメント', desc: '30分ごとに開かれる、8人の勝ち抜き戦です。参加は無料で、順位に応じて交易石がもらえます(ログイン中)。', go: onGrandPrix || undefined }] }, { key: 'always', label: '高難易度', Icon: IconCareer, entries: [{ key: 'a-hard-ai', title: '最強のCPU', sub: 'Lv.6', desc: '時間いっぱい先読みして、こちらの編成を見極めて戦う、最強のCPUです。能力値の上乗せはありません(読みだけが強い)。報酬はまだありません。', go: onHard || undefined }, soonEntry('a-hard', '高難易度コンテンツ', '一覧', '各種の高難易度戦闘コンテンツが、ここに並びます。')] }] },
   ]
   const [tab, setTab] = useRemembered('guide.tab', 'battle')
   const [cat, setCat] = useRemembered('guide.cat', null)

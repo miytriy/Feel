@@ -5,7 +5,7 @@ import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { auth } from './firebase.js'
 import { openLogin } from './LoginDialog.jsx'
 import {
-  gateStatus, gateEnter, gateCheck, gateMe, getGateToken, setGateToken, fetchMe, enhanceChar, levelUpChar, promoteChar, skillUpChar, craftMaterial, saveKeys, saveParties, exchangeTicket, exchangeCrystal, buyPass, fetchCareer, recordMatch, saveReplay, fetchReplays, fetchReplay, deleteReplay, clearCareer, drawGacha, claimLoginBonus, startBattleTicket, finishBattle, fetchGifts, claimGift, redeemCode, markMailRead, setMailStar, deleteMail, purgeReadMail,
+  gateStatus, gateEnter, gateCheck, gateMe, getGateToken, setGateToken, fetchMe, enhanceChar, levelUpChar, promoteChar, skillUpChar, craftMaterial, saveKeys, saveParties, exchangeTicket, exchangeCrystal, buyPass, fetchCareer, recordMatch, saveReplay, fetchReplays, fetchReplay, deleteReplay, clearCareer, drawGacha, claimLoginBonus, startBattleTicket, finishBattle, claimGrandPrix, fetchGifts, claimGift, redeemCode, markMailRead, setMailStar, deleteMail, purgeReadMail,
 } from './api.js'
 const BattleScreen = lazy(() => import('./BattleScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
 const CareerScreen = lazy(() => import('./CareerScreen.jsx')) // 開いたときに読み込む(最初の読み込みを軽くする)
@@ -36,6 +36,10 @@ import { CPU_LEVELS } from './battle/ai.js'
 import { FARM_STAGES, FARM_LEVELS, FARM_COST, farmStageOf, itemName, dropsText } from './farm.js'
 import { DEFAULT_PLAYER_IDS } from './battle/teams.js'
 import { ScreenHeader, PillTabs, Chip, LoadingScreen } from './chrome.jsx'
+import { BattleIntro } from './BattleIntro.jsx'
+import { GP_ROUND_NAMES, GP_LEVELS, opponentOf, loadLocalGp, saveLocalGp, addGpRecord, gpTidAt } from './grandprix.js'
+import GrandPrixScreen from './GrandPrixScreen.jsx'
+const gpFoeName = (gp) => { const o = opponentOf(gp.tid, gp.round); return o ? o.name : 'CPU' }
 import { IconGem } from './icons.jsx'
 import { loadSettings, saveSettings, cpuDelayOf } from './settings.js'
 import { ALL_CHARACTERS } from './battle/characters/index.js'
@@ -152,9 +156,11 @@ function App() {
   const [cpuRun, setCpuRun] = useState(null) // 対戦の準備 { id, level, team, spells, stage? }(stage = 周回ステージ)
   const [farmStage, setFarmStage] = useRemembered('farm.stage', 'exp') // 周回: 最後に開いていたステージ
   const [farmSel, setFarmSel] = useRemembered('farm.level', 'lv1') // 周回: 最後に選んでいたレベル
+  const [gpRun, setGpRun] = useState(null) // グランプリの対戦準備中 { tid, round }(チーム選び・対戦から、グランプリの画面へ戻る印)
+  const [gpLocal, setGpLocal] = useState(() => loadLocalGp()) // ログインしていないときの、グランプリの成績(この端末だけ。交易石は出ない)
   const [farmRun, setFarmRun] = useState(null) // 周回の対戦中: そのステージのid(チーム選び・対戦から、周回の画面へ戻る印)
   const exitFlow = (lv, stage) => back(stage ? 'farm' : lv >= 6 ? 'play' : 'cpu', ['team', 'loading', 'battle']) // 対戦から出る: 始めた画面へ(チーム選びは飛ばす)。履歴がなければ、周回は周回へ / 高難易度は案内所へ / ふつうのCPU戦はレベル選びへ
-  const openFarm = (id) => { if (farmStageOf(id)) setFarmStage(id); setFarmRun(null); setScreen('farm') }
+  const openFarm = (id) => { if (farmStageOf(id)) setFarmStage(id); setFarmRun(null); setGpRun(null); setScreen('farm') }
   const [rankRun, setRankRun] = useState(null) // ランクマッチで使うチーム { team, spells }(なければ、保存した編成)
   const [replayRun, setReplayRun] = useState(null) // 再生中のリプレイ { id, client, init, side, opp, ok }
   const [pvpRun, setPvpRun] = useState(null) // 対人戦の準備 { id, team, spells }
@@ -410,7 +416,19 @@ function App() {
     : null
 
   // 周回ステージの対戦では、対戦券に「どのステージか」を付ける(勝つと、そのステージの素材がもらえる)
-  const farmRewardApi = rewardApi && cpuRun && cpuRun.stage ? { ...rewardApi, start: async (lv) => { const r = await startBattleTicket(lv, cpuRun.stage); fetchMe().then(setMe).catch(() => {}); return r } } : rewardApi
+  const gpProgress = user && me ? me.gp || null : gpLocal
+  const startGp = (tid, round) => { const lv = GP_LEVELS[round - 1]; setFarmRun(null); setGpRun({ tid, round }); setCpuLevel(lv); setCpuSel(`lv${lv}`); setScreen('team') }
+  // グランプリの1戦が終わったとき(ログインしていないときの成績の更新と、戦績の記録)。ログイン中の成績は、サーバーが対戦券から決める
+  const onGpResult = (win) => {
+    const g = cpuRun && cpuRun.gp
+    if (!g) return
+    const cur = gpProgress && gpProgress.tid === g.tid ? gpProgress : { tid: g.tid, wins: 0, lost: false }
+    const wins = cur.wins + (win ? 1 : 0)
+    const next = { ...cur, tid: g.tid, wins, lost: !win }
+    if (!user) { setGpLocal(next); saveLocalGp(next) }
+    if (!win || wins >= 3) addGpRecord(wins)
+  }
+  const farmRewardApi = rewardApi && cpuRun && cpuRun.gp ? { ...rewardApi, start: async (lv) => { const r = await startBattleTicket(lv, null, cpuRun.gp); fetchMe().then(setMe).catch(() => {}); return r } } : rewardApi && cpuRun && cpuRun.stage ? { ...rewardApi, start: async (lv) => { const r = await startBattleTicket(lv, cpuRun.stage); fetchMe().then(setMe).catch(() => {}); return r } } : rewardApi
 
   // ホームの曲は、対戦以外のすべての画面でずっと流す(対戦に入ると対戦の曲になり、出ると戻る)。準備が済んでいる(ロード画面・入室制限・オフライン画面ではない)ときだけ。早めに戻る処理より前に置く(フックの数を変えないため)
   const bgmOn = booted && gate === 'open'
@@ -476,7 +494,7 @@ function App() {
   const randomPartyApi = partyApiFor(randomFormat) // ランダムマッチ: 選んだ対戦ルールのパーティー
 
   if (current === 'play') {
-    return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onGrandPrix={() => setScreen('grandprix')} onHard={() => { setFarmRun(null); setGpRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
   }
 
   // 戦闘中のバトルメニュー(Esc)から開く設定(戦闘画面の上に重ねる。閉じると対戦に戻る)
@@ -540,7 +558,7 @@ function App() {
 
   // 部屋コードで対戦(カジュアル)。ランダムマッチ画面から入る
   if (current === 'pvp') {
-    if (!pvpRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (!pvpRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onGrandPrix={() => setScreen('grandprix')} onHard={() => { setFarmRun(null); setGpRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => back('play')}>
         <PvpScreen settingsView={battleSettings} key={pvpRun.id} team={pvpRun.team} spells={pvpRun.spells} format={pvpRun.format} onExit={() => back('random')} />
@@ -549,6 +567,15 @@ function App() {
   }
 
   // 周回(試験空間): CPU戦と同じレベル選択。勝つと、そのステージの素材がもらえる
+  if (current === 'grandprix') {
+    return (
+      <ErrorBoundary onExit={() => back('play')}>
+        <GrandPrixScreen progress={gpProgress} loggedIn={!!user} rule={me && me.gpRule} onStart={startGp}
+          onClaim={async () => { const r = await claimGrandPrix(); fetchMe().then(setMe).catch(() => {}); return r }} onExit={() => back('play')} />
+      </ErrorBoundary>
+    )
+  }
+
   if (current === 'farm') {
     const st = farmStageOf(farmStage) || FARM_STAGES[0]
     const san = me && me.sanity ? me.sanity.v : null
@@ -569,7 +596,7 @@ function App() {
           onFormat={setCpuFormat}
           levelIdInit={farmSel}
           onSelect={(l) => setFarmSel(l.id)}
-          onChallenge={(l) => { setFarmSel(l.id); setCpuLevel(l.num); setFarmRun(st.id); setCpuSel(`lv${l.num}`); setScreen('team') }}
+          onChallenge={(l) => { setFarmSel(l.id); setCpuLevel(l.num); setFarmRun(st.id); setGpRun(null); setCpuSel(`lv${l.num}`); setScreen('team') }}
           onExit={() => back('play')}
         />
       </ErrorBoundary>
@@ -586,7 +613,7 @@ function App() {
           onFormat={setCpuFormat}
           levelIdInit={unlockLv >= 1 || (cpuSel !== 'test' && cpuSel !== 'dpt') ? cpuSel : `lv${cpuLevel}`}
           onSelect={(l) => { setCpuSel(l.id); if (!l.test) setCpuLevel(l.num) }}
-          onChallenge={(l) => { setFarmRun(null); setCpuSel(l.id); if (!l.test) setCpuLevel(l.num); setScreen('team') }}
+          onChallenge={(l) => { setFarmRun(null); setGpRun(null); setCpuSel(l.id); if (!l.test) setCpuLevel(l.num); setScreen('team') }}
           onExit={() => back('play')}
         />
       </ErrorBoundary>
@@ -610,7 +637,7 @@ function App() {
           onStart={(chars, spells) => {
             if (cpuSel === 'dpt' && unlockLv >= 1) { setDptRun({ team: chars.filter(Boolean), spells: spells || [] }); setScreen('dpt'); return }
             if (cpuSel === 'test' && unlockLv >= 1) { setTestMine({ team: chars, spells: spells || [] }); setScreen('testopp'); return }
-            setCpuRun({ id: Date.now(), level: cpuLevel, team: chars, spells: spells || [], format: cpuFormat, ...(farmRun ? { stage: farmRun } : {}) }); setScreen('loading')
+            setCpuRun({ id: Date.now(), level: cpuLevel, team: chars, spells: spells || [], format: cpuFormat, ...(farmRun ? { stage: farmRun } : {}), ...(gpRun ? { gp: gpRun } : {}) }); setScreen('loading')
           }}
           onExit={() => exitFlow(cpuLevel, farmRun)}
         />
@@ -620,7 +647,7 @@ function App() {
 
   // DPTテスト場: 的を相手に、選んだチームの1ターンあたりのダメージを測る
   if (current === 'dpt') {
-    if (unlockLv < 1 || !dptRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (unlockLv < 1 || !dptRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onGrandPrix={() => setScreen('grandprix')} onHard={() => { setFarmRun(null); setGpRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => back('cpu')}>
         <DptScreen team={dptRun.team} spells={dptRun.spells} format={cpuFormat} onChangeTeam={() => setScreen('team')} onManual={(enemies, o) => { setCpuRun({ id: Date.now(), level: 1, team: dptRun.team, spells: dptRun.spells, format: cpuFormat, test: { team: enemies, spells: [] }, dpt: o }); setScreen('loading') }} onExit={() => back('cpu')} />
@@ -630,7 +657,7 @@ function App() {
 
   // テスト戦: 相手(CPU)のチームを選ぶ(マスターパスワードを解除している間だけ)
   if (current === 'testopp') {
-    if (unlockLv < 1 || !testMine) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (unlockLv < 1 || !testMine) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onGrandPrix={() => setScreen('grandprix')} onHard={() => { setFarmRun(null); setGpRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRandom={() => setScreen('random')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => back('cpu')}>
         <FormationScreen
@@ -650,10 +677,15 @@ function App() {
     )
   }
 
-  if (current === 'loading') return <LoadingScreen duration={1400} />
+  if (current === 'loading') {
+    const lv = cpuRun && cpuRun.level
+    const foe = !cpuRun ? 'CPU' : cpuRun.gp ? gpFoeName(cpuRun.gp) : cpuRun.dpt ? '訓練' : `CPU Lv.${lv}`
+    const round = cpuRun && cpuRun.gp ? `グランプリ ${GP_ROUND_NAMES[cpuRun.gp.round - 1]}` : cpuRun && cpuRun.stage ? '周回' : ''
+    return <BattleIntro key={cpuRun ? cpuRun.id : 0} me={(user && user.displayName) || 'あなた'} foe={foe} round={round} />
+  }
 
   if (current === 'battle') {
-    if (!cpuRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onHard={() => { setFarmRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
+    if (!cpuRun) return <GuideScreen gems={me ? me.gems : null} me={me} onFarm={openFarm} onGrandPrix={() => setScreen('grandprix')} onHard={() => { setFarmRun(null); setGpRun(null); setCpuLevel(6); setCpuSel('lv6'); setScreen('team') }} onCpu={() => setScreen('cpu')} onRules={() => { setRulesBack('play'); setScreen('rules') }} onExit={goHome} />
     return (
       <ErrorBoundary onExit={() => (cpuRun.dpt ? back('dpt') : exitFlow(cpuRun.level, cpuRun.stage))}>
         <BattleScreen
@@ -669,6 +701,7 @@ function App() {
           onBackLevel={() => (cpuRun.dpt ? back('dpt') : exitFlow(cpuRun.level, cpuRun.stage))}
           onBackTeam={() => setScreen('team')}
           rewardApi={farmRewardApi}
+          onResult={cpuRun.gp ? onGpResult : null}
           partyApi={partyApiFor(cpuRun.format || 'rotation')}
           cpuDelay={cpuDelayOf(settings)}
         />

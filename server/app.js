@@ -1,6 +1,7 @@
 // Feel サーバー - APIの本体(Firebaseは外から渡す形にして、テストできるようにしてあります)
 import express from 'express'
 import cors from 'cors'
+import { GP, judgeGpStart, judgeGpFinish, judgeGpClaim } from './grandprix.js'
 import { drawGacha } from './gacha.js'
 import { bannersInfo, rotationForBanner } from './banner.js'
 import { normalizeOwned, applyPulls, enhanceOnce } from './signature.js'
@@ -114,6 +115,7 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
       lv: data.lv || {}, exp: data.exp || {}, promo: data.promo || {}, skillLv: data.skillLv || {}, // キャラの育成(レベル・昇進回数・スキルレベル。書いていないキャラは Lv1・昇進0・スキルLv1)
       farm: { cost: FARM_COST },
       sanity: { v: sanityNow(data.sanity, t), max: SANITY_MAX, regenSec: SANITY_REGEN_SEC, at: data.sanity && typeof data.sanity.v === 'number' && data.sanity.v < SANITY_MAX ? data.sanity.at : null }, // 理性(いまの値。at = 回復を数えはじめた時刻)
+      gp: data.gp || null, gpRule: { slotMs: GP.SLOT_MS, levels: GP.LEVELS, reward: GP.REWARD },
       battle: { todayCount: daily, dailyLimit: CONFIG.BATTLE_REWARD_DAILY_LIMIT, rewards: CONFIG.BATTLE_REWARD },
     }
   }
@@ -555,14 +557,21 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
   app.post('/api/battle/start', requireAuth, async (req, res) => {
     try {
       const level = Number(req.body?.level)
+      const gpReq = req.body?.gp && typeof req.body.gp === 'object' ? { tid: Number(req.body.gp.tid), round: Number(req.body.gp.round) } : null
+      if (gpReq && GP.LEVELS[gpReq.round - 1] !== level) throw new HttpError(400, 'グランプリの回戦とCPUのレベルが合いません')
       if (!isValidBattleLevel(level)) throw new HttpError(400, 'CPUのレベルが正しくありません')
       const stage = req.body?.stage == null ? null : String(req.body.stage)
       if (stage != null && (!farmStageOf(stage) || !isFarmLevel(level))) throw new HttpError(400, '周回ステージが正しくありません')
       const userRef = userRefOf(req.user.uid)
-      const ticket = { id: randomId(), level, ...(stage ? { stage } : {}), startedAt: now() }
+      const ticket = { id: randomId(), level, ...(stage ? { stage } : {}), ...(gpReq ? { gp: gpReq } : {}), startedAt: now() }
       const out = await db.runTransaction(async (t) => {
         const snap = await t.get(userRef)
         const upd = { openTicket: ticket }
+        if (gpReq) { // グランプリ: 参加できるかを確かめて、大会の記録を作る(1回戦のとき)
+          const g = judgeGpStart({ gp: gpReq, progress: snap.exists ? snap.data().gp : null, nowMs: now() })
+          if (!g.ok) throw new HttpError(400, g.error)
+          upd.gp = g.progress
+        }
         if (stage) { // 周回: 理性を使う(足りなければ始められない)
           const cost = FARM_COST[level] || 0
           const sp = sanitySpend(snap.exists ? snap.data().sanity : null, cost, now())
@@ -600,6 +609,12 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
           t.set(userRef, upd, { merge: true })
           return { reward: 0, reason: f.reason, msg: got.length ? `報酬 ${dropsText(f.drops)}` : '', materials: mats, drops: f.drops || {}, stage: f.stage }
         }
+        if (data.openTicket && data.openTicket.gp) { // グランプリ: 勝ち数を進める(交易石は、大会が終わってから、順位でまとめて受け取る)
+          const g = judgeGpFinish({ ticket: data.openTicket, ticketId, result, progress: data.gp }, now())
+          if (!g.ok) throw new HttpError(400, g.error)
+          t.set(userRef, { openTicket: null, gp: g.progress, updatedAt: FieldValue.serverTimestamp() }, { merge: true })
+          return { reward: 0, reason: g.reason, gp: g.progress }
+        }
         const j = judgeBattleReward({ ticket: data.openTicket, ticketId, result, daily: data.battleDaily }, now())
         if (!j.ok) throw new HttpError(400, j.error)
         const update = { openTicket: null, updatedAt: FieldValue.serverTimestamp() }
@@ -611,6 +626,29 @@ export function createApp({ db, auth, FieldValue, masterPassword = '', allowedOr
         if (j.daily) update.battleDaily = j.daily
         t.set(userRef, update, { merge: true })
         return { reward: j.reward, reason: j.reason, gems, todayCount: j.daily ? j.daily.count : undefined }
+      })
+      res.json(out)
+    } catch (e) {
+      handleError(res, e)
+    }
+  })
+
+  // グランプリの報酬: 大会が終わった(敗退 or 優勝した)あとに、勝った回数に応じた交易石を受け取る
+  app.post('/api/grandprix/claim', requireAuth, async (req, res) => {
+    try {
+      const uid = req.user.uid
+      const userRef = userRefOf(uid)
+      const out = await db.runTransaction(async (t) => {
+        const snap = await t.get(userRef)
+        if (!snap.exists) throw new HttpError(400, '参加した大会がありません')
+        const data = snap.data()
+        const c = judgeGpClaim({ progress: data.gp })
+        if (!c.ok) throw new HttpError(400, c.error)
+        const upd = { gp: { ...data.gp, claimed: true }, updatedAt: FieldValue.serverTimestamp() }
+        let gems = data.gems
+        if (c.amount > 0) { gems = grantGems(t, uid, data, c.amount, 'grandprix', String(data.gp.tid)); upd.gems = gems }
+        t.set(userRef, upd, { merge: true })
+        return { reward: c.amount, gems, gp: upd.gp }
       })
       res.json(out)
     } catch (e) {

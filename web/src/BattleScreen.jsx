@@ -50,6 +50,7 @@ import WikiScreen from './WikiScreen.jsx'
 import { loadSettings } from './settings.js'
 import { TABLE, ROW_OTHER, rowOf, groupOfRow } from './battle/abilityOrder.js'
 import { applyStart } from './dpt.js'
+import { BattleStartFx } from './BattleIntro.jsx'
 // 強化のエフェクトで、文字ではなくアイコンで見せるステータス
 const BUFF_ICON = new Set(['hp', 'atk', 'def', 'spd', 'mag', 'critRate', 'critDmg', 'dmgResist'])
 const SI = ({ k }) => <StatIcon stat={k} style={{ fontSize: '1em', verticalAlign: '-0.14em', margin: '0 2px 0 0' }} />
@@ -1999,7 +2000,7 @@ function DptLive({ stats, round, onReset }) {
   )
 }
 
-export default function BattleScreen({ format = 'rotation', settingsView = null, onExit, cpuDelay = 700, rewardApi: rewardApiProp = null, partyApi = null, levelInit = null, teamInit = null, spellsInit = null, onBackLevel = null, onBackTeam = null, online = null, testInit = null, dptMode = null }) {
+export default function BattleScreen({ format = 'rotation', settingsView = null, onExit, cpuDelay = 700, rewardApi: rewardApiProp = null, partyApi = null, levelInit = null, teamInit = null, spellsInit = null, onBackLevel = null, onBackTeam = null, online = null, testInit = null, dptMode = null, onResult = null }) {
   useEffect(() => { bgmPlay('battle'); return () => bgmStop('battle') }, []) // 対戦のBGM: 入ると流れ、出ると止まる
   // online(対人戦): { client, side, opp, init(サーバーが決めた最初の状態), left, turnMs }。サーバーが審判で、行動はサーバーに送り、返ってきた状態を再生する
   if (online) setMe(online.side); else setMe('A')
@@ -2375,6 +2376,14 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       console.error('キャリアの記録に失敗', e)
     }
   }, [state, play, level, rewardApi])
+
+  // 対戦が終わったら、呼び出し元へ結果を1回だけ知らせる(グランプリの勝ち抜きなど)
+  const resultSent = useRef(false)
+  useEffect(() => {
+    if (!state || !state.winner || !onResult || resultSent.current || testInit) return
+    resultSent.current = true
+    onResult(state.winner === ME)
+  }, [state, onResult, testInit])
 
   // 対戦が終わったら、サーバーに結果を送って報酬をもらう(1つの対戦券につき1回だけ)
   useEffect(() => {
@@ -3294,7 +3303,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         {speedBar}
         {errBox}
         <ActionBar state={view} big avFx={avFx} />
-        {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />
+        {selInfo}<AwakenFx state={view} /><AimHint hint={hint} /><BattleStartFx />
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'hidden', /* PC表示は、スクロールさせない(演出が3Dのカードからずれないように) */ display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             

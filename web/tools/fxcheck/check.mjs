@@ -95,6 +95,25 @@ async function align() {
   for (const x of ng.slice(0, 6)) console.log(`    ${x.uid}: ずれ (${x.dx}, ${x.dy}) / 許容 ${x.lim}`)
   return ng.length || errs.length ? 1 : 0
 }
+// E. 開幕: 対戦の始まりの演出(BATTLE START)が、1回の対戦で1回だけ出て、時間が来たら消えているか
+async function startFx() {
+  const br = await chromium.launch()
+  const p = await br.newPage({ viewport: { width: 1366, height: 650 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
+  await p.addInitScript(() => {
+    localStorage.setItem('feel.unlock.v1', '962255388d5b3db96433bbda6758179ad5e89a5f88e86b12c53d031c1d9fd736')
+    window.__bs = 0
+    new MutationObserver((ms) => { for (const m of ms) m.addedNodes.forEach((nd) => { if (nd.nodeType === 1 && (nd.getAttribute('data-testid') === 'battle-start-fx' || nd.querySelector('[data-testid="battle-start-fx"]'))) window.__bs++ }) }).observe(document, { childList: true, subtree: true })
+  })
+  await p.goto(`http://localhost:${port}/?s=team&ids=dragon_4_01,witch_2_02,royal_2_01`); await p.waitForTimeout(1500)
+  const start = p.getByRole('button', { name: '対戦開始' }); if (await start.count()) await start.first().click()
+  await p.waitForTimeout(6000)
+  const r = await p.evaluate(() => ({ n: window.__bs, left: document.querySelectorAll('[data-testid="battle-start-fx"]').length }))
+  await br.close()
+  const ng = r.n !== 1 || r.left !== 0 || errs.length
+  console.log(`[開幕] BATTLE START が出た回数 ${r.n} / 残っている ${r.left} → ${ng ? 'NG' : 'OK'}`)
+  return ng ? 1 : 0
+}
+bad += await startFx()
 bad += await align()
 const probe = await b.newPage(); await probe.goto(`http://localhost:${port}/?s=summon2`); await probe.waitForTimeout(800)
 const ids = await probe.evaluate(() => window.__feelIds); await probe.close()
