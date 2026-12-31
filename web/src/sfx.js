@@ -506,7 +506,9 @@ const SOUNDS = {
     } finally { out = null }
   },
   // オーディンの消滅の演出の音(試作。全部その場で合成。OdinFx.jsx と同じ時間割(動画と同じ順): 0.3〜1.25秒 馬が走る(蹄) / 1.1〜1.4 槍が落ちる / 1.4 爆発 / 1.9〜2.4 光の柱が降りる / 2.4 着弾)。終わりは必ず音量0へ
-  odin: (t) => {
+  // 動画(運命の黄昏_オーディン)の音そのもの(0.40〜4.35秒。この動画は背景の音楽が入っていない)の録音(public/sfx/odin.mp3)。馬の蹄 → 槍の風切り → 爆発 → 着弾まで全部入っているので、消滅の音(vanish)は重ねない。読み込めないときは、下の合成音
+  odin: (t) => playBuf(t, 'odin', 0.45, (u) => SOUNDS.odinSynth(u)),
+  odinSynth: (t) => {
     shapedNoise(t, [[0, 0.002], [0.5, 0.06], [1.6, 0.05], [2.4, 0.03], [3.0, 0.0]], { type: 'lowpass', f: 140, to: 260, q: 0.6, pink: true }) // 低い唸り(暗転・雲)
     shapedNoise(t + 0.4, [[0, 0.001], [0.35, 0.016], [0.8, 0.012], [1.0, 0.0]], { type: 'bandpass', f: 3000, q: 0.9, pink: true }) // 金色の光のきらめき
     // 蹄の音: 3拍子のギャロップ(タタ・タン)を、だんだん近づく(大きくなる)ように
@@ -579,7 +581,7 @@ export function sfxForEvents(grp) {
       case 'act': once('act'); break
       case 'finisher': once('finisherCharge'); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす
       case 'destroy': e.evid ? once('evidenceBreak', 0.1) : once('destroy', dmg.length ? 0.08 : 0); break // 【証拠】アミュレットの破壊は、動画(12/19 222628_1)の専用の音。映像より少しおくれて衝撃が来る
-      case 'vanish': if (e.fx === 'odin') { once('odin'); once('vanish', 2.4) } else once('vanish'); break // オーディン: 専用の音のあと、着弾(2.4秒)から、ふつうの消滅の音
+      case 'vanish': if (e.fx === 'odin') once('odin'); else once('vanish'); break // オーディン: 動画の録音(odin.mp3)を丸ごと鳴らす。着弾の音も入っているので、ふつうの消滅の音は重ねない
       case 'countdown': once('countdown'); break
       case 'swap': once('swap'); break
       case 'merge': if (e.kind === 'evidence') once('evidence', 0.56); else once('merge'); break // 証拠: 古いものの消滅(vanishの音)と同時に始まり、約0.56秒で数が増える閃光(動画の1.0秒)。玉が飛ぶ演出がないので「集まる」音は鳴らさない
