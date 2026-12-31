@@ -42,7 +42,7 @@ const LIST = [
   ['破壊(ラストワードなし)', '金白の閃光から、金色の粒になって散る。', 800, (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'destroy', lw: false } : null })],
   ['破壊(ラストワードあり)', '赤い円とドクロ。そのあと、ラストワードが発動する。', 800, (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'destroy', lw: true } : null })],
   ['消滅', '電気の輪が広がって縮み、光の粒になる。', Math.round(950 * VANISH_SLOW), (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'vanish' } : null })],
-  ['消滅(オーディン・試作)', '運命の黄昏・オーディンの【ファンファーレ】。暗転 → 暗い雲の中を、金色に光る馬が駆け抜ける → 赤橙の衝撃の輪 → 赤い光の柱が落ちて金の球 → 着弾の閃光(約1.5秒)→ ふつうの消滅。', ODIN_HIT_MS + Math.round(950 * VANISH_SLOW), (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'vanish', vfx: 'odin' } : null })],
+  ['消滅(オーディン・試作)', '運命の黄昏・オーディンの【ファンファーレ】。暗転 → 暗い雲の中を、金色に光る馬が駆け抜ける → 細い金の槍が落ちる → 赤橙の大きな爆発と金の光条 → 赤い光の柱と金の球が降りる → 着弾の閃光(約2.4秒)→ ふつうの消滅。', ODIN_HIT_MS + Math.round(950 * VANISH_SLOW), (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'vanish', vfx: 'odin' } : null })],
 ]
 
 // 画面に見えているときだけ動かす(13個が同時に動いて重くならないように)
