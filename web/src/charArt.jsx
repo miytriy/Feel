@@ -10,7 +10,7 @@ const base = (import.meta.env && import.meta.env.BASE_URL) || '/'
 
 export const CHAR_ART = {
   elf_01: { src: `${base}art/elf_01.webp`, fx: 56, fy: 27 }, // 純粋なるウォーターフェアリー
-  dragon_8_01: { src: `${base}art/dragon_8_01.webp`, fx: 50, fy: 25 }, // 金銀絢爛・リュミオール&アルジェンテ
+  dragon_8_01: { src: `${base}art/dragon_8_01.webp`, fx: 46, fy: 32 }, // 金銀絢爛・リュミオール&アルジェンテ
   royal_2_01: { src: `${base}art/royal_2_01.webp`, fx: 50, fy: 22 }, // 静寂のアナテマ・ギルダリア
   royal_8_07: { src: `${base}art/royal_8_07.webp`, fx: 65, fy: 25 }, // 焦がれし炎将・マーズ
   witch_12: { src: `${base}art/witch_12.webp`, fx: 54, fy: 28 }, // 五行の果て・クオン
