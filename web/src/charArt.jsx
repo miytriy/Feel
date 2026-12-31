@@ -17,7 +17,7 @@ export const CHAR_ART = {
   witch_token_07: { src: `${base}art/witch_token_07.webp`, fx: 51, fy: 20 }, // 式神・天后
   neutral_06: { src: `${base}art/neutral_06.webp`, fx: 53, fy: 30 }, // 最果ての罪・サタン
   elf_10: { src: `${base}art/elf_10.webp`, fx: 62, fy: 25 }, // 自然の妖精姫・アリア
-  dragon_7_01: { src: `${base}art/dragon_7_01.webp`, fx: 58, fy: 22 }, // 焦灰のアナテマ・バーンドナイト
+  dragon_12: { src: `${base}art/dragon_12.webp`, fx: 58, fy: 22 }, // 灼熱のアナテマ・バーンドナイト
   royal_6_01: { src: `${base}art/royal_6_01.webp`, fx: 56, fy: 26 }, // 勇烈の兵士
   royal_6_06: { src: `${base}art/royal_6_06.webp`, fx: 62, fy: 15 }, // 凄烈の剣王・ロードノエル四世
   witch_10: { src: `${base}art/witch_10.webp`, fx: 45, fy: 25 }, // マナリアフレンズ・アン&グレア
