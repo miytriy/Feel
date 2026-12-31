@@ -476,6 +476,10 @@ function checkCond(state, unit, c) {
     const all = own.every((x) => x.hp * 100 < pct * x.maxHp)
     if (c.allCharsHpBelow != null ? !all : all) return false
   }
+  if (c.allyHpTotalOver) { // 自分のキャラクターの合計体力が、相手のキャラクターの合計体力より大きい
+    const sum = (team) => state.units.filter((x) => x.alive && x.field === 'main' && !x.isAmulet && x.team === team).reduce((a, x) => a + x.hp, 0)
+    if (!(sum(unit.team) > sum(unit.team === 'A' ? 'B' : 'A'))) return false
+  }
   if (c.noAttack && state.atkTurn?.[unit.team] === state.turns) return false // このターン中に、自分のフォロワーが攻撃していない(スキルで攻撃したら、そのターンは「攻撃した」)
   if (c.selfTurn && state.active !== unit.uid) return false // 自身のターン(そのキャラ自身の行動中)
   if (c.allyTurn) { const au = state.units.find((x) => x.uid === state.active); if (!au || au.team !== unit.team) return false } // 味方のターン(自分のチームの、どのキャラの行動中でも)
@@ -966,6 +970,7 @@ const TARGETS = {
   fieldOtherFollowerOne: { side: 'field', scope: 'followerAll', pick: 'chosenRandom', other: true }, // 場の他のフォロワー(自分以外)から1体を選ぶ
   allyFollowerOne: { side: 'ally', scope: 'follower', pick: 'chosenRandom' }, // 自分の場のフォロワー(キャラ + 召喚物)から1体を選ぶ
   enemyFollowerOne: { side: 'enemy', scope: 'follower', pick: 'chosenRandom' }, // 相手の場のフォロワー(キャラ + 召喚物)から1体を選ぶ
+  fieldMinHp: { side: 'field', scope: 'main', pick: 'minHp' }, // 場のキャラクターのうち、体力(現在HP)が最小のものすべて(同じ体力なら、全員。敵味方とも)
   fieldChars: { side: 'field', scope: 'main', pick: 'all' }, // 場のキャラクターすべて(敵味方・自分も含む。召喚物・アミュレットは除く)
   fieldOthers: { side: 'field', scope: 'main', pick: 'all', other: true },
   fieldSummons: { side: 'field', scope: 'follower', pick: 'all', only: 'summon' },
@@ -1023,6 +1028,7 @@ function resolveTargets(state, source, key, ctx) {
     if (T.exclude && ctx.chosenMap?.[T.exclude]) pool = pool.filter((u) => u.uid !== ctx.chosenMap[T.exclude]) // 1体目に選んだものは、2体目には選べない
     switch (T.pick) {
       case 'all': return pool
+      case 'minHp': { const l = pool.filter(keep); const lo = Math.min(...l.map((u) => u.hp)); return l.filter((u) => u.hp === lo) }
       case 'random': return randomOf(pool)
       case 'topAtk': { const l = pool.filter(keep); const top = Math.max(...l.map((u) => u.atk)); return randomOf(l.filter((u) => u.atk === top)) }
       case 'weakest': {
