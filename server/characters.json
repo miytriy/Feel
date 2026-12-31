@@ -163,6 +163,7 @@
   { "id": "nightmare_10_01", "name": "残思探偵・ノクターン", "class": "ナイトメア", "rarity": "legend", "rotation": "10" },
   { "id": "nightmare_11", "name": "禁約の悪魔", "class": "ナイトメア", "rarity": "bronze", "rotation": "1" },
   { "id": "nightmare_12", "name": "エンドレスハンター・アラガビィ", "class": "ナイトメア", "rarity": "legend", "rotation": "1" },
+  { "id": "nightmare_12_01", "name": "月夜の吸血姫・ヴァンピィ", "class": "ナイトメア", "rarity": "legend", "rotation": "12" },
   { "id": "nightmare_13", "name": "ジャグリングゴースト", "class": "ナイトメア", "rarity": "bronze", "rotation": "1" },
   { "id": "nightmare_14", "name": "猛毒姫・メドゥーサ", "class": "ナイトメア", "rarity": "legend", "rotation": "1" },
   { "id": "nightmare_15", "name": "串刺し公・ヴラド", "class": "ナイトメア", "rarity": "silver", "rotation": "1" },
