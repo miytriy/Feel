@@ -290,10 +290,10 @@ export async function createBoard3D(canvas) {
     if (e.obj) { e.obj.updateWorldMatrix(true, false); return e.obj.localToWorld(new THREE.Vector3(0, CARD_ASPECT / 2, 0)) }
     e.mesh.updateWorldMatrix(true, false); return e.mesh.getWorldPosition(new THREE.Vector3())
   }
-  const playerPoint = (who) => { // プレイヤー(盤面の外。画面のいちばん下/上の行の、列の中央)。魔法陣が画面からはみ出さない位置
-    const R = 1.35
-    if (who === 'me') { let z = ROW_Z[3] + 4; for (; z > ROW_Z[3] - 1; z -= 0.05) if (P(0, 0, z + R)[1] <= H - 4) break; return new THREE.Vector3(0, 0, z) }
-    let z = ROW_Z[0] - 4; for (; z < ROW_Z[0] + 1; z += 0.05) if (P(0, 0, z - R)[1] >= 4) break; return new THREE.Vector3(0, 0, z)
+  const playerPoint = (who) => { // プレイヤー(盤面の外。画面のいちばん下/上の行の、列の中央)。立てた魔法陣(高さ 2.4)が画面からはみ出さない位置
+    const TOP = 2.4
+    if (who === 'me') { let z = ROW_Z[3] + 4; for (; z > ROW_Z[3] - 1; z -= 0.05) if (P(0, 0, z + 0.2)[1] <= H - 4) break; return new THREE.Vector3(0, 0, z) }
+    let z = ROW_Z[0] - 4; for (; z < ROW_Z[0] + 1; z += 0.05) if (P(0, TOP, z)[1] >= 4) break; return new THREE.Vector3(0, 0, z)
   }
   const magic = ({ uid, from, heavy }) => {
     const T = centerOf(uid); if (!T) return false
