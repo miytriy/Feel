@@ -22,6 +22,8 @@ window.__feelIds = ALL_CHARACTERS.filter((c) => !c.token).map((c) => c.id) // ch
 SCENARIOS.hint = { mine: [{ ...dummy, id: 'me', name: 'ミー', stats: { hp: 999, atk: 10, def: 10, spd: 999 } }], foe: [{ ...dummy, id: 'gd', name: 'ガード', passives: ['guard'] }, { ...dummy, id: 'pl', name: 'ふつう' }] } // 攻撃できない操作のヒントを確かめる
 const w9 = ALL_CHARACTERS.find((c) => c.id === 'witch_9_03')
 SCENARIOS.crest = { mine: [{ ...w9, stats: { ...w9.stats, spd: 999 }, passives: [...w9.passives.filter((p) => p.trigger === 'onEvolve').map((p) => ({ ...p, trigger: 'fanfare' })), ...w9.passives.filter((p) => p.trigger !== 'onEvolve')] }], foe: [dummy] } // クレストを置く(置いたときの演出を確かめる。ファンファーレで置くように変えたもの)
+const odin = ALL_CHARACTERS.find((c) => c.id === 'neutral_2_06')
+SCENARIOS.odin = { mine: [{ ...dummy, id: 'dm1', name: 'ダミー1' }, { ...dummy, id: 'dm2', name: 'ダミー2' }], foe: [{ ...odin, stats: { ...odin.stats, spd: 999 } }] } // オーディン(相手側・CPUが自動で対象を選ぶ): 消滅の専用演出
 const sc = SCENARIOS[q.get('s')] || SCENARIOS.summon2
 if (q.get('s') === 'frames') { // 枠の見た目の確認用: 進化前と進化後(イラストあり・なし)を並べる
   const st = createBattle([baz, wil, ALL_CHARACTERS.find((c) => c.id === 'witch_08') || wil], [dummy], {})

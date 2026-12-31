@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { C, FONT } from './ui.js'
 import { UnitCard, VANISH_SLOW } from './BattleScreen.jsx'
 import { createBattle } from './battle/engine.js'
+import { ODIN_HIT_MS } from './OdinFx.jsx'
 
 // ルール画面の「エフェクト一覧」: 戦闘画面と同じエフェクトのコード(UnitCard)を、そのまま繰り返し再生する。
 // 動画ではなくコードで動くので、エフェクトを直したら、ここも自動で同じに変わる(新しいエフェクトは、ここにも足すこと)。
@@ -41,6 +42,7 @@ const LIST = [
   ['破壊(ラストワードなし)', '金白の閃光から、金色の粒になって散る。', 800, (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'destroy', lw: false } : null })],
   ['破壊(ラストワードあり)', '赤い円とドクロ。そのあと、ラストワードが発動する。', 800, (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'destroy', lw: true } : null })],
   ['消滅', '電気の輪が広がって縮み、光の粒になる。', Math.round(950 * VANISH_SLOW), (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'vanish' } : null })],
+  ['消滅(オーディン・試作)', '運命の黄昏・オーディンの【ファンファーレ】。暗転 → 金の火の粉が集まる → 赤橙の衝撃の輪 → 赤い光の柱が落ちて金の球 → 着弾の閃光(約1.05秒)→ ふつうの消滅。', ODIN_HIT_MS + Math.round(950 * VANISH_SLOW), (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'vanish', vfx: 'odin' } : null })],
 ]
 
 // 画面に見えているときだけ動かす(13個が同時に動いて重くならないように)
@@ -81,7 +83,7 @@ function Demo({ title, note, ms, make, tick }) {
   )
 }
 
-const SOUNDS_TEST = [['summon', '召喚 A(いま)'], ['summonB', '召喚 B つながる'], ['summonC', '召喚 C 登場感・余韻'], ['summonD', '召喚 D 低い太鼓'], ['summonAmulet', 'アミュレット召喚'], ['merge', 'アミュレットが集まる'], ['evidence', '証拠 増加'], ['flagGlow', '緑旗が光る'], ['evolve', '進化'], ['spell', 'スペル'], ['hit', '物理'], ['hitMagic', '魔法'], ['heal', '回復'], ['destroy', '破壊']]
+const SOUNDS_TEST = [['odin', 'オーディンの消滅(試作)'], ['summon', '召喚 A(いま)'], ['summonB', '召喚 B つながる'], ['summonC', '召喚 C 登場感・余韻'], ['summonD', '召喚 D 低い太鼓'], ['summonAmulet', 'アミュレット召喚'], ['merge', 'アミュレットが集まる'], ['evidence', '証拠 増加'], ['flagGlow', '緑旗が光る'], ['evolve', '進化'], ['spell', 'スペル'], ['hit', '物理'], ['hitMagic', '魔法'], ['heal', '回復'], ['destroy', '破壊']]
 
 export default function EffectGallery() {
   const [tick, setTick] = useState(0)

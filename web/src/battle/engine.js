@@ -1141,12 +1141,12 @@ function fireAllyVanish(state, u) {
 }
 
 // 消滅させる: 破壊でも「場を離れる」でもない。墓場にも倒された記録にも入らず、ラストワードや味方の戦闘不能の能力も働かない
-function vanishUnit(state, u, log = true, blast = false) {
+function vanishUnit(state, u, log = true, blast = false, vfx = null) {
   if (!u.alive) return
   u.alive = false; u.deathHandled = true; u.hp = 0; u.vanished = true // 消滅したものは、蘇生できない
   u.buffs = []; u.armor = 0; u.barrier = 0; u.stealth = false
   if (log) state.log.push(`${u.name}は消滅した`)
-  emit(state, 'vanish', blast ? { target: u.uid, blast: true } : { target: u.uid }) // blast: アルビオンバハムートの爆発の動画が、上に重なる
+  emit(state, 'vanish', { target: u.uid, ...(blast ? { blast: true } : {}), ...(vfx ? { fx: vfx } : {}) }) // fx: 能力ごとの専用演出の名前(例: 'odin') // blast: アルビオンバハムートの爆発の動画が、上に重なる
   fireAllyVanish(state, u)
 }
 
@@ -2017,7 +2017,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           break
         }
         case 'vanish': // 消滅させる(破壊とは違い、墓場に行かず、ラストワードも働かない)
-          vanishUnit(state, t, true, !!e.blast)
+          vanishUnit(state, t, true, !!e.blast, e.fx || null)
           break
         case 'destroy': // 破壊する(召喚物の「自身を破壊」など)
           if (abilityProof(t, state)) break // 土の印・「能力によって破壊できない」は、能力で破壊できない

@@ -505,6 +505,23 @@ const SOUNDS = {
       shapedTone(t + 0.04, [[0, 0.0001], [0.07, 0.015], [0.2, 0.01], [0.3, 0.0001]], { f: 818, to: 830 })
     } finally { out = null }
   },
+  // オーディンの消滅の演出の音(試作。全部その場で合成。OdinFx.jsx と同じ時間割: 〜0.45秒 火の粉が集まる / 0.25〜0.85 衝撃の輪 / 0.5〜1.05 光の柱が落ちる / 1.05 着弾)。終わりは必ず音量0へ
+  odin: (t) => {
+    shapedNoise(t, [[0, 0.002], [0.4, 0.06], [0.9, 0.05], [1.05, 0.03], [1.5, 0.0]], { type: 'lowpass', f: 140, to: 260, q: 0.6, pink: true }) // 低い唸り(暗転)
+    shapedNoise(t, [[0, 0.001], [0.2, 0.02], [0.45, 0.012], [0.6, 0.0]], { type: 'bandpass', f: 3400, q: 0.9, pink: true }) // 火の粉のきらめき
+    shapedTone(t + 0.05, [[0, 0.0001], [0.15, 0.012], [0.4, 0.0001]], { f: 1760, to: 2093 })
+    shapedTone(t + 0.12, [[0, 0.0001], [0.15, 0.01], [0.35, 0.0001]], { f: 2349, to: 2637 })
+    shapedNoise(t + 0.25, [[0, 0.002], [0.3, 0.075], [0.6, 0.0]], { type: 'bandpass', f: 380, to: 1900, q: 0.7, pink: true }) // 衝撃の輪(広がる)
+    shapedTone(t + 0.25, [[0, 0.0001], [0.12, 0.09], [0.5, 0.0001]], { f: 110, to: 70, type: 'triangle' })
+    shapedNoise(t + 0.5, [[0, 0.002], [0.4, 0.06], [0.55, 0.0]], { type: 'bandpass', f: 2600, to: 500, q: 0.6, pink: true }) // 柱が落ちる風切り(高→低)
+    shapedTone(t + 0.5, [[0, 0.0001], [0.4, 0.03], [0.55, 0.0001]], { f: 1400, to: 320, type: 'sawtooth' })
+    // 着弾(1.05秒)
+    const h = t + 1.05
+    shapedTone(h, [[0, 0.0001], [0.012, 0.26], [0.4, 0.0001]], { f: 95, to: 38 })
+    shapedNoise(h, [[0, 0.002], [0.015, 0.16], [0.3, 0.0]], { type: 'lowpass', f: 1400, to: 300, q: 0.6, pink: true })
+    shapedNoise(h, [[0, 0.002], [0.01, 0.07], [0.22, 0.0]], { type: 'highpass', f: 3000, q: 0.7, pink: true })
+    for (const [f, v, d] of [[523, 0.05, 0.85], [784, 0.04, 0.7], [1047, 0.03, 0.55], [1568, 0.018, 0.4]]) shapedTone(h, [[0, 0.0001], [0.008, v], [d, 0.0001]], { f })
+  },
   turn: (t) => { tone(t, { f: 440, dur: 0.08, vol: 0.07 }); tone(t + 0.06, { f: 660, dur: 0.1, vol: 0.06 }) },
   win: (t) => arp(t, [523, 659, 784, 1047, 1319], 0.11, { dur: 0.5, vol: 0.18, type: 'triangle' }),
   lose: (t) => arp(t, [392, 349, 311, 262], 0.2, { dur: 0.6, vol: 0.16, type: 'triangle' }),
@@ -549,7 +566,7 @@ export function sfxForEvents(grp) {
       case 'act': once('act'); break
       case 'finisher': once('finisherCharge'); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす
       case 'destroy': e.evid ? once('evidenceBreak', 0.1) : once('destroy', dmg.length ? 0.08 : 0); break // 【証拠】アミュレットの破壊は、動画(12/19 222628_1)の専用の音。映像より少しおくれて衝撃が来る
-      case 'vanish': once('vanish'); break
+      case 'vanish': if (e.fx === 'odin') { once('odin'); once('vanish', 1.05) } else once('vanish'); break // オーディン: 専用の音のあと、着弾(1.05秒)から、ふつうの消滅の音
       case 'countdown': once('countdown'); break
       case 'swap': once('swap'); break
       case 'merge': if (e.kind === 'evidence') once('evidence', 0.56); else once('merge'); break // 証拠: 古いものの消滅(vanishの音)と同時に始まり、約0.56秒で数が増える閃光(動画の1.0秒)。玉が飛ぶ演出がないので「集まる」音は鳴らさない

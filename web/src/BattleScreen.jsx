@@ -51,6 +51,7 @@ import { loadSettings } from './settings.js'
 import { TABLE, ROW_OTHER, rowOf, groupOfRow } from './battle/abilityOrder.js'
 import { applyStart } from './dpt.js'
 import { BattleStartFx } from './BattleIntro.jsx'
+import OdinFx, { After, ODIN_HIT_MS } from './OdinFx.jsx'
 // 強化のエフェクトで、文字ではなくアイコンで見せるステータス
 const BUFF_ICON = new Set(['hp', 'atk', 'def', 'spd', 'mag', 'critRate', 'critDmg', 'dmgResist'])
 const SI = ({ k }) => <StatIcon stat={k} style={{ fontSize: '1em', verticalAlign: '-0.14em', margin: '0 2px 0 0' }} />
@@ -614,6 +615,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
   const auraBox = framedMode ? { left: `${fw[0] + fw[2] / 2}%`, top: `${fw[1] + fw[3] / 2}%`, height: `${fw[3] * 1.33}%`, width: `${fw[2] * 0.97}%` } : { left: '50%', top: '50%', height: '130%' }
   if (unit.alive) lastHp.current = unit.hp
   const vanishing = !!(fx && fx.die === 'vanish')
+  const vDelay = fx && fx.vfx === 'odin' ? ODIN_HIT_MS / 1000 : 0.04 // 消滅の始まりの遅れ(オーディンは、光の柱が着弾してから)
   const hpShown = vanishing && !unit.alive ? lastHp.current : unit.hp
   const ratio = Math.max(0, hpShown / unit.maxHp)
   const hpColor = ratio > 0.5 ? C.hp : ratio > 0.25 ? C.hpMid : C.hpLow
@@ -696,7 +698,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         ...(selectable && lift && !gone ? { transform: 'translateY(-8px)', zIndex: 1 } : {}), // 能力の対象にできるユニットだけ、少し上がる(オレンジの光もつく。通常攻撃の対象では上がらない。動かすのは transform だけ)
         ...(hl ? { boxShadow: `0 0 0 4px ${C.active}`, transform: 'scale(1.03)', zIndex: 2 } : {}),
         ...(fx && fx.kind === 'evolve' ? { zIndex: 4 } : {}),
-        ...(fx && fx.kind === 'damage' ? { animation: `${tick % 2 ? 'feel-shake' : 'feel-shake2'} 0.4s${fx.die === 'destroy' ? ', feel-d-melt 0.18s ease-in forwards, ' + (unit.field === 'main' ? 'feel-d-fadem' : 'feel-d-fade') + ' 0.27s ease-in 0.24s forwards' : fx.die === 'vanish' ? ', feel-d-frame 0.03s ease-in 0.04s forwards' : ''}` } : fx && fx.die === 'destroy' ? { animation: `feel-d-melt 0.18s ease-in forwards, ${unit.field === 'main' ? 'feel-d-fadem' : 'feel-d-fade'} 0.27s ease-in 0.24s forwards` } : fx && fx.die === 'vanish' ? { animation: 'feel-d-frame 0.03s ease-in 0.04s forwards' } : {}), // 破壊: ドクロが出る前に、ユニットがぼやけて、下へ溶けるように崩れる
+        ...(fx && fx.kind === 'damage' ? { animation: `${tick % 2 ? 'feel-shake' : 'feel-shake2'} 0.4s${fx.die === 'destroy' ? ', feel-d-melt 0.18s ease-in forwards, ' + (unit.field === 'main' ? 'feel-d-fadem' : 'feel-d-fade') + ' 0.27s ease-in 0.24s forwards' : fx.die === 'vanish' ? `, feel-d-frame 0.03s ease-in ${fx.vfx === 'odin' ? ODIN_HIT_MS / 1000 : 0.04}s forwards` : ''}` } : fx && fx.die === 'destroy' ? { animation: `feel-d-melt 0.18s ease-in forwards, ${unit.field === 'main' ? 'feel-d-fadem' : 'feel-d-fade'} 0.27s ease-in 0.24s forwards` } : fx && fx.die === 'vanish' ? { animation: `feel-d-frame 0.03s ease-in ${fx.vfx === 'odin' ? ODIN_HIT_MS / 1000 : 0.04}s forwards` } : {}), // 破壊: ドクロが出る前に、ユニットがぼやけて、下へ溶けるように崩れる
         // 攻撃する側: チームの色で光って、相手のほうへ少し出る / 受ける側: 赤く縁どる(揺れとダメージの数字は、いままでどおり)
         ...(fx && fx.kind === 'summon' && !fx.die && unit.alive && !cards3d ? { animation: 'feel-drop-in 0.62s cubic-bezier(0.3, 0.7, 0.4, 1) both', willChange: 'transform, opacity' } : {}), // 召喚: 3Dのように、上からポンと置かれる(落ちてきて、着地で少しつぶれ、はずむ)。動かすのは transform と opacity だけ
         ...(role === 'attacker' ? { boxShadow: `0 0 0 3px ${TEAM_COLOR[unit.team]}, 0 0 18px 2px ${alpha(TEAM_COLOR[unit.team], 60)}`, zIndex: 3, animation: `${unit.team === 'A' ? 'feel-lunge-up' : 'feel-lunge-down'} 0.5s ease-out` } : {}),
@@ -707,7 +709,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         ...(framedMode ? { width: big ? '100%' : 'calc(100% + 4px)', maxWidth: big ? CARD_MAXW : 130, aspectRatio: '1 / 1.19', height: 'auto', containerType: 'inline-size', padding: 0, background: 'transparent', margin: big ? '0 auto' : '0 -2px', alignSelf: 'center', minHeight: 0 } : {}), // 枠のカード: 縦長(3:4)。高さは盤面のまま
       }}
     >
-      {!gone && !framedMode && unit.rarity && (vanishing ? <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none', animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' }}><RarityFrame rarity={unit.rarity} big={big} /></span> : <RarityFrame rarity={unit.rarity} big={big} />)} {/* 消滅: カードの枠(feel-d-frame)と同じ速さで、レア度の枠も消す(枠だけ残らない) */}
+      {!gone && !framedMode && unit.rarity && (vanishing ? <span aria-hidden="true" style={{ position: 'absolute', inset: 0, borderRadius: 'inherit', pointerEvents: 'none', animation: `feel-d-fade2 0.03s ease-in ${vDelay}s forwards`, willChange: 'opacity' }}><RarityFrame rarity={unit.rarity} big={big} /></span> : <RarityFrame rarity={unit.rarity} big={big} />)} {/* 消滅: カードの枠(feel-d-frame)と同じ速さで、レア度の枠も消す(枠だけ残らない) */}
       {checked && !gone && <span aria-hidden="true" data-testid="picked-check" style={{ position: 'absolute', top: -9, right: -9, width: big ? 30 : 26, height: big ? 30 : 26, borderRadius: '50%', background: C.active, color: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: big ? 18 : 16, fontWeight: 900, lineHeight: 1, boxShadow: '0 1px 6px rgba(0,0,0,0.55)', border: '2px solid #fff', pointerEvents: 'none', zIndex: 4 }}>✓</span>}
       {((selectable && lift) || active) && !gone && !vanishing && <span aria-hidden="true" data-testid={active ? 'active-glow' : 'sel-glow'} style={{ position: 'absolute', inset: -5, borderRadius: big ? 12 : 10, border: `3px solid rgba(${glowRgb},0.8)`, boxShadow: `0 0 7px 3px rgba(${glowRgb},0.55), 0 0 16px 7px rgba(${glowRgb},0.28), inset 0 0 0 1px rgba(${glowRgb},0.9)`, pointerEvents: 'none', zIndex: 3, willChange: 'opacity', animation: 'feel-sel-glow 1.1s ease-in-out infinite' }} />}
       {fx && fx.die === 'destroy' && fx.evid && <EvidenceBreakFx key={`evb-${tick}`} big={big} />}
@@ -740,7 +742,8 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           )}
         </span>
       )}
-      {fx && fx.die === 'vanish' && <VanishFx key={`van-${tick}`} ms={VANISH_BASE_MS * VANISH_SLOW} />}
+      {fx && fx.die === 'vanish' && fx.vfx === 'odin' && <OdinFx key={`od-${tick}`} />}
+      {fx && fx.die === 'vanish' && (fx.vfx === 'odin' ? <After key={`van-${tick}`} ms={ODIN_HIT_MS}><VanishFx ms={VANISH_BASE_MS * VANISH_SLOW} /></After> : <VanishFx key={`van-${tick}`} ms={VANISH_BASE_MS * VANISH_SLOW} />)}
       {unit.alive && iconKeysOf(unit).length > 0 && <KeywordIcons key={iconKeysOf(unit).join()} keys={iconKeysOf(unit)} big={big} flagTick={flagTick} />}
       {unit.alive && (unit.keywords || []).includes('guard') && (
         // 【守護】の盤面エフェクト: 縦長の盾(カードに収まる比率)の輪郭が、内側から現れて外側へ広がりながら消える。2枚が半周期ずらして繰り返す
@@ -954,7 +957,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         )
       )}
       {framedMode && (
-        <div aria-hidden="false" data-testid="unit-framed" style={{ position: 'absolute', inset: FR.follower ? '0 0 7.7cqw 0' : '0 7.75cqw 7.7cqw 7.75cqw', pointerEvents: 'none', ...(cards3d ? { opacity: 0 } : {}), ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards' } : {}) }}>
+        <div aria-hidden="false" data-testid="unit-framed" style={{ position: 'absolute', inset: FR.follower ? '0 0 7.7cqw 0' : '0 7.75cqw 7.7cqw 7.75cqw', pointerEvents: 'none', ...(cards3d ? { opacity: 0 } : {}), ...(vanishing ? { animation: `feel-d-fade2 0.03s ease-in ${vDelay}s forwards` } : {}) }}>
           <div style={{ position: 'absolute', inset: 0, ...(FR.follower ? { WebkitMaskImage: `url(${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}_mask.webp)`, maskImage: `url(${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}_mask.webp)`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' } : null) }}> {/* フォロワー: 絵は、枠の窓の形(上が丸いアーチ)でくり抜く */}
           <div style={{ position: 'absolute', left: FR.win[0], top: FR.win[1], width: FR.win[2], height: FR.win[3], overflow: 'hidden', background: art ? `#10161c url(${art.src}) ${art.fx}% ${art.fy}% / cover no-repeat` : 'linear-gradient(180deg, #1c2733, #0d1218)' }}>
             {!unit.isAmulet && !FR.follower && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: big ? 5 : 4, background: '#1b3a43' }}>
@@ -981,16 +984,16 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         </div>
       )}
       {!framedMode && (<>
-      <NameFit text={unit.name} style={{ height: big ? 36 : 26, fontWeight: big ? 700 : 400, ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' } : {}) }} /> {/* 消滅: 名前も、青い光の円が広がりきる0.07秒までに消す */}
+      <NameFit text={unit.name} style={{ height: big ? 36 : 26, fontWeight: big ? 700 : 400, ...(vanishing ? { animation: `feel-d-fade2 0.03s ease-in ${vDelay}s forwards`, willChange: 'opacity' } : {}) }} /> {/* 消滅: 名前も、青い光の円が広がりきる0.07秒までに消す */}
       {!unit.isAmulet && (
-        <div style={{ background: '#1b3a43', height: big ? 9 : 6, borderRadius: 3, marginTop: 3, position: 'relative', ...(vanishing ? { animation: 'feel-d-fade2 0.03s ease-in 0.04s forwards', willChange: 'opacity' } : {}) }}> {/* 消滅: 名前・数字と同じく、すぐ消す(青い光の中で体力バーだけが目立たないように) */}
+        <div style={{ background: '#1b3a43', height: big ? 9 : 6, borderRadius: 3, marginTop: 3, position: 'relative', ...(vanishing ? { animation: `feel-d-fade2 0.03s ease-in ${vDelay}s forwards`, willChange: 'opacity' } : {}) }}> {/* 消滅: 名前・数字と同じく、すぐ消す(青い光の中で体力バーだけが目立たないように) */}
           <div style={{ width: '100%', height: '100%', borderRadius: 3, background: hpColor, transformOrigin: '0 50%', transform: `scaleX(${ratio})`, transition: 'transform 0.3s' }} />
           <LossBlink unit={unit} loss={loss} />
         </div>
       )}
       {/* 左寄せ: 下の中央に出るアイコン(旗など)と重ならないように */}
       {/* カードの下: 名前 → HPバー → [攻撃アイコン]攻撃力 → [HPアイコン]HP(11/30 から攻撃力が先) */}
-      <div style={{ marginTop: 2, color: C.mute, ...(dying && !unit.isAmulet ? { animation: `feel-d-fade2 ${vanishing ? '0.03s ease-in 0.04s' : '0.2s ease-in 0.3s'} forwards`, willChange: 'opacity' } : {}) }}>
+      <div style={{ marginTop: 2, color: C.mute, ...(dying && !unit.isAmulet ? { animation: `feel-d-fade2 ${vanishing ? `0.03s ease-in ${vDelay}s` : '0.2s ease-in 0.3s'} forwards`, willChange: 'opacity' } : {}) }}>
         {unit.isAmulet ? (unit.alive ? (unit.earthCount > 0 || unit.evidenceCount > 0 ? '' : '体力なし') : '消えた') : unit.alive || dying ? (
           <>
             <div data-testid="unit-atk" data-stat={unit.skill?.stat === 'mag' ? 'mag' : 'atk'} style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', paddingLeft: 6, gap: 2 }}>{/* 魔力で攻撃するユニットは、攻撃力ではなく魔力を出す */}{unit.skill?.stat === 'mag' ? <><SI k="mag" /><span style={refStatValue(unit, unit.skill) > refStatValue(unit.base || unit, unit.skill) ? { color: UP_GREEN, fontWeight: 700 } : undefined}><AnimNum value={Math.round(refStatValue(unit, unit.skill))} ms={300} /></span></> : <><SI k="atk" /><span style={unit.atk > unit.base?.atk ? { color: UP_GREEN, fontWeight: 700 } : undefined}><AnimNum value={Math.round(unit.atk)} ms={300} /></span></>}</div>
@@ -2331,7 +2334,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (!play || logOpen || intro || startFx) return // 戦闘実況を開いている間と、ステージ説明・戦闘開始の画面を出している間は、再生を止める
     if (play.i >= play.events.length) { setPlay(null); return }
     const grp = play.events.slice(play.i, groupEnd(play.events, play.i) + 1)
-    const full = Math.max(...grp.map((x) => (x.type === 'summon' && x.amulet ? AMULET_SUMMON_MS : FIXED_MS.has(x.type) ? EVENT_MS[x.type] : (EVENT_MS[x.type] ?? 500) * mult)))
+    const full = Math.max(...grp.map((x) => (x.type === 'summon' && x.amulet ? AMULET_SUMMON_MS : FIXED_MS.has(x.type) ? (x.type === 'vanish' && x.fx === 'odin' ? ODIN_HIT_MS + EVENT_MS.vanish : EVENT_MS[x.type]) : (EVENT_MS[x.type] ?? 500) * mult)))
     const light = overlapOn && grp.every((x) => LIGHT_FX.has(x.type)) // 軽い演出だけのまとまりは、全部が終わるのを待たず、4割ほど進んだら次へ(演出は、そのまま最後まで続く)
     // 能力(常時・攻撃時など)の表示のすぐあとに続く強化・ダメージは、動画のテンポに合わせて早めに次へ進む(旗の光 → 約0.42秒後に次の旗 / 約0.65秒後に次の周)
     const dmgOnly = grp.every((x) => x.type === 'damage') // ダメージだけのまとまり(破壊・消滅・必殺をふくむものは、全部の長さを見せる)
@@ -2858,7 +2861,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const dieEv = mine.find((x) => x.type === 'destroy' || x.type === 'vanish')
     const f = fxFor0(uid)
     if (f && f.finisher) return f // 必殺を受けた相手は、動画のとおり、白い閃光と破片で消える(ふつうの破壊の演出は重ねない)
-    return dieEv ? { ...(f && f.kind !== 'destroy' && f.kind !== 'vanish' ? f : { kind: 'none', text: '' }), die: dieEv.type, grave: !!dieEv.grave, lw: !!dieEv.lw, evid: !!dieEv.evid } : f
+    return dieEv ? { ...(f && f.kind !== 'destroy' && f.kind !== 'vanish' ? f : { kind: 'none', text: '' }), die: dieEv.type, grave: !!dieEv.grave, lw: !!dieEv.lw, evid: !!dieEv.evid, vfx: dieEv.fx || null } : f
   }
   // 攻撃した側・受けた側の印(まとまった出来事の全員ぶん)。全体攻撃なら、攻撃側1体と、受ける側が全員
   const attackerIds = new Set(); const targetIds = new Map()

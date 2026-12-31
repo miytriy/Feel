@@ -76,7 +76,7 @@ async function run(label, query) {
 
 // 決まった場面(複数召喚・全体攻撃のあとに召喚物)
 let bad = 0
-for (const name of ['summon2', 'aoe_on_summons']) bad += await run(name, `s=${name}`)
+for (const name of ['summon2', 'aoe_on_summons', 'odin']) bad += await run(name, `s=${name}`)
 // 全キャラ: 3体ずつのチームで、ダミー3体と戦う
 // D. 位置: 3Dのカードの画面での位置が、DOM のカード(演出が付く土台)の中心から、カードの大きさの半分以上ずれていないか(演出が3Dのカードからずれる不具合の検査)
 async function align() {
