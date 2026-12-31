@@ -121,7 +121,7 @@ function Board3DInner({ counts }) {
       } catch (e) { /* WebGLが使えなければ、今までの平らな盤面のまま */ }
     })()
     return () => {
-      dead = true; if (offCards) offCards(); if (offSet) offSet(); if (st.current.cards) { st.current.cards = false; setCards3D(false) }; if (ro) ro.disconnect(); window.removeEventListener('resize', apply); window.removeEventListener('scroll', apply, true)
+      dead = true; window.__b3dFx = null; if (offCards) offCards(); if (offSet) offSet(); if (st.current.cards) { st.current.cards = false; setCards3D(false) }; if (ro) ro.disconnect(); window.removeEventListener('resize', apply); window.removeEventListener('scroll', apply, true)
       rows().forEach((e) => { if (e) { e.style.transform = ''; e.style.zIndex = ''; e.style.position = '' } })
       if (st.current.b) { st.current.b.dispose(); st.current.b = null }
     }

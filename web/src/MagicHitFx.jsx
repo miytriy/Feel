@@ -52,6 +52,9 @@ export default function MagicHitFx({ srcUid, heavy = false, fromPlayer = null })
   const rootRef = useRef(null)
   useLayoutEffect(() => {
     const el = ref.current; if (!el || !el.parentElement) return
+    // 3Dの盤面があるときは、演出も3Dの中で描く(カードと同じ座標系なので、カメラ・スクロールでずれない)。描けなければ、下の平らな演出
+    const uid3 = el.parentElement.getAttribute('data-uid'); const fx3 = typeof window !== 'undefined' ? window.__b3dFx : null
+    if (uid3 && fx3 && fx3.magic({ uid: uid3, from: fromPlayer || srcUid || null, heavy })) return
     const t = el.parentElement.getBoundingClientRect() // 相手のカード
     const T = { x: t.left + t.width / 2, y: t.top + t.height / 2 }
     // スペル: プレイヤー(画面のいちばん上と下の行の、列の中央に居る。画面には出さない)から飛ばす
