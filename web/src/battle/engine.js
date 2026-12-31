@@ -98,7 +98,7 @@ export const bracket = (name) => { const m = /^(.+?)【(.+)】$/.exec(name); ret
 export const TRIGGER_LABELS = {
   fanfare: 'ファンファーレ', constant: '常時', active: 'アクティブ', lastWord: 'ラストワード',
   onAttack: '攻撃時', onEngage: '交戦時', combo: 'コンボ', onEvolve: '進化時', onSuperEvolve: '超進化時', onEvolved: '進化したとき', turnEnd: 'ターン終了時', onLeave: '場を離れる場合', onEnter: '場に出たとき', enemyTurnEnd: '相手のターン終了時',
-  support: '支援', directSummon: '直接召喚されたとき', roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', faithRule: '信仰に効果が足されたとき', allyEnter: '味方が場に出たとき', allyAttack: '味方が攻撃するとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
+  support: '支援', directSummon: '直接召喚されたとき', roundStart: 'ラウンド開始時', allyDeath: '味方が戦闘不能になったとき', allyVanish: '味方が消滅したとき', allyTrait: '味方が特性を発動したとき', allyMode: '味方が【モード】を選んだとき', faithRule: '信仰に効果が足されたとき', allyEnter: '味方が場に出たとき', allyAttack: '味方が攻撃するとき', onFuse: '融合したとき', onSurvive: 'ダメージを受けて破壊されなかったとき', allyDamaged: '味方がダメージを受けたとき', allySurvive: '味方がダメージを受けて破壊されなかったとき', allyTurnStart: '味方のターン開始時', turnStart: '自分のターン開始時', allyTurnEnd: '味方のターン終了時', link: '連携', onBoost: 'スペルブースト時', allyHeal: '味方が回復したとき', allyAmuletAct: '味方がアミュレットをアクトしたとき', enemyHpDown: '相手のフォロワーのHPが場で減らされたとき',
 }
 
 // ---------- 遺物(頭・胴・脚・靴のセットを装備したキャラに、セット効果がつく) ----------
@@ -700,10 +700,33 @@ function applyDamage(state, source, target, amount, isTrue = false, dmgType = 'p
   if (!target.alive) target.killedBy = source.uid
   emit(state, 'damage', { src: source.uid, target: target.uid, amount: Math.round(amount), means: state.means || '効果', dmgType: isTrue ? 'true' : dmgType, ...(state.hitSeq ? { seq: true } : null), ...(state.spellHit ? { spell: true, spellTeam: state.spellHit } : null) })
   seasonNightmareHit(state, source, target, amount) // シーズン補正②(ナイトメア)
+  if (amount > 0 && !state.noSurvive) damagedHit(state, target, source) // 倒れても働く(クレストの【味方がダメージを受けたとき】)
   if (target.alive && amount > 0 && !state.noSurvive) surviveHit(state, target, source)
   return amount
 }
 
+// クレストの【味方がダメージを受けたとき】(trigger: 'allyDamaged')。倒れても働く。condition: { allyTurn: true } は「味方のターンなら」(いま動いているのが、そのクレストの持ち主のチームのとき)
+// 全体攻撃の途中では働かせず、全員へのダメージが終わってから、順に働かせる(surviveHit と同じ)
+function damagedHit(state, target, source) {
+  if (target.isAmulet) return
+  if (state.deferSurvive) { state.deferSurvive.push([target, source, 'hit']); return }
+  for (const crest of [...(state.crests?.[target.team] || [])]) {
+    for (const p of crest.passives) {
+      if (p.trigger !== 'allyDamaged') continue
+      if (p.condition?.allyTurn && getUnit(state, state.active)?.team !== crest.team) continue // 「味方のターンなら」
+      const src = crestSource(state, crest)
+      if (!src) continue
+      runCrestPassive(state, crest, p, src, { other: target })
+    }
+  }
+}
+// 全体攻撃などの途中でためておいた、ダメージのあとの能力を、順に働かせる
+function flushDeferredHits(state, q) {
+  for (const [tg, src, kind] of q) {
+    if (kind === 'hit') damagedHit(state, tg, src)
+    else if (tg.alive) surviveHit(state, tg, src)
+  }
+}
 // ダメージを受けて破壊されなかったとき: 本人の【onSurvive】と、クレストの【allySurvive】(oncePerTurn: そのチームのターン開始ごとに1回 / everyTurns: N回に1回有効)
 function surviveHit(state, target, source) {
   if (state.deferSurvive) { state.deferSurvive.push([target, source]); return } // 全体攻撃の途中では働かせず、全員へのダメージが終わってから、順に働かせる(演出のテンポを切らない)
@@ -943,6 +966,7 @@ const TARGETS = {
   fieldOtherFollowerOne: { side: 'field', scope: 'followerAll', pick: 'chosenRandom', other: true }, // 場の他のフォロワー(自分以外)から1体を選ぶ
   allyFollowerOne: { side: 'ally', scope: 'follower', pick: 'chosenRandom' }, // 自分の場のフォロワー(キャラ + 召喚物)から1体を選ぶ
   enemyFollowerOne: { side: 'enemy', scope: 'follower', pick: 'chosenRandom' }, // 相手の場のフォロワー(キャラ + 召喚物)から1体を選ぶ
+  fieldChars: { side: 'field', scope: 'main', pick: 'all' }, // 場のキャラクターすべて(敵味方・自分も含む。召喚物・アミュレットは除く)
   fieldOthers: { side: 'field', scope: 'main', pick: 'all', other: true },
   fieldSummons: { side: 'field', scope: 'follower', pick: 'all', only: 'summon' },
   fieldAll: { side: 'field', scope: 'unit', pick: 'all' },
@@ -1319,7 +1343,7 @@ function runEffects(state, source, effects, ctx = {}) {
   state.deferSurvive = []
   try { return runEffectsInner(state, source, effects, ctx) } finally {
     const q = state.deferSurvive; state.deferSurvive = null
-    for (const [tg, src] of q) if (tg.alive) surviveHit(state, tg, src)
+    flushDeferredHits(state, q)
   }
 }
 function runEffectsInner(state, source, effects, ctx = {}) {
@@ -2057,7 +2081,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           break
       }
     }
-    if (ownDefer) { const q = state.deferSurvive; state.deferSurvive = null; for (const [tg, src] of q) if (tg.alive) surviveHit(state, tg, src) } // 【ダメージを受けて破壊されなかったとき】は、全員へのダメージのあとに
+    if (ownDefer) { const q = state.deferSurvive; state.deferSurvive = null; flushDeferredHits(state, q) } // 【ダメージを受けて破壊されなかったとき】は、全員へのダメージのあとに
     ctx = { ...ctx, prevTargets: targets.filter(Boolean).map((t) => t.uid), ...(nDestroyed ? { destroyed: (ctx.destroyed || 0) + nDestroyed } : {}) }
   }
   recalc(state)

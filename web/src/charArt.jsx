@@ -22,6 +22,7 @@ export const CHAR_ART = {
   dragon_5_01: { src: `${base}art/dragon_5_01.webp`, fx: 56, fy: 33 }, // 律する《正義》・イランツァ
   neutral_2_06: { src: `${base}art/neutral_2_06.webp`, fx: 28, fy: 40 }, // 運命の黄昏・オーディン
   dragon_12: { src: `${base}art/dragon_12.webp`, fx: 58, fy: 22 }, // 灼熱のアナテマ・バーンドナイト
+  nightmare_12_01: { src: `${base}art/nightmare_12_01.webp`, fx: 47, fy: 33 }, // 月夜の吸血姫・ヴァンピィ
   royal_6_01: { src: `${base}art/royal_6_01.webp`, fx: 56, fy: 26 }, // 勇烈の兵士
   royal_6_06: { src: `${base}art/royal_6_06.webp`, fx: 62, fy: 15 }, // 凄烈の剣王・ロードノエル四世
   witch_10: { src: `${base}art/witch_10.webp`, fx: 45, fy: 25 }, // マナリアフレンズ・アン&グレア
