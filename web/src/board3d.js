@@ -257,7 +257,7 @@ export async function createBoard3D(canvas) {
         if (e && (e.desc !== d || e.cardH !== cardH)) { dropUnit(e); cardMeshes.delete(c.uid); e = null }
         if (!e) { const obj = factory.makeUnit(dd, 1, CARD_ASPECT); obj.scale.set(1, cardH / CARD_ASPECT, 1); e = { obj, desc: d, row: -1, cardH }; cardMeshes.set(c.uid, e) }
         if (e.row !== c.row) { if (e.obj.parent) e.obj.parent.remove(e.obj); rowGroups[c.row].add(e.obj); e.row = c.row }
-        e.base = { x: c.col * pitchX + 0.5 - stripW() / 2, sy: cardH / CARD_ASPECT, h: cardH }; e.el = c.el || null
+        e.base = { x: c.col * pitchX + 0.5 - stripW() / 2, sy: cardH / CARD_ASPECT, h: cardH }; e.el = c.el || null; e.col = c.col
         e.obj.position.set(e.base.x, 0, 0)
         continue
       }
@@ -352,6 +352,16 @@ export async function createBoard3D(canvas) {
       const op = parseFloat(cs.opacity); const o = (Number.isFinite(op) ? op : 1) * op3 * vfo
       if (e.op !== o) { e.op = o; e.obj.userData.setOpacity && e.obj.userData.setOpacity(o) }
     }
+    // 消えた(透明になった)カードの足もとの影・3Dモデルは、残さない(3Dのカードがあるときは、影も実際に見えているカードの下だけ)
+    let anyCard = false; const lit = new Set()
+    for (const e of cardMeshes.values()) {
+      if (!e.obj) continue
+      anyCard = true
+      const vis = (e.op ?? 1) > 0.02
+      if (e.obj.visible !== vis) e.obj.visible = vis
+      if (vis && e.row >= 0 && e.col != null) lit.add(e.row * 100 + e.col)
+    }
+    if (anyCard) shadows.forEach((row, i) => row.forEach((m, j) => { const v = lit.has(i * 100 + j); if (m.visible !== v) m.visible = v }))
     fxs.update(now)
     renderer.render(scene, camera)
   }
