@@ -51,7 +51,7 @@ import { loadSettings } from './settings.js'
 import { TABLE, ROW_OTHER, rowOf, groupOfRow } from './battle/abilityOrder.js'
 import { applyStart } from './dpt.js'
 import { BattleStartFx } from './BattleIntro.jsx'
-import OdinVanish, { OdinCutin, ODIN_HIT_MS, ODIN_CUTIN_MS } from './OdinFx.jsx'
+import OdinVanish, { OdinCutin, ODIN_HIT_MS, ODIN_CUTIN_MS, ODIN_VANISH_MS } from './OdinFx.jsx'
 // 強化のエフェクトで、文字ではなくアイコンで見せるステータス
 const BUFF_ICON = new Set(['hp', 'atk', 'def', 'spd', 'mag', 'critRate', 'critDmg', 'dmgResist'])
 const SI = ({ k }) => <StatIcon stat={k} style={{ fontSize: '1em', verticalAlign: '-0.14em', margin: '0 2px 0 0' }} />
@@ -2335,7 +2335,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (!play || logOpen || intro || startFx) return // 戦闘実況を開いている間と、ステージ説明・戦闘開始の画面を出している間は、再生を止める
     if (play.i >= play.events.length) { setPlay(null); return }
     const grp = play.events.slice(play.i, groupEnd(play.events, play.i) + 1)
-    const full = Math.max(...grp.map((x) => (x.type === 'summon' && x.amulet ? AMULET_SUMMON_MS : FIXED_MS.has(x.type) ? (x.type === 'cutin' ? CUTIN_MS[x.name] || 1500 : EVENT_MS[x.type]) : (EVENT_MS[x.type] ?? 500) * mult)))
+    const full = Math.max(...grp.map((x) => (x.type === 'summon' && x.amulet ? AMULET_SUMMON_MS : FIXED_MS.has(x.type) ? (x.type === 'cutin' ? CUTIN_MS[x.name] || 1500 : x.type === 'vanish' && x.fx === 'odin' ? ODIN_VANISH_MS : EVENT_MS[x.type]) : (EVENT_MS[x.type] ?? 500) * mult)))
     const light = overlapOn && grp.every((x) => LIGHT_FX.has(x.type)) // 軽い演出だけのまとまりは、全部が終わるのを待たず、4割ほど進んだら次へ(演出は、そのまま最後まで続く)
     // 能力(常時・攻撃時など)の表示のすぐあとに続く強化・ダメージは、動画のテンポに合わせて早めに次へ進む(旗の光 → 約0.42秒後に次の旗 / 約0.65秒後に次の周)
     const dmgOnly = grp.every((x) => x.type === 'damage') // ダメージだけのまとまり(破壊・消滅・必殺をふくむものは、全部の長さを見せる)
@@ -3308,7 +3308,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         {speedBar}
         {errBox}
         <ActionBar state={view} big avFx={avFx} />
-        {selInfo}<AwakenFx state={view} /><AimHint hint={hint} /><BattleStartFx />{cutinEv && <OdinCutin key={`ci-${play.i}`} />}
+        {selInfo}<AwakenFx state={view} /><AimHint hint={hint} /><BattleStartFx />{cutinEv && <OdinCutin key={`ci-${play.i}`} srcUid={cutinEv.src} />}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'hidden', /* PC表示は、スクロールさせない(演出が3Dのカードからずれないように) */ display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
@@ -3350,7 +3350,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // ---- スマホ: 1列。上に行動バーを固定、下に操作パネルを固定して、盤面をスクロールで見る ----
   return (
     <div style={{ ...wrap, display: 'flex', flexDirection: 'column', minHeight: '100dvh' }} onClick={dismissInfo}>{/* 内容が短くても、操作パネルを画面の下に付ける(下に黒い余白が出ないように) */}
-      {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />{cutinEv && <OdinCutin key={`ci-${play.i}`} />}
+      {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />{cutinEv && <OdinCutin key={`ci-${play.i}`} srcUid={cutinEv.src} />}
       <SideLog items={sideLog} onGone={dropSideLog} />
       <div ref={headRef} style={{ position: 'sticky', top: 0, zIndex: 9, background: C.paper, margin: '-12px -12px 0', padding: '8px 12px 2px', borderBottom: `1px solid ${C.line}` }}>
         {hud}
