@@ -153,7 +153,7 @@ export default function OdinVanish() {
       )}
       {/* 着弾: 細かい火花だけ(丸い光・輪は、共通の消滅の円と混ざるので出さない) */}
       {SPARKS.map(([px, py, d], n) => (
-        <span key={`sp${n}`} style={{ ...abs, left: vw(-0.3), top: vw(-0.3), width: vw(0.6), height: vw(0.6), borderRadius: '50%', background: 'radial-gradient(circle, #fff, rgba(255,180,90,0.9) 55%, rgba(255,90,40,0))', '--px': vw(px), '--py': vw(py), animation: ani('feel-od-v-dust', 330, 70 + d) }} />
+        <span key={`sp${n}`} style={{ ...abs, left: vw(-0.3), top: vw(-0.3), width: vw(0.6), height: vw(0.6), borderRadius: '50%', background: 'radial-gradient(circle, #fff, rgba(255,180,90,0.9) 55%, rgba(255,90,40,0))', '--px': vw(px), '--py': vw(py), animation: ani('feel-od-v-dust', 260, 40 + d / 2) }} />
       ))}
     </span>
   )
