@@ -742,7 +742,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           )}
         </span>
       )}
-      {fx && fx.die === 'vanish' && fx.vfx === 'odin' && <OdinFx key={`od-${tick}`} />}
+      {fx && fx.die === 'vanish' && fx.vfx === 'odin' && <OdinFx key={`od-${tick}`} fromUid={fx.vfxFrom} />}
       {fx && fx.die === 'vanish' && (fx.vfx === 'odin' ? <After key={`van-${tick}`} ms={ODIN_HIT_MS}><VanishFx ms={VANISH_BASE_MS * VANISH_SLOW} /></After> : <VanishFx key={`van-${tick}`} ms={VANISH_BASE_MS * VANISH_SLOW} />)}
       {unit.alive && iconKeysOf(unit).length > 0 && <KeywordIcons key={iconKeysOf(unit).join()} keys={iconKeysOf(unit)} big={big} flagTick={flagTick} />}
       {unit.alive && (unit.keywords || []).includes('guard') && (
@@ -2861,7 +2861,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     const dieEv = mine.find((x) => x.type === 'destroy' || x.type === 'vanish')
     const f = fxFor0(uid)
     if (f && f.finisher) return f // 必殺を受けた相手は、動画のとおり、白い閃光と破片で消える(ふつうの破壊の演出は重ねない)
-    return dieEv ? { ...(f && f.kind !== 'destroy' && f.kind !== 'vanish' ? f : { kind: 'none', text: '' }), die: dieEv.type, grave: !!dieEv.grave, lw: !!dieEv.lw, evid: !!dieEv.evid, vfx: dieEv.fx || null } : f
+    return dieEv ? { ...(f && f.kind !== 'destroy' && f.kind !== 'vanish' ? f : { kind: 'none', text: '' }), die: dieEv.type, grave: !!dieEv.grave, lw: !!dieEv.lw, evid: !!dieEv.evid, vfx: dieEv.fx || null, vfxFrom: dieEv.from || null } : f
   }
   // 攻撃した側・受けた側の印(まとまった出来事の全員ぶん)。全体攻撃なら、攻撃側1体と、受ける側が全員
   const attackerIds = new Set(); const targetIds = new Map()
