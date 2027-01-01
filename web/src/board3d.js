@@ -342,6 +342,10 @@ export async function createBoard3D(canvas) {
           if (p >= 0.5 && p < 0.7) { const q = Math.sin(Math.PI * (p - 0.5) / 0.2); sx *= 1 + 0.07 * q; sy *= 1 - 0.06 * q } // 着地でつぶれる
         }
       }
+      // 消滅: 平らな側と同じタイミングで、板を消す(遅れ vDelay のあと、ほぼ一瞬で。オーディンは、光の柱が着弾してから)
+      const vn = e.el.getAttribute('data-vanish')
+      if (vn !== e.vn) { e.vn = vn; e.vAt = vn ? now : null }
+      if (e.vAt != null) { const dl = parseFloat(vn.split(':')[1]) || 0; const q = (now - e.vAt - dl) / 30; if (q > 0) op3 *= Math.max(0, 1 - q) }
       e.obj.scale.set(sx, e.base.sy * sy, 1)
       // 「上」は、板の向きに合わせて、板の座標へ直す(平置きなら、板に垂直な向き)
       const la = (leanDeg * Math.PI) / 180

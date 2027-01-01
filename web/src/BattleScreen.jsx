@@ -686,6 +686,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       data-frame3d={framedMode ? '1' : undefined}
       data-vanishing={vanishing ? '1' : undefined}
       data-summon={cards3d && fx && fx.kind === 'summon' && !fx.die && unit.alive ? String(tick) : undefined}
+      data-vanish={cards3d && vanishing ? `${tick}:${Math.round(vDelay * 1000)}` : undefined} /* 3Dの板が消えるタイミング(tick:遅れms)。平らな側の、消滅の遅れ vDelay と同じ */
       aria-label={unit.name}
       onClick={onClick}
       onFocus={onFocusCard}
