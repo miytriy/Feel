@@ -679,6 +679,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       tabIndex={unit.alive ? 0 : undefined}
       role="button"
       data-frame3d={framedMode ? '1' : undefined}
+      data-vanishing={vanishing ? '1' : undefined}
       data-summon={cards3d && fx && fx.kind === 'summon' && !fx.die && unit.alive ? String(tick) : undefined}
       aria-label={unit.name}
       onClick={onClick}
@@ -742,6 +743,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           )}
         </span>
       )}
+      {vanishing && cards3d && <span aria-hidden="true" data-vfade="1" style={{ position: 'absolute', width: 0, height: 0, pointerEvents: 'none', animation: `feel-d-fade2 0.03s ease-in ${vDelay}s forwards` }} />} {/* 3D盤面の消滅: 青い光の円が広がるころ、3Dのカードを透明にする(board3d が、この要素の opacity を読む) */}
       {fx && fx.die === 'vanish' && fx.vfx === 'odin' && <OdinVanish key={`od-${tick}`} />}
       {fx && fx.die === 'vanish' && (fx.vfx === 'odin' ? <After key={`van-${tick}`} ms={ODIN_HIT_MS}><VanishFx ms={VANISH_BASE_MS * VANISH_SLOW} /></After> : <VanishFx key={`van-${tick}`} ms={VANISH_BASE_MS * VANISH_SLOW} />)}
       {unit.alive && iconKeysOf(unit).length > 0 && <KeywordIcons key={iconKeysOf(unit).join()} keys={iconKeysOf(unit)} big={big} flagTick={flagTick} />}

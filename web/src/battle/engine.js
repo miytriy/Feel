@@ -2051,6 +2051,7 @@ function runEffectsInner(state, source, effects, ctx = {}) {
           break
         }
         case 'vanish': // 消滅させる(破壊とは違い、墓場に行かず、ラストワードも働かない)
+          if (e.cutin) emit(state, 'cutin', { name: e.cutin, src: source.uid }) // ファンファーレ演出: 相手を選んだあとに流す
           vanishUnit(state, t, true, !!e.blast, e.fx || null, source && source.uid)
           break
         case 'destroy': // 破壊する(召喚物の「自身を破壊」など)

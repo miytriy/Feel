@@ -7,7 +7,7 @@ export default {
     'dash', // 【疾走】
     {
       name: 'ファンファーレ', trigger: 'fanfare', desc: '相手の場のユニット1つを選ぶ。それを消滅。',
-      effects: [{ type: 'cutin', name: 'odin' }, { type: 'vanish', target: 'enemyFieldOne', choose: true, fx: 'odin' }],
+      effects: [{ type: 'vanish', target: 'enemyFieldOne', choose: true, fx: 'odin', cutin: 'odin' }],
     },
   ],
 }

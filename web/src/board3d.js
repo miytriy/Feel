@@ -347,7 +347,9 @@ export async function createBoard3D(canvas) {
       const la = (leanDeg * Math.PI) / 180
       e.obj.position.set(e.base.x + tx / cwPx, -ty / cwPx + c * (1 - sy) + lift * Math.cos(la), lift * Math.sin(la))
       e.obj.rotation.z = -rot
-      const op = parseFloat(cs.opacity); const o = (Number.isFinite(op) ? op : 1) * op3
+      let vfo = 1 // 消滅: 青い光の円が広がったら透明に(BattleScreen が、消えていく要素 data-vfade を置く)
+      if (e.el.getAttribute('data-vanishing')) { const vf = e.el.querySelector('[data-vfade]'); if (vf) { const q = parseFloat(getComputedStyle(vf).opacity); if (Number.isFinite(q)) vfo = q } }
+      const op = parseFloat(cs.opacity); const o = (Number.isFinite(op) ? op : 1) * op3 * vfo
       if (e.op !== o) { e.op = o; e.obj.userData.setOpacity && e.obj.userData.setOpacity(o) }
     }
     fxs.update(now)
