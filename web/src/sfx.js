@@ -2,6 +2,7 @@
 // 使い方: sfx('hit') / sfxForEvents(events) / sfxResult(true|false)。設定の「効果音」がオフ、または音量0なら、何も鳴らさない。
 // 音の大きさ・オン/オフは settings.js の sound / volume(0〜1)。ブラウザの決まりで、最初の操作(タップ・キー)のあとから鳴る。
 import { loadSettings } from './settings.js'
+import { buildOdinSynth } from './odinSynth.js'
 import { SUMMON_STYLE } from './summonStyle.js'
 import { SUMMON_ENV } from './sfxdata.js'
 
@@ -508,35 +509,8 @@ const SOUNDS = {
   // オーディンの消滅の演出の音(試作。全部その場で合成。OdinFx.jsx と同じ時間割(動画と同じ順): 0.3〜1.25秒 馬が走る(蹄) / 1.1〜1.4 槍が落ちる / 1.4 爆発 / 1.9〜2.4 光の柱が降りる / 2.4 着弾)。終わりは必ず音量0へ
   // 動画(運命の黄昏_オーディン)の音そのもの(動画の0.40〜3.25秒。この動画は背景の音楽が入っていない)の録音(public/sfx/odin.mp3)。馬の蹄・いななき → 槍の風切り → 爆発 → 光の柱まで。動画の「消滅」の音(3.2秒〜)は切ってあり、着弾の瞬間(2.4秒)に、ふつうの消滅の音(vanish)を重ねる。読み込めないときは、下の合成音(odinSynth)
   odin: (t) => playBuf(t, 'odin', 0.45, (u) => SOUNDS.odinSynth(u)),
-  odinSynth: (t) => {
-    shapedNoise(t, [[0, 0.002], [0.5, 0.06], [1.6, 0.05], [2.4, 0.03], [3.0, 0.0]], { type: 'lowpass', f: 140, to: 260, q: 0.6, pink: true }) // 低い唸り(暗転・雲)
-    shapedNoise(t + 0.4, [[0, 0.001], [0.35, 0.016], [0.8, 0.012], [1.0, 0.0]], { type: 'bandpass', f: 3000, q: 0.9, pink: true }) // 金色の光のきらめき
-    // 蹄の音: 3拍子のギャロップ(タタ・タン)を、だんだん近づく(大きくなる)ように
-    const HOOF = [0.34, 0.47, 0.57, 0.70, 0.83, 0.93, 1.06, 1.19]
-    HOOF.forEach((d, i) => {
-      const v = 0.07 + i * 0.022, big = i % 3 === 2
-      shapedTone(t + d, [[0, 0.0001], [0.008, v], [0.16, 0.0001]], { f: big ? 118 : 150, to: big ? 62 : 80 })
-      shapedNoise(t + d, [[0, 0.002], [0.006, v * 0.9], [0.09, 0.0]], { type: 'bandpass', f: big ? 520 : 800, q: 0.9, pink: true })
-    })
-    // 槍が落ちる(高い風切り・下がる)
-    shapedTone(t + 1.1, [[0, 0.0001], [0.2, 0.035], [0.3, 0.0001]], { f: 2600, to: 900 })
-    shapedNoise(t + 1.1, [[0, 0.002], [0.25, 0.04], [0.3, 0.0]], { type: 'bandpass', f: 3200, to: 1200, q: 0.8, pink: true })
-    // 爆発(1.4秒): 低音・衝撃・光条のきらめき
-    const x = t + 1.4
-    shapedTone(x, [[0, 0.0001], [0.015, 0.24], [0.5, 0.0001]], { f: 80, to: 36 })
-    shapedNoise(x, [[0, 0.002], [0.02, 0.14], [0.5, 0.0]], { type: 'lowpass', f: 1800, to: 260, q: 0.6, pink: true })
-    shapedNoise(x + 0.05, [[0, 0.002], [0.1, 0.06], [0.55, 0.0]], { type: 'bandpass', f: 4200, to: 2400, q: 0.7, pink: true })
-    for (const [f, v] of [[1319, 0.02], [1760, 0.016], [2349, 0.012]]) shapedTone(x + 0.03, [[0, 0.0001], [0.01, v], [0.6, 0.0001]], { f })
-    // 光の柱が降りる(1.9秒〜): 風切り(高→低)
-    shapedNoise(t + 1.9, [[0, 0.002], [0.4, 0.06], [0.55, 0.0]], { type: 'bandpass', f: 2600, to: 500, q: 0.6, pink: true })
-    shapedTone(t + 1.9, [[0, 0.0001], [0.4, 0.03], [0.55, 0.0001]], { f: 1400, to: 320, type: 'sawtooth' })
-    // 着弾(2.4秒)
-    const h = t + 2.4
-    shapedTone(h, [[0, 0.0001], [0.012, 0.26], [0.4, 0.0001]], { f: 95, to: 38 })
-    shapedNoise(h, [[0, 0.002], [0.015, 0.16], [0.3, 0.0]], { type: 'lowpass', f: 1400, to: 300, q: 0.6, pink: true })
-    shapedNoise(h, [[0, 0.002], [0.01, 0.07], [0.22, 0.0]], { type: 'highpass', f: 3000, q: 0.7, pink: true })
-    for (const [f, v, d] of [[523, 0.05, 0.85], [784, 0.04, 0.7], [1047, 0.03, 0.55], [1568, 0.018, 0.4]]) shapedTone(h, [[0, 0.0001], [0.008, v], [d, 0.0001]], { f })
-  },
+  // 録音が間に合わないときの代わり。動画の音の帯域ごとの音量の時間変化を写した雑音 + 蹄・風切り・爆発(odinSynth.js)。音量は、録音(0.45)と同じになるよう測って合わせてある
+  odinSynth: (t) => buildOdinSynth(ctx, master, noiseBuf, t, 0.31),
   turn: (t) => { tone(t, { f: 440, dur: 0.08, vol: 0.07 }); tone(t + 0.06, { f: 660, dur: 0.1, vol: 0.06 }) },
   win: (t) => arp(t, [523, 659, 784, 1047, 1319], 0.11, { dur: 0.5, vol: 0.18, type: 'triangle' }),
   lose: (t) => arp(t, [392, 349, 311, 262], 0.2, { dur: 0.6, vol: 0.16, type: 'triangle' }),
