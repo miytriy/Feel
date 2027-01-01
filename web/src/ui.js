@@ -203,7 +203,7 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-earth-spin { to { transform: rotate(360deg); } }
     @keyframes feel-earth-idle { 0%, 100% { opacity: 0.85; transform: translate(-50%, -50%) scale(0.985); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.015); } }
     @keyframes feel-d-fade { 0% { opacity: 0.35; } 100% { opacity: 0; } }
-    @keyframes feel-d-fadem { 0% { opacity: 0.35; scale: 1.04 1.14; } 100% { opacity: 0.4; scale: 1 1; } }
+    @keyframes feel-d-fadem { 0% { opacity: 0.35; scale: 1.04 1.14; } 100% { opacity: 0; scale: 1 1; } }
     @keyframes feel-d-glow { 0% { opacity: 0; } 100% { opacity: 0.45; } }
     @keyframes feel-int-f16 { 0%, 6.2% { opacity: 1; } 6.3%, 100% { opacity: 0; } }
     @keyframes feel-int-x16 { 0% { opacity: 0; } 6.25% { opacity: 1; } 12.5%, 100% { opacity: 0; } }
@@ -229,7 +229,7 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-log-in { from { opacity: 0; transform: translateX(-110%); } 35% { opacity: 1; } to { opacity: 1; transform: translateX(0); } }
 @keyframes feel-log-out { from { opacity: 1; } to { opacity: 0; } }
     @keyframes feel-d-frame { 0% { } 100% { background: transparent; border-color: transparent; box-shadow: none; } }
-    @keyframes feel-d-fade2m { 0% { opacity: 1; } 100% { opacity: 0.4; } }
+    @keyframes feel-d-fade2m { 0% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes feel-d-fade2 { 0% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes feel-d-unmelt { 0% { scale: 1 1; } 100% { scale: 0.9615 0.8772; } } /* feel-d-melt(1.04 × 1.14)の逆: 中の演出を伸ばさない */
     @keyframes feel-d-melt { 0% { opacity: 1; scale: 1 1; } 100% { opacity: 0.35; scale: 1.04 1.14; } }

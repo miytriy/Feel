@@ -705,7 +705,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         ...(role === 'attacker' ? { boxShadow: `0 0 0 3px ${TEAM_COLOR[unit.team]}, 0 0 18px 2px ${alpha(TEAM_COLOR[unit.team], 60)}`, zIndex: 3, animation: `${unit.team === 'A' ? 'feel-lunge-up' : 'feel-lunge-down'} 0.5s ease-out` } : {}),
         ...(fx && fx.die ? { zIndex: 6 } : {}), // 破壊・消滅のエフェクトは、カードより大きい。となりのカードの下に隠れて途切れないよう、このカードを前に出す
         // 倒れたキャラ: 外枠と背景を消して、名前とHPバーだけを薄く残す(場所はそのまま。並びがずれない)
-        ...(gone ? { opacity: 0.4, background: 'transparent', border: '2px solid transparent', boxShadow: 'none', pointerEvents: 'none', transition: 'background 0.35s, border-color 0.35s, box-shadow 0.35s' } : {}),
+        ...(gone ? { opacity: 0, background: 'transparent', border: '2px solid transparent', boxShadow: 'none', pointerEvents: 'none', transition: 'background 0.35s, border-color 0.35s, box-shadow 0.35s' } : {}),
         ...(role === 'target' || role === 'guard' ? { boxShadow: `0 0 0 3px ${role === 'guard' ? C.player : C.bad}, 0 0 16px 2px ${alpha(role === 'guard' ? C.player : C.bad, 55)}`, zIndex: 2 } : {}),
         ...(framedMode ? { width: big ? '100%' : 'calc(100% + 4px)', maxWidth: big ? CARD_MAXW : 130, aspectRatio: '1 / 1.19', height: 'auto', containerType: 'inline-size', padding: 0, background: 'transparent', margin: big ? '0 auto' : '0 -2px', alignSelf: 'center', minHeight: 0 } : {}), // 枠のカード: 縦長(3:4)。高さは盤面のまま
       }}
