@@ -1797,6 +1797,10 @@ function runEffectsInner(state, source, effects, ctx = {}) {
       state.log.push(`MPが上限(${state.mpMax[source.team]})まで回復した`)
       continue
     }
+    if (e.type === 'cutin') { // ファンファーレの登場演出(画面全体)。名前は BattleScreen の CUTIN_MS と対応
+      emit(state, 'cutin', { name: e.name, src: source.uid })
+      continue
+    }
     if (e.type === 'mp') {
       state.mp[source.team] = Math.min(state.mpMax[source.team], state.mp[source.team] + (e.amount ?? 1))
       continue

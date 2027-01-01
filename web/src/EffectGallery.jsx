@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { C, FONT } from './ui.js'
 import { UnitCard, VANISH_SLOW } from './BattleScreen.jsx'
 import { createBattle } from './battle/engine.js'
-import { ODIN_HIT_MS } from './OdinFx.jsx'
+import { ODIN_HIT_MS, OdinCutin, ODIN_CUTIN_MS } from './OdinFx.jsx'
 
 // ルール画面の「エフェクト一覧」: 戦闘画面と同じエフェクトのコード(UnitCard)を、そのまま繰り返し再生する。
 // 動画ではなくコードで動くので、エフェクトを直したら、ここも自動で同じに変わる(新しいエフェクトは、ここにも足すこと)。
@@ -42,7 +42,8 @@ const LIST = [
   ['破壊(ラストワードなし)', '金白の閃光から、金色の粒になって散る。', 800, (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'destroy', lw: false } : null })],
   ['破壊(ラストワードあり)', '赤い円とドクロ。そのあと、ラストワードが発動する。', 800, (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'destroy', lw: true } : null })],
   ['消滅', '電気の輪が広がって縮み、光の粒になる。', Math.round(950 * VANISH_SLOW), (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'vanish' } : null })],
-  ['消滅(オーディン・試作)', '運命の黄昏・オーディンの【ファンファーレ】。暗転 → 暗い雲の中を、金色に光る馬が駆け抜ける → 細い金の槍が落ちる → 赤橙の大きな爆発と金の光条 → 赤い光の柱と金の球が降りる → 着弾の閃光(約2.4秒)→ ふつうの消滅。', ODIN_HIT_MS + Math.round(950 * VANISH_SLOW), (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'vanish', vfx: 'odin' } : null })],
+  ['ファンファーレ演出(オーディン・試作)', '画面全体の登場演出(約2.15秒。押すと画面いっぱいに流れる)。暗転と煙 → 金色に光る馬が左下から右上へ駆ける → 細い槍が落ちる → 赤橙の大きな爆発と金の光条 → 赤い光の柱と金の球。このあとに相手を選ぶ。', ODIN_CUTIN_MS, (p) => ({ unit: baseUnit, fx: null, extra: p ? <OdinCutin key="cut" /> : null })],
+  ['消滅(オーディン・試作)', '選ばれた相手の消滅。濃い青の球に金の光条 → 水色の輪がまわり金の尾が右へ流れる → 水色の粉が散る(約0.9秒)。', ODIN_HIT_MS + Math.round(950 * VANISH_SLOW), (p) => ({ unit: p ? { ...baseUnit, hp: 0, alive: false } : baseUnit, fx: p ? { kind: 'none', text: '', die: 'vanish', vfx: 'odin' } : null })],
 ]
 
 // 画面に見えているときだけ動かす(13個が同時に動いて重くならないように)
@@ -72,11 +73,12 @@ function Demo({ title, note, ms, make, tick }) {
     return () => clearTimeout(t)
   }, [tick, visible, ms])
   const n = tick
-  const { unit, fx } = make(phase)
+  const { unit, fx, extra } = make(phase)
   return (
     <div ref={box} style={{ display: 'flex', gap: 12, padding: 10, background: C.paper, borderRadius: 8, alignItems: 'center' }}>
       <div style={{ width: 104, flex: '0 0 auto', position: 'relative' }}>
         <UnitCard key={phase ? `p${n}` : `i${n}`} unit={unit} fx={fx} tick={n} />
+        {extra}
       </div>
       <div style={{ fontSize: 13, lineHeight: 1.7 }}><b>{title}</b><div style={{ color: C.mute, fontSize: 12 }}>{note}</div></div>
     </div>

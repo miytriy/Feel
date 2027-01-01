@@ -51,7 +51,7 @@ import { loadSettings } from './settings.js'
 import { TABLE, ROW_OTHER, rowOf, groupOfRow } from './battle/abilityOrder.js'
 import { applyStart } from './dpt.js'
 import { BattleStartFx } from './BattleIntro.jsx'
-import OdinFx, { After, ODIN_HIT_MS } from './OdinFx.jsx'
+import OdinVanish, { OdinCutin, ODIN_HIT_MS, ODIN_CUTIN_MS } from './OdinFx.jsx'
 // 強化のエフェクトで、文字ではなくアイコンで見せるステータス
 const BUFF_ICON = new Set(['hp', 'atk', 'def', 'spd', 'mag', 'critRate', 'critDmg', 'dmgResist'])
 const SI = ({ k }) => <StatIcon stat={k} style={{ fontSize: '1em', verticalAlign: '-0.14em', margin: '0 2px 0 0' }} />
@@ -742,8 +742,8 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
           )}
         </span>
       )}
-      {fx && fx.die === 'vanish' && fx.vfx === 'odin' && <OdinFx key={`od-${tick}`} fromUid={fx.vfxFrom} />}
-      {fx && fx.die === 'vanish' && (fx.vfx === 'odin' ? <After key={`van-${tick}`} ms={ODIN_HIT_MS}><VanishFx ms={VANISH_BASE_MS * VANISH_SLOW} /></After> : <VanishFx key={`van-${tick}`} ms={VANISH_BASE_MS * VANISH_SLOW} />)}
+      {fx && fx.die === 'vanish' && fx.vfx === 'odin' && <OdinVanish key={`od-${tick}`} />}
+      {fx && fx.die === 'vanish' && (fx.vfx === 'odin' ? null : <VanishFx key={`van-${tick}`} ms={VANISH_BASE_MS * VANISH_SLOW} />)}
       {unit.alive && iconKeysOf(unit).length > 0 && <KeywordIcons key={iconKeysOf(unit).join()} keys={iconKeysOf(unit)} big={big} flagTick={flagTick} />}
       {unit.alive && (unit.keywords || []).includes('guard') && (
         // 【守護】の盤面エフェクト: 縦長の盾(カードに収まる比率)の輪郭が、内側から現れて外側へ広がりながら消える。2枚が半周期ずらして繰り返す
@@ -1975,7 +1975,8 @@ const ABILITY_DMG_RATIO = 0.55 // 能力の表示のすぐあとのダメージ(
 // 演出の長さが決まっている(参考動画の再現で、動きの長さが固定の)ものは、待ち時間で短く・長くしない。短くすると、演出が途中で切れる
 // アミュレットの召喚は、動画では0.4秒で終わり、約0.47秒から古い証拠の消滅(集まる)が始まり、約1.0秒に証拠の数が増える。普通の召喚(0.8秒)のままだと、約0.33秒遅れる
 const AMULET_SUMMON_MS = 470
-const FIXED_MS = new Set(['act', 'swap', 'merge', 'vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
+const CUTIN_MS = { odin: ODIN_CUTIN_MS } // ファンファーレの登場演出の長さ(ms)
+const FIXED_MS = new Set(['cutin', 'act', 'swap', 'merge', 'vanish', 'evolve', 'finisher', 'countdown', 'evolveReady'])
 const EVENT_MS = { act: 520, turn: 700, ability: 160, attack: 200, damage: 900, heal: 1350, summon: 800, swap: 1000, merge: 1000, block: 800, buff: 900, keyword: 900, evolve: 1250, finisher: 440, countdown: 780, evolveReady: 1350, destroy: 800, vanish: Math.round(950 * VANISH_SLOW), av: 800, sync: 300, evidence: 450 }
 
 // 案内所 → CPU戦 → チーム を通って来たとき(flow)は、levelInit / teamInit / spellsInit が渡され、すぐ対戦が始まる。onBackLevel: レベルを選ぶ画面へ / onBackTeam: チームを選ぶ画面へ
@@ -2334,7 +2335,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (!play || logOpen || intro || startFx) return // 戦闘実況を開いている間と、ステージ説明・戦闘開始の画面を出している間は、再生を止める
     if (play.i >= play.events.length) { setPlay(null); return }
     const grp = play.events.slice(play.i, groupEnd(play.events, play.i) + 1)
-    const full = Math.max(...grp.map((x) => (x.type === 'summon' && x.amulet ? AMULET_SUMMON_MS : FIXED_MS.has(x.type) ? (x.type === 'vanish' && x.fx === 'odin' ? ODIN_HIT_MS + EVENT_MS.vanish : EVENT_MS[x.type]) : (EVENT_MS[x.type] ?? 500) * mult)))
+    const full = Math.max(...grp.map((x) => (x.type === 'summon' && x.amulet ? AMULET_SUMMON_MS : FIXED_MS.has(x.type) ? (x.type === 'cutin' ? CUTIN_MS[x.name] || 1500 : EVENT_MS[x.type]) : (EVENT_MS[x.type] ?? 500) * mult)))
     const light = overlapOn && grp.every((x) => LIGHT_FX.has(x.type)) // 軽い演出だけのまとまりは、全部が終わるのを待たず、4割ほど進んだら次へ(演出は、そのまま最後まで続く)
     // 能力(常時・攻撃時など)の表示のすぐあとに続く強化・ダメージは、動画のテンポに合わせて早めに次へ進む(旗の光 → 約0.42秒後に次の旗 / 約0.65秒後に次の周)
     const dmgOnly = grp.every((x) => x.type === 'damage') // ダメージだけのまとまり(破壊・消滅・必殺をふくむものは、全部の長さを見せる)
@@ -2814,6 +2815,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   }
   // 再生が最後まで終わった瞬間(play.i が件数と同じ)は、「いま流す出来事」はもうない。盤面だけ最後の状態を見せる(gStart は最後の1件に丸めてあるので、ここで空にしないと、最後のまとまり(全体攻撃の最後の1体など)の演出が、新しい番号でもう一度流れてしまう)
   const groupEvs = play && play.i < play.events.length ? play.events.slice(gStart, gEnd + 1) : []
+  const cutinEv = groupEvs.find((x) => x.type === 'cutin' && x.name === 'odin') // ファンファーレの登場演出(画面全体)
   if (typeof window !== 'undefined' && window.__feelGroup) window.__feelGroup(play ? play.i : -1, groupEvs) // 演出の再発チェック用(tools/fxcheck)。通常は何もしない
   const avFx = (() => { const m = {}; for (const x of groupEvs) if (x.type === 'av') m[x.target] = { dir: x.dir }; return Object.keys(m).length ? { ...m, tick: play ? play.i : 0 } : null })() // 行動順の上昇・下降: アクションバーの該当ユニットに出す
   const fxFor0 = (uid) => {
@@ -3306,7 +3308,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
         {speedBar}
         {errBox}
         <ActionBar state={view} big avFx={avFx} />
-        {selInfo}<AwakenFx state={view} /><AimHint hint={hint} /><BattleStartFx />
+        {selInfo}<AwakenFx state={view} /><AimHint hint={hint} /><BattleStartFx />{cutinEv && <OdinCutin key={`ci-${play.i}`} />}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, position: 'relative' }}>
           <div className="no-sb" style={{ flex: 1, paddingBottom: deskReserve, minHeight: 0, overflowY: 'hidden', /* PC表示は、スクロールさせない(演出が3Dのカードからずれないように) */ display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', gap: 8, width: '100%', maxWidth: 1500, margin: '0 auto', boxSizing: 'border-box' }}>
             
@@ -3348,7 +3350,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   // ---- スマホ: 1列。上に行動バーを固定、下に操作パネルを固定して、盤面をスクロールで見る ----
   return (
     <div style={{ ...wrap, display: 'flex', flexDirection: 'column', minHeight: '100dvh' }} onClick={dismissInfo}>{/* 内容が短くても、操作パネルを画面の下に付ける(下に黒い余白が出ないように) */}
-      {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />
+      {selInfo}<AwakenFx state={view} /><AimHint hint={hint} />{cutinEv && <OdinCutin key={`ci-${play.i}`} />}
       <SideLog items={sideLog} onGone={dropSideLog} />
       <div ref={headRef} style={{ position: 'sticky', top: 0, zIndex: 9, background: C.paper, margin: '-12px -12px 0', padding: '8px 12px 2px', borderBottom: `1px solid ${C.line}` }}>
         {hud}

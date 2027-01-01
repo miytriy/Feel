@@ -114,6 +114,25 @@ async function startFx() {
   return ng ? 1 : 0
 }
 bad += await startFx()
+// F. ファンファーレ演出(オーディンの登場演出)が、1回の出来事につき1回だけ出て、終わったら残らないか
+async function cutinFx() {
+  const br = await chromium.launch()
+  const p = await br.newPage({ viewport: { width: 1366, height: 650 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
+  await p.addInitScript(() => {
+    localStorage.setItem('feel.unlock.v1', '962255388d5b3db96433bbda6758179ad5e89a5f88e86b12c53d031c1d9fd736')
+    window.__ci = 0
+    new MutationObserver((ms) => { for (const m of ms) m.addedNodes.forEach((nd) => { if (nd.nodeType === 1 && nd.getAttribute('data-testid') === 'fx-odin-cutin') window.__ci++ }) }).observe(document, { childList: true, subtree: true })
+  })
+  await p.goto(`http://localhost:${port}/?s=odin`); await p.waitForTimeout(1500)
+  const start = p.getByRole('button', { name: '対戦開始' }); if (await start.count()) await start.first().click()
+  await p.waitForTimeout(8000)
+  const r = await p.evaluate(() => ({ n: window.__ci, left: document.querySelectorAll('[data-testid="fx-odin-cutin"]').length }))
+  await br.close()
+  const ng = r.n !== 1 || r.left !== 0 || errs.length
+  console.log(`[登場演出] オーディンの登場演出が出た回数 ${r.n} / 残っている ${r.left} → ${ng ? 'NG' : 'OK'}`)
+  return ng ? 1 : 0
+}
+bad += await cutinFx()
 bad += await align()
 const probe = await b.newPage(); await probe.goto(`http://localhost:${port}/?s=summon2`); await probe.waitForTimeout(800)
 const ids = await probe.evaluate(() => window.__feelIds); await probe.close()
