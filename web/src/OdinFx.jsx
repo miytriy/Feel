@@ -4,6 +4,7 @@
 //       → ⑤赤い光の柱が落ち、金の球になって相手へ降りる(1.9〜2.4秒) → ⑥着弾(白い閃光・金の輪)。この瞬間(2.4秒)から、ふつうの消滅(VanishFx)が始まる。
 // 描くのは勾配と枠線だけ。動かすのは transform と opacity だけ(EFFECTS.md)。
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 export const ODIN_HIT_MS = 2400 // 着弾(ここから消滅が始まる)
 const abs = { position: 'absolute', pointerEvents: 'none', willChange: 'transform, opacity' }
@@ -15,9 +16,10 @@ const CSS = `
 @keyframes feel-od-dim { 0% { opacity: 0 } 10% { opacity: 1 } 88% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes feel-od-spark { 0% { transform: translate3d(var(--sx), var(--sy), 0) scale(1.2); opacity: 0 } 25% { opacity: 1 } 100% { transform: translate3d(0, 0, 0) scale(0.3); opacity: 0 } }
 @keyframes feel-od-run { 0% { transform: translate3d(var(--x0), var(--y0), 0) scale(0.45); opacity: 0 } 15% { opacity: 1 } 80% { opacity: 1 } 100% { transform: translate3d(var(--x1), var(--y1), 0) scale(1.5); opacity: 0 } }
-@keyframes feel-od-smoke { 0% { transform: translate3d(var(--x0), 0, 0) scale(0.6); opacity: 0 } 25% { opacity: 0.9 } 100% { transform: translate3d(var(--x1), -20px, 0) scale(1.4); opacity: 0 } }
+@keyframes feel-od-smoke { 0% { transform: translate3d(var(--x0), 0, 0) scale(0.6); opacity: 0 } 25% { opacity: 1 } 100% { transform: translate3d(var(--x1), -20px, 0) scale(1.4); opacity: 0 } }
 @keyframes feel-od-spear { 0% { transform: translate3d(0, -60%, 0); opacity: 0 } 30% { opacity: 1 } 100% { transform: translate3d(0, 0, 0); opacity: 1 } }
 @keyframes feel-od-spearstay { 0% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.15) } }
+@keyframes feel-od-burst { 0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0 } 12% { opacity: 1 } 100% { transform: translate3d(var(--bx), var(--by), 0) scale(0.3); opacity: 0 } }
 @keyframes feel-od-rayout { 0% { transform: scaleX(0.1); opacity: 0 } 25% { opacity: 1 } 100% { transform: scaleX(1); opacity: 0 } }
 @keyframes feel-od-ring { 0% { transform: scale(0.15); opacity: 0 } 12% { opacity: 1 } 100% { transform: scale(1); opacity: 0 } }
 @keyframes feel-od-beam { 0% { transform: translate3d(0, -120%, 0); opacity: 0 } 15% { opacity: 1 } 100% { transform: translate3d(0, 0, 0); opacity: 1 } }
@@ -28,11 +30,15 @@ const CSS = `
 `
 let injected = false
 // 馬: [出発 x, y, 到着 x, y, 遅れms]。金色の目(2つ)と、うしろへ伸びる光の尾。左下から右上へ、手前に向かって大きくなりながら駆ける(座標はカードの中心からのpx)
-const EXP_Y = -150 // 爆発(槍が刺さる点)の高さ: 相手の少し上(動画では画面の中央付近)
-const RAYS = Array.from({ length: 14 }, (_, i) => i * (360 / 14) + (i % 2 ? 6 : 0))
-const RUN = [[-330, 110, 300, -70, 0], [-300, 40, 330, -120, 90], [-340, 170, 260, -20, 170], [-280, 80, 340, -90, 260], [-320, 130, 290, -150, 350], [-300, 20, 320, -40, 430]]
-// 雲: [x0, x1, 遅れms, 大きさpx]
-const SMOKE = [[-300, -120, 0, 300], [-150, 80, 60, 340], [60, 260, 120, 320], [-260, 40, 200, 380], [0, 300, 260, 340], [-120, 180, 360, 360]]
+// 画面全体の演出(暗転・雲・馬・槍・爆発)は、画面の中心を原点に、vw / vh / vmin で置く(カードの位置に関係なく、画面全体に出る。動画も画面いっぱい)。
+const EXP_Y = -4 // 爆発(槍が刺さる点)の高さ(vh)。動画では画面の中央よりわずかに上
+const RAYS = Array.from({ length: 16 }, (_, i) => i * (360 / 16) + (i % 2 ? 5 : 0))
+// 馬: [出発 x(vw), y(vh), 到着 x, y, 遅れms]。金色の目(2つ)と、うしろへ伸びる光の尾。画面の左下から右上へ、手前に向かって大きくなりながら駆ける
+const RUN = [[-48, 36, 46, -34, 0], [-44, 22, 50, -40, 80], [-50, 44, 40, -24, 160], [-42, 30, 52, -46, 250], [-46, 50, 44, -30, 340], [-40, 14, 48, -38, 420], [-50, 28, 38, -42, 500]]
+// 雲: [x0(vw), x1, y(vh), 遅れms, 大きさ(vmin)]。馬と同じ、左下→右上の筋に沿って流れる
+const SMOKE = [[-40, -10, 28, 0, 70], [-20, 20, 10, 60, 80], [0, 40, -8, 120, 75], [-45, 5, 38, 200, 90], [10, 45, -20, 260, 80], [-30, 30, 0, 360, 85], [-10, 44, 18, 440, 70]]
+// 爆発の火の粉: [角度, 飛ぶ距離(vmin), 大きさ(vmin), 遅れms]
+const BURST = Array.from({ length: 28 }, (_, i) => [i * (360 / 28) + (i * 37) % 11, 22 + ((i * 53) % 30), 0.5 + ((i * 17) % 7) / 10, 1500 + (i % 5) * 40])
 
 export default function OdinFx() {
   const [ok, setOk] = useState(injected)
@@ -43,42 +49,55 @@ export default function OdinFx() {
     setOk(true)
   }, [])
   if (!ok) return null
-  return (
-    <span aria-hidden="true" data-testid="fx-odin" style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 10, pointerEvents: 'none' }}>
-      {/* ①暗転(画面全体に近い大きさ。中心は消される相手) */}
-      <span style={{ ...abs, left: '-200vmax', top: '-200vmax', width: '400vmax', height: '400vmax', background: 'radial-gradient(circle, rgba(20,6,10,0.35) 0%, rgba(10,4,14,0.68) 12%, rgba(6,3,10,0.78) 100%)', animation: ani('feel-od-dim', ODIN_HIT_MS + 450, 0, 'linear') }} />
-      {/* ①暗い雲 */}
-      {SMOKE.map(([x0, x1, d, sz], n) => (
-        <span key={`sm${n}`} style={{ ...abs, left: -sz / 2, top: -sz / 2 + (n % 3) * 18, width: sz, height: sz * 0.7, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(40,26,44,0.85) 0%, rgba(26,16,34,0.6) 45%, rgba(20,12,28,0) 72%)', '--x0': `${x0}px`, '--x1': `${x1}px`, animation: ani('feel-od-smoke', 1300, d + 150, 'ease-out') }} />
-      ))}
-      {/* ①馬が走る: 金色の目(2つ)と、うしろへ伸びる光の尾 */}
-      {RUN.map(([x0, y0, x1, y1, d], n) => {
-        const ang = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
-        return (
-          <span key={`run${n}`} style={{ ...abs, left: 0, top: 0, width: 0, height: 0, '--x0': `${x0}px`, '--y0': `${y0}px`, '--x1': `${x1}px`, '--y1': `${y1}px`, animation: ani('feel-od-run', 620, d + 300, 'cubic-bezier(.4,.1,.7,1)') }}>
-            <span style={{ position: 'absolute', left: -150, top: -6, width: 150, height: 12, borderRadius: 6, background: 'linear-gradient(90deg, rgba(255,150,40,0), rgba(255,190,80,0.55) 70%, rgba(255,240,190,0.95) 100%)', transform: `rotate(${ang}deg)`, transformOrigin: '100% 50%' }} />
-            <span style={{ position: 'absolute', left: -14, top: -10, width: 16, height: 16, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, #ffe39a 40%, rgba(255,170,60,0) 100%)' }} />
-            <span style={{ position: 'absolute', left: 6, top: -10, width: 16, height: 16, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, #ffe39a 40%, rgba(255,170,60,0) 100%)' }} />
-          </span>
-        )
-      })}
-      {/* ③細い金の槍(真上から落ちる)。爆発の中心(相手より少し上)に刺さる */}
-      <span style={{ ...abs, left: -3, top: EXP_Y - 220, width: 6, height: 220, borderRadius: 3, background: 'linear-gradient(180deg, rgba(255,214,120,0), rgba(255,226,150,0.95) 60%, #fff 100%)', boxShadow: '0 0 14px 4px rgba(255,190,80,0.7)', animation: `${ani('feel-od-spear', 300, 1100, 'cubic-bezier(.5,0,.9,.5)')}, feel-od-spearstay 350ms ease-out 1400ms forwards` }} />
-      <span style={{ ...abs, opacity: 0, left: -9, top: EXP_Y - 22, width: 18, height: 44, background: 'linear-gradient(180deg, #fff, #ffcf70 60%, #c04030)', clipPath: 'polygon(50% 100%, 0 30%, 40% 36%, 40% 0, 60% 0, 60% 36%, 100% 30%)', animation: aniLate('feel-od-spearstay', 700, 1400, 'ease-out') }} />
-      {/* ④赤橙の大きな爆発の輪(2重)と、金の光条 */}
-      <span style={{ ...abs, left: -230, top: EXP_Y - 230, width: 460, height: 460, borderRadius: '50%', border: '5px solid rgba(255,190,110,0.95)', boxShadow: '0 0 36px 12px rgba(255,80,40,0.85), inset 0 0 50px 14px rgba(255,110,50,0.6)', animation: ani('feel-od-ring', 560, 1400) }} />
-      <span style={{ ...abs, left: -160, top: EXP_Y - 160, width: 320, height: 320, borderRadius: '50%', border: '2px solid rgba(255,236,200,0.95)', boxShadow: '0 0 20px 5px rgba(255,120,60,0.8)', animation: ani('feel-od-ring', 520, 1470) }} />
-      <span style={{ ...abs, opacity: 0, left: -110, top: EXP_Y - 110, width: 220, height: 220, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, rgba(255,226,160,0.9) 30%, rgba(255,110,50,0.5) 62%, rgba(255,80,40,0) 100%)', animation: aniLate('feel-od-flash', 420, 1400, 'ease-out') }} />
-      {RAYS.map((deg, n) => (
-        <span key={`ray${n}`} style={{ ...abs, left: 0, top: EXP_Y - 1.5, width: 260, height: 3, transformOrigin: '0 50%', rotate: `${deg}deg`, background: 'linear-gradient(90deg, rgba(255,250,220,0.95), rgba(255,190,80,0.7) 40%, rgba(255,150,40,0))', animation: ani('feel-od-rayout', 560, 1500 + (n % 3) * 30) }} />
-      ))}
-      {/* ⑤赤い光の柱(相手へ降りる)と金の球 */}
-      <span style={{ ...abs, left: -22, bottom: 0, width: 44, height: '150vh', background: 'linear-gradient(0deg, rgba(255,240,200,0.98) 0%, rgba(255,120,60,0.9) 18%, rgba(220,40,40,0.7) 60%, rgba(220,40,40,0) 100%)', borderRadius: 22, boxShadow: '0 0 30px 10px rgba(255,70,50,0.55)', animation: `${ani('feel-od-beam', 520, 1880, 'cubic-bezier(.5,0,.9,.6)')}, feel-od-beam-out 300ms ease-out ${ODIN_HIT_MS}ms forwards` }} />
-      <span style={{ ...abs, left: -34, top: -34, width: 68, height: 68, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, #ffe39a 38%, rgba(255,170,60,0.85) 62%, rgba(255,120,40,0) 100%)', animation: ani('feel-od-orb', 560, 1840, 'ease-in') }} />
-      {/* ④着弾: 白い閃光と金の輪 */}
-      <span style={{ ...abs, opacity: 0, left: -90, top: -90, width: 180, height: 180, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, rgba(255,235,180,0.9) 35%, rgba(255,150,60,0) 100%)', animation: aniLate('feel-od-flash', 380, ODIN_HIT_MS, 'ease-out') }} />
-      <span style={{ ...abs, opacity: 0, left: -150, top: -150, width: 300, height: 300, borderRadius: '50%', border: '3px solid rgba(255,214,140,0.95)', boxShadow: '0 0 22px 6px rgba(255,150,50,0.8)', animation: aniLate('feel-od-hitring', 520, ODIN_HIT_MS, 'ease-out') }} />
+  const V = 'vmin'
+  const world = (
+    <span aria-hidden="true" data-testid="fx-odin" style={{ position: 'fixed', inset: 0, zIndex: 60, pointerEvents: 'none', overflow: 'hidden' }}>
+      {/* ①暗転(画面全体) */}
+      <span style={{ ...abs, inset: 0, background: 'radial-gradient(ellipse at 50% 52%, rgba(20,6,10,0.3) 0%, rgba(10,4,14,0.62) 45%, rgba(6,3,10,0.78) 100%)', animation: ani('feel-od-dim', ODIN_HIT_MS + 450, 0, 'linear') }} />
+      {/* 画面の中心が原点 */}
+      <span style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0 }}>
+        {/* ①暗い雲 */}
+        {SMOKE.map(([x0, x1, y, d, sz], n) => (
+          <span key={`sm${n}`} style={{ ...abs, left: `${-sz / 2}${V}`, top: `calc(${y}vh - ${sz * 0.35}${V})`, width: `${sz}${V}`, height: `${sz * 0.7}${V}`, borderRadius: '50%', background: 'radial-gradient(ellipse, rgba(58,40,76,0.97) 0%, rgba(40,26,58,0.8) 50%, rgba(28,18,44,0) 78%)', '--x0': `${x0}vw`, '--x1': `${x1}vw`, animation: ani('feel-od-smoke', 1300, d + 150, 'ease-out') }} />
+        ))}
+        {/* ①馬が走る: 金色の目(2つ)と、うしろへ伸びる光の尾 */}
+        {RUN.map(([x0, y0, x1, y1, d], n) => {
+          const ang = (Math.atan2((y1 - y0) * 0.9, (x1 - x0) * 1.6) * 180) / Math.PI // 縦横比がだいたい 16:9 として、進む向き
+          return (
+            <span key={`run${n}`} style={{ ...abs, left: 0, top: 0, width: 0, height: 0, '--x0': `${x0}vw`, '--y0': `${y0}vh`, '--x1': `${x1}vw`, '--y1': `${y1}vh`, animation: ani('feel-od-run', 620, d + 300, 'cubic-bezier(.4,.1,.7,1)') }}>
+              <span style={{ position: 'absolute', left: `${-26}${V}`, top: `${-1.3}${V}`, width: `${26}${V}`, height: `${2.6}${V}`, borderRadius: `${1.3}${V}`, background: 'linear-gradient(90deg, rgba(255,150,40,0), rgba(255,190,80,0.55) 70%, rgba(255,240,190,0.95) 100%)', transform: `rotate(${ang}deg)`, transformOrigin: '100% 50%' }} />
+              <span style={{ position: 'absolute', left: `${-2.6}${V}`, top: `${-2}${V}`, width: `${4}${V}`, height: `${4}${V}`, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, #ffe39a 40%, rgba(255,170,60,0) 100%)' }} />
+              <span style={{ position: 'absolute', left: `${1.6}${V}`, top: `${-2}${V}`, width: `${4}${V}`, height: `${4}${V}`, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, #ffe39a 40%, rgba(255,170,60,0) 100%)' }} />
+            </span>
+          )
+        })}
+        {/* ③細い金の槍(真上から落ちる)。爆発の中心に刺さる */}
+        <span style={{ ...abs, left: `${-0.35}${V}`, top: `calc(${EXP_Y}vh - 55vh)`, width: `${0.7}${V}`, height: '55vh', borderRadius: 3, background: 'linear-gradient(180deg, rgba(255,214,120,0), rgba(255,226,150,0.95) 60%, #fff 100%)', boxShadow: '0 0 14px 4px rgba(255,190,80,0.7)', animation: `${ani('feel-od-spear', 300, 1100, 'cubic-bezier(.5,0,.9,.5)')}, feel-od-spearstay 350ms ease-out 1400ms forwards` }} />
+        <span style={{ ...abs, opacity: 0, left: `${-1.4}${V}`, top: `calc(${EXP_Y}vh - ${3.4}${V})`, width: `${2.8}${V}`, height: `${6.8}${V}`, background: 'linear-gradient(180deg, #fff, #ffcf70 60%, #c04030)', clipPath: 'polygon(50% 100%, 0 30%, 40% 36%, 40% 0, 60% 0, 60% 36%, 100% 30%)', animation: aniLate('feel-od-spearstay', 700, 1400, 'ease-out') }} />
+        {/* ④赤橙の大きな爆発の輪(2重)と、金の光条と、火の粉 */}
+        <span style={{ ...abs, left: `${-36}${V}`, top: `calc(${EXP_Y}vh - ${36}${V})`, width: `${72}${V}`, height: `${72}${V}`, borderRadius: '50%', border: '5px solid rgba(255,190,110,0.95)', boxShadow: '0 0 36px 12px rgba(255,80,40,0.85), inset 0 0 50px 14px rgba(255,110,50,0.6)', animation: ani('feel-od-ring', 560, 1400) }} />
+        <span style={{ ...abs, left: `${-25}${V}`, top: `calc(${EXP_Y}vh - ${25}${V})`, width: `${50}${V}`, height: `${50}${V}`, borderRadius: '50%', border: '2px solid rgba(255,236,200,0.95)', boxShadow: '0 0 20px 5px rgba(255,120,60,0.8)', animation: ani('feel-od-ring', 520, 1470) }} />
+        <span style={{ ...abs, opacity: 0, left: `${-17}${V}`, top: `calc(${EXP_Y}vh - ${17}${V})`, width: `${34}${V}`, height: `${34}${V}`, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, rgba(255,226,160,0.9) 30%, rgba(255,110,50,0.5) 62%, rgba(255,80,40,0) 100%)', animation: aniLate('feel-od-flash', 420, 1400, 'ease-out') }} />
+        {RAYS.map((deg, n) => (
+          <span key={`ray${n}`} style={{ ...abs, left: 0, top: `calc(${EXP_Y}vh - 1.5px)`, width: `${40}${V}`, height: 3, transformOrigin: '0 50%', rotate: `${deg}deg`, background: 'linear-gradient(90deg, rgba(255,250,220,0.95), rgba(255,190,80,0.7) 40%, rgba(255,150,40,0))', animation: ani('feel-od-rayout', 560, 1500 + (n % 3) * 30) }} />
+        ))}
+        {BURST.map(([deg, dist, sz, d], n) => (
+          <span key={`bu${n}`} style={{ ...abs, left: `${-sz / 2}${V}`, top: `calc(${EXP_Y}vh - ${sz / 2}${V})`, width: `${sz}${V}`, height: `${sz}${V}`, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, #ffd27a 55%, rgba(255,150,40,0) 100%)', '--bx': `${Math.cos((deg * Math.PI) / 180) * dist}${V}`, '--by': `${Math.sin((deg * Math.PI) / 180) * dist * 0.8}${V}`, animation: ani('feel-od-burst', 700, d, 'cubic-bezier(.1,.6,.3,1)') }} />
+        ))}
+      </span>
     </span>
+  )
+  return (
+    <>
+      {createPortal(world, document.body)}
+      {/* カードの位置(消される相手)に出るもの: 赤い光の柱と金の球、着弾 */}
+      <span aria-hidden="true" data-testid="fx-odin-hit" style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 10, pointerEvents: 'none' }}>
+        <span style={{ ...abs, left: -22, bottom: 0, width: 44, height: '150vh', background: 'linear-gradient(0deg, rgba(255,240,200,0.98) 0%, rgba(255,120,60,0.9) 18%, rgba(220,40,40,0.7) 60%, rgba(220,40,40,0) 100%)', borderRadius: 22, boxShadow: '0 0 30px 10px rgba(255,70,50,0.55)', animation: `${ani('feel-od-beam', 520, 1880, 'cubic-bezier(.5,0,.9,.6)')}, feel-od-beam-out 300ms ease-out ${ODIN_HIT_MS}ms forwards` }} />
+        <span style={{ ...abs, left: -34, top: -34, width: 68, height: 68, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, #ffe39a 38%, rgba(255,170,60,0.85) 62%, rgba(255,120,40,0) 100%)', animation: ani('feel-od-orb', 560, 1840, 'ease-in') }} />
+        <span style={{ ...abs, opacity: 0, left: -90, top: -90, width: 180, height: 180, borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, rgba(255,235,180,0.9) 35%, rgba(255,150,60,0) 100%)', animation: aniLate('feel-od-flash', 380, ODIN_HIT_MS, 'ease-out') }} />
+        <span style={{ ...abs, opacity: 0, left: -150, top: -150, width: 300, height: 300, borderRadius: '50%', border: '3px solid rgba(255,214,140,0.95)', boxShadow: '0 0 22px 6px rgba(255,150,50,0.8)', animation: aniLate('feel-od-hitring', 520, ODIN_HIT_MS, 'ease-out') }} />
+      </span>
+    </>
   )
 }
 
