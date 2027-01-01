@@ -51,7 +51,7 @@ import { loadSettings } from './settings.js'
 import { TABLE, ROW_OTHER, rowOf, groupOfRow } from './battle/abilityOrder.js'
 import { applyStart } from './dpt.js'
 import { BattleStartFx } from './BattleIntro.jsx'
-import OdinVanish, { OdinCutin, ODIN_HIT_MS, ODIN_CUTIN_MS, ODIN_VANISH_MS } from './OdinFx.jsx'
+import OdinVanish, { OdinCutin, After, ODIN_HIT_MS, ODIN_CUTIN_MS } from './OdinFx.jsx'
 // 強化のエフェクトで、文字ではなくアイコンで見せるステータス
 const BUFF_ICON = new Set(['hp', 'atk', 'def', 'spd', 'mag', 'critRate', 'critDmg', 'dmgResist'])
 const SI = ({ k }) => <StatIcon stat={k} style={{ fontSize: '1em', verticalAlign: '-0.14em', margin: '0 2px 0 0' }} />
@@ -743,7 +743,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
         </span>
       )}
       {fx && fx.die === 'vanish' && fx.vfx === 'odin' && <OdinVanish key={`od-${tick}`} />}
-      {fx && fx.die === 'vanish' && (fx.vfx === 'odin' ? null : <VanishFx key={`van-${tick}`} ms={VANISH_BASE_MS * VANISH_SLOW} />)}
+      {fx && fx.die === 'vanish' && (fx.vfx === 'odin' ? <After key={`van-${tick}`} ms={ODIN_HIT_MS}><VanishFx ms={VANISH_BASE_MS * VANISH_SLOW} /></After> : <VanishFx key={`van-${tick}`} ms={VANISH_BASE_MS * VANISH_SLOW} />)}
       {unit.alive && iconKeysOf(unit).length > 0 && <KeywordIcons key={iconKeysOf(unit).join()} keys={iconKeysOf(unit)} big={big} flagTick={flagTick} />}
       {unit.alive && (unit.keywords || []).includes('guard') && (
         // 【守護】の盤面エフェクト: 縦長の盾(カードに収まる比率)の輪郭が、内側から現れて外側へ広がりながら消える。2枚が半周期ずらして繰り返す
@@ -2335,7 +2335,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
     if (!play || logOpen || intro || startFx) return // 戦闘実況を開いている間と、ステージ説明・戦闘開始の画面を出している間は、再生を止める
     if (play.i >= play.events.length) { setPlay(null); return }
     const grp = play.events.slice(play.i, groupEnd(play.events, play.i) + 1)
-    const full = Math.max(...grp.map((x) => (x.type === 'summon' && x.amulet ? AMULET_SUMMON_MS : FIXED_MS.has(x.type) ? (x.type === 'cutin' ? CUTIN_MS[x.name] || 1500 : x.type === 'vanish' && x.fx === 'odin' ? ODIN_VANISH_MS : EVENT_MS[x.type]) : (EVENT_MS[x.type] ?? 500) * mult)))
+    const full = Math.max(...grp.map((x) => (x.type === 'summon' && x.amulet ? AMULET_SUMMON_MS : FIXED_MS.has(x.type) ? (x.type === 'cutin' ? CUTIN_MS[x.name] || 1500 : x.type === 'vanish' && x.fx === 'odin' ? ODIN_HIT_MS + EVENT_MS.vanish : EVENT_MS[x.type]) : (EVENT_MS[x.type] ?? 500) * mult)))
     const light = overlapOn && grp.every((x) => LIGHT_FX.has(x.type)) // 軽い演出だけのまとまりは、全部が終わるのを待たず、4割ほど進んだら次へ(演出は、そのまま最後まで続く)
     // 能力(常時・攻撃時など)の表示のすぐあとに続く強化・ダメージは、動画のテンポに合わせて早めに次へ進む(旗の光 → 約0.42秒後に次の旗 / 約0.65秒後に次の周)
     const dmgOnly = grp.every((x) => x.type === 'damage') // ダメージだけのまとまり(破壊・消滅・必殺をふくむものは、全部の長さを見せる)

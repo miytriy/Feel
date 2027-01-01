@@ -5,7 +5,7 @@
 //  (2) OdinVanish … 選ばれた相手の消滅(そのカードの上。約0.9秒)
 //      濃い青の球に吸い込まれる + 金の光条 → 水色の輪がまわる + 金の尾が右へ流れる → 水色の粉が散る
 // 描くのは勾配と枠線だけ。動かすのは transform と opacity だけ(EFFECTS.md)。
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 export const ODIN_CUTIN_MS = 1950 // 登場演出の長さ(この間、次の出来事・対象の選択は待つ)
@@ -17,6 +17,9 @@ const ani = (name, ms, delay = 0, ease = 'ease-out') => `${name} ${ms}ms ${ease}
 const CSS = `
 @keyframes feel-od-dark { 0% { opacity: 0 } 14% { opacity: 1 } 72% { opacity: 1 } 100% { opacity: 0 } }
 @keyframes feel-od-smoke { 0% { transform: translate3d(var(--x0), 0, 0) scale(0.7); opacity: 0 } 20% { opacity: 0.9 } 70% { opacity: 0.8 } 100% { transform: translate3d(var(--x1), -3vh, 0) scale(1.25); opacity: 0 } }
+@keyframes feel-od-drop { 0% { transform: scaleY(0) } 100% { transform: scaleY(1) } }
+@keyframes feel-od-flick0 { 0% { opacity: 0 } 6% { opacity: 1 } 22% { opacity: 0 } 34% { opacity: 1 } 50% { opacity: 0 } 62% { opacity: 1 } 80% { opacity: 0.6 } 100% { opacity: 0 } }
+@keyframes feel-od-flick1 { 0% { opacity: 0 } 6% { opacity: 0 } 14% { opacity: 1 } 28% { opacity: 0 } 42% { opacity: 1 } 56% { opacity: 0 } 70% { opacity: 1 } 88% { opacity: 0.5 } 100% { opacity: 0 } }
 @keyframes feel-od-print { 0% { transform: scale(0.3); opacity: 0 } 22% { transform: scale(1); opacity: 1 } 100% { transform: scale(0.8); opacity: 0 } }
 @keyframes feel-od-lead { 0% { transform: translate3d(0, 0, 0) scale(0.35); opacity: 0 } 12% { opacity: 1 } 72% { transform: translate3d(var(--dx), var(--dy), 0) scale(1.15); opacity: 1 } 88% { transform: translate3d(var(--dx), var(--dy), 0) scale(1.45); opacity: 1 } 100% { transform: translate3d(var(--dx), var(--dy), 0) scale(1.8); opacity: 0 } }
 @keyframes feel-od-spark { 0% { transform: scale(0.2); opacity: 0 } 25% { transform: scale(1.3); opacity: 1 } 100% { transform: translate3d(var(--sx), 1.2vh, 0) scale(0.2); opacity: 0 } }
@@ -98,27 +101,61 @@ export function OdinCutin({ srcUid }) {
   )
 }
 
-// ---- 消滅(選ばれた相手のカードの上。カードの中心が原点) ----
-const V_RAYS = Array.from({ length: 14 }, (_, i) => i * (360 / 14) + (i % 2 ? 4 : 0))
-const V_DUST = Array.from({ length: 12 }, (_, i) => [Math.cos(i * 0.52 + 0.6) * (3 + (i % 4)), Math.sin(i * 0.52 + 0.6) * (2 + (i % 3)) - 1.5, 260 + (i % 5) * 50])
+// ---- 電気(選ばれた相手へ、画面の上から落ちる雷。カードの中心が原点) ----
+// そのあとは、全ユニット共通の消滅の演出(VanishFx)と音がそのまま続く(BattleScreen 側で ODIN_HIT_MS 後に流す)
+export function After({ ms, children }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setOn(true), ms); return () => clearTimeout(t) }, [ms])
+  return on ? children : null
+}
+function jagged(h, spread, steps, rnd) { // 上(-h)から原点までの、ぎざぎざの折れ線
+  const pts = [[0, -h]]
+  for (let i = 1; i < steps; i++) { const k = i / steps; pts.push([(rnd() - 0.5) * spread * (1 - k * 0.5), -h + h * k]) }
+  pts.push([0, 0]); return pts
+}
+const pathOf = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('')
+const SPARKS = Array.from({ length: 16 }, (_, i) => [Math.cos(i * 0.4) * (3 + (i % 5) * 1.2), -Math.abs(Math.sin(i * 0.4)) * (2 + (i % 4)) - 0.5, (i % 4) * 25])
 export default function OdinVanish() {
   const ok = useStyle()
+  const [geo, setGeo] = useState(null)
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const r = ref.current && ref.current.getBoundingClientRect()
+    const h = Math.max(200, (r ? r.top : innerHeight / 2) + 10)
+    const rnd = () => Math.random()
+    const bolts = [0, 1].map(() => {
+      const main = jagged(h, 70, 16, rnd)
+      const br = []
+      for (let i = 0; i < 5; i++) { const k = 3 + Math.floor(rnd() * 11); const [x, y] = main[k]; const dir = rnd() < 0.5 ? -1 : 1; br.push(pathOf([[x, y], [x + dir * 25 * (0.5 + rnd()), y + 30 + rnd() * 30], [x + dir * 55 * (0.5 + rnd()), y + 60 + rnd() * 50]])) }
+      return { main: pathOf(main), br }
+    })
+    setGeo({ h, bolts, x: r ? r.left : innerWidth / 2, y: r ? r.top : innerHeight / 2 })
+  }, [])
   if (!ok) return null
   const vw = (n) => `${n}vw`
   return (
-    <span aria-hidden="true" data-testid="fx-odin" style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 10, pointerEvents: 'none' }}>
-      {/* 電気(赤い光の柱): 画面の上から、選ばれた相手へ落ちる */}
-      <span style={{ ...abs, left: vw(-1.1), bottom: 0, width: vw(2.2), height: '100vh', transformOrigin: '50% 100%', background: 'linear-gradient(180deg, rgba(255,80,110,0), rgba(255,70,90,0.9) 35%, #fff)', boxShadow: `0 0 ${vw(2)} ${vw(0.5)} rgba(255,60,90,0.6)`, animation: `${ani('feel-od-bolt', 200, 0, 'ease-in')}, feel-od-fade 200ms linear 260ms forwards` }} />
-      <span style={{ ...abs, left: vw(-3), top: vw(-3), width: vw(6), height: vw(6), borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, #ffe9b0 25%, #ff9b40 55%, rgba(230,60,30,0) 100%)', animation: ani('feel-od-orb', 300, 120) }} />
-      <span style={{ ...abs, left: vw(-3.4), top: vw(-3.4), width: vw(6.8), height: vw(6.8), borderRadius: '50%', background: 'radial-gradient(circle, #f2f0ff 0%, #8e80ff 20%, #3a24a0 48%, rgba(24,12,70,0.92) 72%, rgba(20,10,60,0) 100%)', boxShadow: `0 0 ${vw(2)} ${vw(0.4)} rgba(110,90,255,0.7)`, animation: ani('feel-od-v-core', 620, 400) }} />
-      {V_RAYS.map((deg, n) => (
-        <span key={`vr${n}`} style={{ ...abs, left: 0, top: vw(-0.13), width: vw(7), height: vw(0.26), transformOrigin: '0 50%', rotate: `${deg}deg`, background: 'linear-gradient(90deg, #fff, rgba(255,204,100,0.9) 40%, rgba(255,150,40,0))', animation: ani('feel-od-v-ray', 380, 440 + (n % 3) * 25) }} />
-      ))}
-      <span style={{ ...abs, left: vw(-3.6), top: vw(-3.6), width: vw(7.2), height: vw(7.2), borderRadius: '50%', border: `${vw(0.3)} solid rgba(255,214,140,0.95)`, boxShadow: '0 0 1.4vw 0.3vw rgba(255,170,60,0.8)', animation: ani('feel-od-v-ring', 440, 440) }} />
-      <span style={{ ...abs, left: vw(-4), top: vw(-4), width: vw(8), height: vw(8), borderRadius: '50%', border: `${vw(0.35)} solid rgba(130,226,255,0.95)`, borderTopColor: 'rgba(130,226,255,0.15)', borderLeftColor: 'rgba(130,226,255,0.55)', boxShadow: '0 0 1.2vw 0.3vw rgba(90,200,255,0.75)', animation: ani('feel-od-v-ring', 480, 600) }} />
-      <span style={{ ...abs, left: vw(-1), top: vw(-0.9), width: vw(9), height: vw(1.8), borderRadius: '50%', background: 'linear-gradient(90deg, rgba(255,230,160,0), rgba(255,214,120,0.85) 40%, rgba(255,250,220,0.9) 55%, rgba(255,200,90,0))', animation: ani('feel-od-v-tail', 520, 600) }} />
-      {V_DUST.map(([px, py, d], n) => (
-        <span key={`vd${n}`} style={{ ...abs, left: vw(-0.3), top: vw(-0.3), width: vw(0.6), height: vw(0.6), borderRadius: '50%', background: 'radial-gradient(circle, #fff, rgba(130,226,255,0.9) 55%, rgba(90,200,255,0))', '--px': vw(px), '--py': vw(py), animation: ani('feel-od-v-dust', 520, d + 400) }} />
+    <span ref={ref} aria-hidden="true" data-testid="fx-odin" style={{ position: 'absolute', left: '50%', top: '50%', width: 0, height: 0, zIndex: 10, pointerEvents: 'none' }}>
+      {geo && createPortal(
+        <div style={{ position: 'fixed', inset: 0, zIndex: 900, pointerEvents: 'none', overflow: 'hidden' }}>
+          {geo.bolts.map((g, n) => (
+            <svg key={n} width="200" height={geo.h + 20} viewBox={`-100 ${-geo.h} 200 ${geo.h + 20}`} style={{ ...abs, left: geo.x - 100, top: geo.y - geo.h, overflow: 'visible', transformOrigin: '50% 0%', animation: `feel-od-drop 90ms linear both, feel-od-flick${n} ${ODIN_HIT_MS}ms linear both` }}>
+              <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path d={g.main} stroke="rgba(255,50,90,0.55)" strokeWidth="26" />
+                <path d={g.main} stroke="rgba(255,120,90,0.85)" strokeWidth="11" />
+                {g.br.map((d, i) => <path key={i} d={d} stroke="rgba(255,140,110,0.9)" strokeWidth="5" />)}
+                <path d={g.main} stroke="#fff" strokeWidth="4.5" />
+                {g.br.map((d, i) => <path key={`c${i}`} d={d} stroke="#fff" strokeWidth="1.8" />)}
+              </g>
+            </svg>
+          ))}
+        </div>,
+        document.body,
+      )}
+      {/* 着弾: 白い閃光・輪・火花 */}
+      <span style={{ ...abs, left: vw(-5), top: vw(-5), width: vw(10), height: vw(10), borderRadius: '50%', background: 'radial-gradient(circle, #fff 0%, #ffe9b0 22%, rgba(255,110,70,0.8) 50%, rgba(230,40,30,0) 100%)', animation: ani('feel-od-orb', 280, 60) }} />
+      <span style={{ ...abs, left: vw(-4), top: vw(-4), width: vw(8), height: vw(8), borderRadius: '50%', border: `${vw(0.35)} solid rgba(255,190,150,0.95)`, boxShadow: '0 0 1.4vw 0.3vw rgba(255,80,70,0.8)', animation: ani('feel-od-v-ring', 360, 80) }} />
+      {SPARKS.map(([px, py, d], n) => (
+        <span key={`sp${n}`} style={{ ...abs, left: vw(-0.3), top: vw(-0.3), width: vw(0.6), height: vw(0.6), borderRadius: '50%', background: 'radial-gradient(circle, #fff, rgba(255,180,90,0.9) 55%, rgba(255,90,40,0))', '--px': vw(px), '--py': vw(py), animation: ani('feel-od-v-dust', 330, 70 + d) }} />
       ))}
     </span>
   )

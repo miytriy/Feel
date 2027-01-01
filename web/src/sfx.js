@@ -556,7 +556,7 @@ export function sfxForEvents(grp) {
       case 'finisher': once('finisherCharge'); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす
       case 'destroy': e.evid ? once('evidenceBreak', 0.1) : once('destroy', dmg.length ? 0.08 : 0); break // 【証拠】アミュレットの破壊は、動画(12/19 222628_1)の専用の音。映像より少しおくれて衝撃が来る
       case 'cutin': if (e.name === 'odin') once('odin'); break // 登場演出の始まりで、動画の録音(odin.mp3)を流す
-      case 'vanish': once('vanish'); break
+      case 'vanish': once('vanish', e.fx === 'odin' ? 0.42 : 0); break // オーディン: 雷のあと(ODIN_HIT_MS)に、ふつうの消滅の音
       case 'countdown': once('countdown'); break
       case 'swap': once('swap'); break
       case 'merge': if (e.kind === 'evidence') once('evidence', 0.56); else once('merge'); break // 証拠: 古いものの消滅(vanishの音)と同時に始まり、約0.56秒で数が増える閃光(動画の1.0秒)。玉が飛ぶ演出がないので「集まる」音は鳴らさない
