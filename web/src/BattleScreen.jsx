@@ -103,6 +103,11 @@ export function buildTimeline(state, count = 12) {
   const toNext = state.round * 100 - state.totalAV
   for (let k = 0; k < count; k++) { const time = toNext + 100 * k; if (k === 0 || time <= last) items.push({ time, round: state.round + 1 + k }) }
   items.sort((a, b) => a.time - b.time || (a.round ? 1 : 0) - (b.round ? 1 : 0) || (b.tie ?? -1) - (a.tie ?? -1) || (b.rate ?? 0) - (a.rate ?? 0)) // 行動値も基礎速度も同じなら、行動レートが高いほうが先(エンジンと同じ)
+  // いま行動しているユニットは、必ず先頭(並べ替えで、同じ行動値の別のユニットや区切りが前に来て、左から2番目以降になるのを防ぐ)
+  if (state.active) {
+    const ai = items.findIndex((it) => it.unit && it.unit.uid === state.active && !!it.accel === (state.activeKind === 'accel'))
+    if (ai > 0) items.unshift(items.splice(ai, 1)[0])
+  }
   return items.slice(0, count)
 }
 
