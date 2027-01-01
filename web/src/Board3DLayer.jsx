@@ -43,7 +43,7 @@ function Board3DInner({ counts }) {
   useEffect(() => {
     const cv = cvRef.current; const host = cv && cv.parentElement
     if (!host || new URLSearchParams(location.search).has('flat')) return
-    let dead = false; let ro = null; let offCards = null; let offSet = null
+    let dead = false; let ro = null; let offCards = null; let offSet = null; let raf = 0
     const rows = () => [0, 1, 2, 3].map((i) => host.querySelector(`[data-row3d="${i}"]`))
     const apply = () => {
       const b = st.current.b; const els = rows(); if (!b || els.some((e) => !e)) return
@@ -116,12 +116,18 @@ function Board3DInner({ counts }) {
         if (!new URLSearchParams(location.search).has('nocards')) { st.current.cards = true; setCards3D(true); let q = 0; offCards = onCardsChange(() => { if (!q) q = requestAnimationFrame(() => { q = 0; apply() }) }) } // カードを3Dの板で描く(?nocards で、今までのカードに戻せる)
         apply()
         ro = new ResizeObserver(() => apply()); ro.observe(host); rows().forEach((e) => e && ro.observe(e))
+        // 根本対策: 盤面の位置が、サイズの変化(ResizeObserver)では検知できない理由(上の要素の出入り・フォントの読み込み・ステージ説明の消え方・スクロール・アニメーション終了など)でずれても、
+        // 毎フレーム「変換に影響されない位置(offset と host の位置)」を見て、変わったらすぐ合わせ直す。初回の対戦でずれたまま残るのを防ぐ
+        const sig = () => { const hr = host.getBoundingClientRect(); const es = rows(); let t = `${Math.round(hr.left * 2)},${Math.round(hr.top * 2)},${Math.round(hr.width * 2)},${Math.round(hr.height * 2)},${innerWidth},${innerHeight}`; for (const e of es) { if (!e) return null; const g = e.querySelector('[data-row-grid]'); t += `|${e.offsetLeft},${e.offsetTop},${e.offsetWidth},${e.offsetHeight},${g ? g.offsetWidth : 0},${g ? g.offsetHeight : 0}` } return t }
+        let lastSig = sig()
+        const watch = () => { if (dead) return; const n = sig(); if (n && n !== lastSig) { lastSig = n; apply() } raf = requestAnimationFrame(watch) }
+        raf = requestAnimationFrame(watch)
         window.addEventListener('resize', apply); window.addEventListener('scroll', apply, true)
         cv.style.opacity = '1'
       } catch (e) { /* WebGLが使えなければ、今までの平らな盤面のまま */ }
     })()
     return () => {
-      dead = true; window.__b3dFx = null; if (offCards) offCards(); if (offSet) offSet(); if (st.current.cards) { st.current.cards = false; setCards3D(false) }; if (ro) ro.disconnect(); window.removeEventListener('resize', apply); window.removeEventListener('scroll', apply, true)
+      dead = true; if (raf) cancelAnimationFrame(raf); window.__b3dFx = null; if (offCards) offCards(); if (offSet) offSet(); if (st.current.cards) { st.current.cards = false; setCards3D(false) }; if (ro) ro.disconnect(); window.removeEventListener('resize', apply); window.removeEventListener('scroll', apply, true)
       rows().forEach((e) => { if (e) { e.style.transform = ''; e.style.zIndex = ''; e.style.position = '' } })
       if (st.current.b) { st.current.b.dispose(); st.current.b = null }
     }
