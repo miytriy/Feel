@@ -545,8 +545,10 @@ function makeSpatial(pos, t) {
 }
 // 画面の中の位置(px)を、聞き手からの位置(m)にする。画面の上(相手側)ほど奥、左右は画面のとおり
 export function screenToWorld(cx, cy, W = window.innerWidth, H = window.innerHeight) {
+  // 聞き手は盤面の手前中央。画面の左右 = 左右(端で約±72°)、上(相手側)ほど遠く・高く、下(自分側)ほど近く・低く
   const nx = Math.max(-1, Math.min(1, (cx / W - 0.5) * 2)), ny = Math.max(0, Math.min(1, cy / H))
-  return { x: nx * 3.4, y: 0.2, z: -(1 + (1 - ny) * 4.2) }
+  const az = nx * 72 * Math.PI / 180, el = (0.5 - ny) * 34 * Math.PI / 180, r = 1.3 + (1 - ny) * 5.2
+  return { x: r * Math.sin(az) * Math.cos(el), y: r * Math.sin(el), z: -r * Math.cos(az) * Math.cos(el) }
 }
 export function sfx(name, delay = 0, arg, pos) {
   const c = config()
