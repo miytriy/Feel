@@ -79,10 +79,10 @@ let bad = 0
 for (const name of ['summon2', 'aoe_on_summons', 'odin']) bad += await run(name, `s=${name}`)
 // 全キャラ: 3体ずつのチームで、ダミー3体と戦う
 // D. 位置: 3Dのカードの画面での位置が、DOM のカード(演出が付く土台)の中心から、カードの大きさの半分以上ずれていないか(演出が3Dのカードからずれる不具合の検査)
-async function align() {
+async function align(mode = 'left') {
   const br = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
   const p = await br.newPage({ viewport: { width: 1366, height: 650 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.addInitScript(() => localStorage.setItem('feel.unlock.v1', '962255388d5b3db96433bbda6758179ad5e89a5f88e86b12c53d031c1d9fd736'))
+  await p.addInitScript((m) => { localStorage.setItem('feel.unlock.v1', '962255388d5b3db96433bbda6758179ad5e89a5f88e86b12c53d031c1d9fd736'); localStorage.setItem('feel.settings.v1', JSON.stringify({ boardAlign: m })) }, mode)
   await p.goto(`http://localhost:${port}/?s=team&ids=dragon_4_01,witch_2_02,royal_2_01&fxcheck=1`); await p.waitForTimeout(1500)
   const start = p.getByRole('button', { name: '対戦開始' }); if (await start.count()) await start.first().click()
   await p.waitForTimeout(4000)
@@ -91,10 +91,36 @@ async function align() {
   await br.close()
   if (!r) { console.log('[位置] 3D盤面が見つからない(スキップ)'); return 0 }
   const ng = r.filter((x) => Math.abs(x.dx) > x.lim || Math.abs(x.dy) > x.lim)
-  console.log(`[位置] 3Dカード ${r.length}枚 → ${ng.length || errs.length ? 'NG' : 'OK'}`)
+  console.log(`[位置 ${mode}] 3Dカード ${r.length}枚 → ${ng.length || errs.length ? 'NG' : 'OK'}`)
   for (const x of ng.slice(0, 6)) console.log(`    ${x.uid}: ずれ (${x.dx}, ${x.dy}) / 許容 ${x.lim}`)
   return ng.length || errs.length ? 1 : 0
 }
+// G. 揃え設定: 左/中央/右で、ユニットが5枠のなかで正しく寄るか(平らな盤面で、段ごとの寄りを測る。向かって左=自分の段は左、相手の段は右)
+async function alignRows(mode, ids) {
+  const br = await chromium.launch()
+  const p = await br.newPage({ viewport: { width: 1366, height: 650 } }); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
+  await p.addInitScript((m) => { localStorage.setItem('feel.unlock.v1', '962255388d5b3db96433bbda6758179ad5e89a5f88e86b12c53d031c1d9fd736'); localStorage.setItem('feel.settings.v1', JSON.stringify({ boardAlign: m })) }, mode)
+  await p.goto(`http://localhost:${port}/?s=team&ids=${ids}&flat=1`); await p.waitForTimeout(1500)
+  const start = p.getByRole('button', { name: '対戦開始' }); if (await start.count()) await start.first().click()
+  await p.waitForTimeout(3000)
+  const rows = await p.evaluate(() => [0, 1, 2, 3].map((i) => { const r = document.querySelector(`[data-row3d="${i}"]`); const g = r && r.querySelector('[data-row-grid]'); if (!g) return null; const gr = g.getBoundingClientRect(); const cs = [...g.querySelectorAll('[data-uid]')].map((c) => c.getBoundingClientRect()); if (!cs.length) return { i, n: 0 }; const L = Math.min(...cs.map((c) => c.left)), R = Math.max(...cs.map((c) => c.right)); const st = getComputedStyle(g); const cols = st.gridTemplateColumns.split(' ').map(parseFloat).filter((x) => x > 0); const span = cols.reduce((a, b) => a + b, 0) + (parseFloat(st.columnGap) || 0) * Math.max(0, cols.length - 1); return { i, n: cs.length, gL: gr.left, gR: gr.left + span, L, R, cell: cs[0].width } }))
+  await br.close()
+  const bad = []
+  for (const r of rows) {
+    if (!r || !r.n) continue
+    const tol = 3
+    const me = r.i >= 2 // 自分の段(下の2段)。相手の段は、左右が逆
+    const want = mode === 'center' ? 'center' : (mode === 'left') === me ? 'left' : 'right'
+    const okL = Math.abs(r.L - r.gL) < tol, okR = Math.abs(r.R - r.gR) < tol * 2 + (r.gR - r.gL) * 0.02
+    const okC = Math.abs((r.L + r.R) / 2 - (r.gL + r.gR) / 2) < tol + 1
+    const okR2 = Math.abs(r.R - r.gR) < tol + 1
+    const ok = want === 'left' ? okL : want === 'right' ? okR2 : okC
+    if (!ok) bad.push(`段${r.i}(${r.n}体, 期待:${want}) L=${Math.round(r.L - r.gL)} R=${Math.round(r.gR - r.R)}`)
+  }
+  console.log(`[揃え ${mode}] ${bad.length || errs.length ? 'NG' : 'OK'} ${bad.join(' / ')}`)
+  return bad.length || errs.length ? 1 : 0
+}
+for (const m of ['left', 'center', 'right']) bad += await alignRows(m, 'dragon_4_01,witch_2_02,royal_2_01')
 // E. 開幕: 対戦の始まりの演出(BATTLE START)が、1回の対戦で1回だけ出て、時間が来たら消えているか
 async function startFx() {
   const br = await chromium.launch()
@@ -134,6 +160,8 @@ async function cutinFx() {
 }
 bad += await cutinFx()
 bad += await align()
+bad += await align('center')
+bad += await align('right')
 const probe = await b.newPage(); await probe.goto(`http://localhost:${port}/?s=summon2`); await probe.waitForTimeout(800)
 const ids = await probe.evaluate(() => window.__feelIds); await probe.close()
 const teams = []; for (let i = 0; i < ids.length; i += 3) teams.push(ids.slice(i, i + 3))

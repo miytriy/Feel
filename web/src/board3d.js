@@ -353,15 +353,19 @@ export async function createBoard3D(canvas) {
       if (e.op !== o) { e.op = o; e.obj.userData.setOpacity && e.obj.userData.setOpacity(o) }
     }
     // 消えた(透明になった)カードの足もとの影・3Dモデルは、残さない(3Dのカードがあるときは、影も実際に見えているカードの下だけ)
-    let anyCard = false; const lit = new Set()
+    let anyCard = false; const lit = []
     for (const e of cardMeshes.values()) {
       if (!e.obj) continue
       anyCard = true
       const vis = (e.op ?? 1) > 0.02
       if (e.obj.visible !== vis) e.obj.visible = vis
-      if (vis && e.row >= 0 && e.col != null) lit.add(e.row * 100 + e.col)
+      if (vis && e.row >= 0 && e.col != null) lit.push([e.row, e.col])
     }
-    if (anyCard) shadows.forEach((row, i) => row.forEach((m, j) => { const v = lit.has(i * 100 + j); if (m.visible !== v) m.visible = v }))
+    if (anyCard) { // 影は、見えているカードの足もとに1つずつ(揃え設定で、枠の途中(0.5枠)にも立つ)
+      const used = [0, 0, 0, 0]
+      shadows.forEach((row) => row.forEach((m) => { m.visible = false }))
+      for (const [r, col] of lit) { const m = shadows[r] && shadows[r][used[r]++]; if (m) { m.position.x = (col - (COLS - 1) / 2) * pitchX; m.visible = true } }
+    }
     fxs.update(now)
     renderer.render(scene, camera)
   }

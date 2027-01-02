@@ -1416,12 +1416,15 @@ function RailButton({ label, testid, onClick, children }) {
 const LogGlyph = () => <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h14a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 4v2h8V7zm0 4v2h8v-2zm0 4v2h5v-2z" fillRule="evenodd" /></svg>
 
 const CARD_MAXW = 'clamp(100px, calc((100vh - 220px) / 4.8), 200px)' // パソコン表示の枠つきカードの最大幅(高さ4段が画面に収まる大きさ)
-function Row({ title, color, children, big = false, extra = null, tight = false }) {
-  const packed = useUnitLook() === 'art' // イラストの枠のカードは、すき間なく詰めて、そのぶん大きく出す(フォロワーとアミュレットは同じ高さ)
+// align: 画面で見て左・中央・右(相手側の段は呼び出しが逆にして渡す)。n: 並んでいるユニットの数。5枠の幅のなかで、数に応じて寄せる(中央は 2体=中央線が境目、3体=真ん中が中央。0.5枠ぶんずらすことがある)
+function Row({ title, color, children, big = false, extra = null, tight = false, align = 'left', n = 0 }) {
+  const packed = useUnitLook() === 'art'
+  const gapPx = packed ? (big ? 2 : 0) : big ? 10 : 4
+  const shift = n > 0 && n < 5 ? (align === 'right' ? 5 - n : align === 'center' ? (5 - n) / 2 : 0) : 0 // 枠の数(0.5きざみ) // イラストの枠のカードは、すき間なく詰めて、そのぶん大きく出す(フォロワーとアミュレットは同じ高さ)
   return (
     <div style={{ marginTop: big ? 0 : tight ? 4 : 10 }}>
       {(title || extra) && <div style={{ fontSize: big ? 13 : 11, color, fontWeight: 700, marginBottom: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>{title}{extra}</div>}
-      {packed ? <div style={{ containerType: 'inline-size' }}><div data-row-grid="packed" style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div></div> : <div data-row-grid="flat" style={{ display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div>}
+      {packed ? <div style={{ containerType: 'inline-size' }}><div data-row-grid="packed" data-shift={shift || undefined} className={shift ? 'feel-row-shift' : undefined} style={{ '--shift': shift, '--rgap': `${gapPx}px`, display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div></div> : <div data-row-grid="flat" data-shift={shift || undefined} className={shift ? 'feel-row-shift' : undefined} style={{ '--shift': shift, '--rgap': `${gapPx}px`, display: 'grid', ...(packed ? { minHeight: big ? `calc(${CARD_MAXW} * 1.19)` : 'calc(23.8cqw + 5px)', '--ph': 'auto', '--phm': '0px' } : null), gridTemplateColumns: packed && big ? `repeat(5, minmax(0, ${CARD_MAXW}))` : 'repeat(5, minmax(0, 1fr))', justifyContent: 'start', gap: packed ? (big ? 2 : 0) : big ? 10 : 4 }}>{children}</div>}
     </div>
   )
 }
@@ -2171,6 +2174,10 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const pressBtn = (testid) => { const b = document.querySelector(`[data-testid="${testid}"]`); if (!b || b.disabled) return false; b.click(); return true }
   // 操作パネルで盤面が隠れるときは、フィールドのユニット(カード)だけを小さくして、画面内に収める(スマホ・小さいPC。設定でオン・オフ。小さくするのは、最大で約半分まで)
   // 盤面ぜんたいを拡大縮小するのではなく、カードの大きさ(--fit)を変えるので、見出しや文字はそのまま。カードが小さくなったぶん、盤面の高さが縮む
+  const [boardAlign, setBoardAlign] = useState(() => loadSettings().boardAlign) // 盤面のユニットの揃え(設定で変えると、すぐ反映)
+  useEffect(() => { const f = () => setBoardAlign(loadSettings().boardAlign); window.addEventListener('feel-settings', f); window.addEventListener('storage', f); return () => { window.removeEventListener('feel-settings', f); window.removeEventListener('storage', f) } }, [])
+  const alignMe = boardAlign // 向かって(画面で見て)の揃え。相手の段は左右が逆(中央はそのまま)
+  const alignOpp = boardAlign === 'left' ? 'right' : boardAlign === 'right' ? 'left' : 'center'
   const fitOn = useRef(loadSettings().fitField !== false).current
   const overlapOn = useRef(loadSettings().overlap !== false).current
   MIX_LIGHT = overlapOn // 軽い演出は、終わるのを待たずに次を流す(試験)
@@ -2890,10 +2897,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const roleFor = (uid) => (attackerIds.has(uid) ? 'attacker' : targetIds.get(uid) || null)
   const hlFor = (uid) => !!ev && ev.type === 'attack' && (ev.src === uid || ev.target === uid)
   const levelInfo = CPU_LEVELS.find((l) => l.level === level)
-  const enemies = view.units.filter((u) => u.team !== ME && u.field === 'main')
-  const players = view.units.filter((u) => u.team === ME && u.field === 'main')
-  // 破壊・消滅する召喚物は、その演出が終わるまで盤面に残す(演出の前に消えないように)
+  // 破壊・消滅するユニットは、その演出が終わるまで盤面に残す(演出の前に消えないように)
   const dyingUids = new Set(play ? play.events.slice(gStart).filter((x) => x.type === 'destroy' || x.type === 'vanish').map((x) => x.target) : [])
+  // 倒れたフォロワーは、演出のあと盤面から外す(揃え設定で、残ったユニットを数に応じて寄せるため。穴は空けない)
+  const enemies = view.units.filter((u) => u.team !== ME && u.field === 'main' && (u.alive || dyingUids.has(u.uid)))
+  const players = view.units.filter((u) => u.team === ME && u.field === 'main' && (u.alive || dyingUids.has(u.uid)))
   const shown = (u) => u.field === 'summon' && (u.alive || dyingUids.has(u.uid))
   const enemySummons = view.units.filter((u) => u.team !== ME && shown(u))
   const playerSummons = view.units.filter((u) => u.team === ME && shown(u))
@@ -3326,10 +3334,10 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
               <div style={{ gridColumn: 1, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'end' }}><RailButton label="バトルログ" testid="rail-log" onClick={() => setLogOpen(true)}><LogGlyph /></RailButton></div>
               <div style={{ gridColumn: 1, gridRow: 4, position: 'relative' }}><div style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}><SideInfo state={view} team={ME} flagFx={flagFx} onPick={pickCrest} /></div></div>{/* 自分の側: 下の端を、自分のキャラの段の下に合わせる(丸とドクロ枠の高さで、段を押し広げない=画面の下に切れない) */}
               {/* 中: 相手 → 相手の召喚物 → 自分の召喚物 → 自分 */}
-              <div data-row3d="0" style={{ gridColumn: 2, gridRow: 1 }}><Row big color={C.enemy}>{enemies.map(card)}</Row></div>
-              <div data-row3d="1" style={{ gridColumn: 2, gridRow: 2 }}><Row big color={C.enemy}>{summonCards(enemySummons)}</Row></div>
-              <div data-row3d="2" style={{ gridColumn: 2, gridRow: 3, marginTop: 4 }}><Row big color={C.player}>{summonCards(playerSummons)}</Row></div>
-              <div data-row3d="3" style={{ gridColumn: 2, gridRow: 4 }}><Row big color={C.player}>{players.map(card)}</Row></div>
+              <div data-row3d="0" style={{ gridColumn: 2, gridRow: 1 }}><Row big color={C.enemy} align={alignOpp} n={enemies.length}>{enemies.map(card)}</Row></div>
+              <div data-row3d="1" style={{ gridColumn: 2, gridRow: 2 }}><Row big color={C.enemy} align={alignOpp} n={enemySummons.length}>{summonCards(enemySummons)}</Row></div>
+              <div data-row3d="2" style={{ gridColumn: 2, gridRow: 3, marginTop: 4 }}><Row big color={C.player} align={alignMe} n={playerSummons.length}>{summonCards(playerSummons)}</Row></div>
+              <div data-row3d="3" style={{ gridColumn: 2, gridRow: 4 }}><Row big color={C.player} align={alignMe} n={players.length}>{players.map(card)}</Row></div>
               {/* 右: 相手のクレスト・クラス能力・情報(右上) / MP */}
               <div style={{ gridColumn: 3, gridRow: 1, alignSelf: 'start' }}><SideInfo state={view} team={OPP()} flagFx={flagFx} onPick={pickCrest} /></div>
               <div style={{ gridColumn: 3, gridRow: '2 / 4', alignSelf: 'center', justifySelf: 'start', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
@@ -3370,11 +3378,11 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
 
       <div style={{ flex: 'none', overflowX: 'clip' }}>{/* 端のユニットの演出が、画面の横幅をはみ出して、スマホで盤面がずれる(ページが広がる)のを防ぐ。縦は、はみ出してよい */}
         <div ref={boardRef} className="fit-board">
-      <Row extra={<><TeamStatus state={view} team={OPP()} inline flagFx={flagFx} onPick={pickCrest} /><SupportCard state={view} team={OPP()} /></>} title="相手" color={C.enemy}>{enemies.map(card)}</Row>
-      <Row tight title="相手の召喚物" color={C.enemy}>{summonCards(enemySummons)}</Row>
+      <Row extra={<><TeamStatus state={view} team={OPP()} inline flagFx={flagFx} onPick={pickCrest} /><SupportCard state={view} team={OPP()} /></>} title="相手" color={C.enemy} align={alignOpp} n={enemies.length}>{enemies.map(card)}</Row>
+      <Row tight title="相手の召喚物" color={C.enemy} align={alignOpp} n={enemySummons.length}>{summonCards(enemySummons)}</Row>
 
-      <Row tight title="自分の召喚物" color={C.player}>{summonCards(playerSummons)}</Row>
-      <Row extra={<><TeamStatus state={view} team={ME} inline flagFx={flagFx} onPick={pickCrest} /><ExtraMpButton state={view} team={ME} onExtra={playerTurn && !view.pending ? () => act({ type: legal.some((a) => a.type === 'cancelExtraMp') ? 'cancelExtraMp' : 'extraMp' }) : null} canExtra={legal.some((a) => a.type === 'extraMp' || a.type === 'cancelExtraMp')} canceling={legal.some((a) => a.type === 'cancelExtraMp')} /><SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} /></>} title="自分" color={C.player}>{players.map(card)}</Row>
+      <Row tight title="自分の召喚物" color={C.player} align={alignMe} n={playerSummons.length}>{summonCards(playerSummons)}</Row>
+      <Row extra={<><TeamStatus state={view} team={ME} inline flagFx={flagFx} onPick={pickCrest} /><ExtraMpButton state={view} team={ME} onExtra={playerTurn && !view.pending ? () => act({ type: legal.some((a) => a.type === 'cancelExtraMp') ? 'cancelExtraMp' : 'extraMp' }) : null} canExtra={legal.some((a) => a.type === 'extraMp' || a.type === 'cancelExtraMp')} canceling={legal.some((a) => a.type === 'cancelExtraMp')} /><SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} /></>} title="自分" color={C.player} align={alignMe} n={players.length}>{players.map(card)}</Row>
       {spellsBlock && <div aria-hidden="false" style={{ height: SPELL_PEEK + 8 }} />}{/* 画面の下に固定する札のぶんの余白 */}
       {artifactBlock && <div style={{ marginTop: 8 }}>{artifactBlock}</div>}
         </div>

@@ -95,7 +95,7 @@ function Board3DInner({ counts }) {
       })
       if (cardsOn) {
         const list = []
-        els.forEach((e, i) => e.querySelectorAll('[data-uid]').forEach((c, j) => list.push({ uid: c.getAttribute('data-uid'), row: i, col: j, el: c })))
+        els.forEach((e, i) => { const g = e.querySelector('[data-row-grid]'); const sh = g ? parseFloat(g.getAttribute('data-shift')) || 0 : 0; e.querySelectorAll('[data-uid]').forEach((c, j) => list.push({ uid: c.getAttribute('data-uid'), row: i, col: j + sh, el: c })) }) // col は 0.5きざみ(揃え設定で寄せた分を足す)
         b.syncCards(list)
       }
     }
