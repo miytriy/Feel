@@ -536,7 +536,8 @@ function makeSpatial(pos, t) {
   setP(p0, t)
   lp.frequency.setValueAtTime(Math.max(14000, 21000 - dist(p0) * 800), t)
   if (pos.from) {
-    const t1 = t + (pos.travel || 0.25)
+    const t0 = t + (pos.lead || 0), t1 = t0 + (pos.travel || 0.25) // lead: 動き出すまで、出発点にとどまる秒数
+    if (t0 > t) { setP(p0, t0); lp.frequency.setValueAtTime(Math.max(14000, 21000 - dist(p0) * 800), t0) }
     pn.positionX.linearRampToValueAtTime(pos.x, t1); pn.positionY.linearRampToValueAtTime(pos.y, t1); pn.positionZ.linearRampToValueAtTime(pos.z, t1)
     lp.frequency.linearRampToValueAtTime(Math.max(14000, 21000 - dist(pos) * 800), t1)
   }
@@ -610,7 +611,10 @@ export function sfxForEvents(grp) {
       case 'act': once('act', 0, undefined, posOfEv(e)); break
       case 'finisher': once('finisherCharge', 0, undefined, posOfUid(e.src) || posOfEv(e)); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす
       case 'destroy': e.evid ? once('evidenceBreak', 0.1, undefined, posOfEv(e)) : once('destroy', dmg.length ? 0.08 : 0, undefined, posOfEv(e)); break // 【証拠】アミュレットの破壊は、動画(12/19 222628_1)の専用の音。映像より少しおくれて衝撃が来る
-      case 'cutin': if (e.name === 'odin') once('odin'); break // 登場演出の始まりで、動画の録音(odin.mp3)を流す
+      case 'cutin': if (e.name === 'odin') { // 蹄の音は、画面の左下から右上へ駆けていく(映像の0.3〜1.25秒)。その間、音の位置も左下→右上へ動かす
+        const W = window.innerWidth, H = window.innerHeight
+        once('odin', 0, undefined, { ...screenToWorld(W * 0.95, H * 0.08), from: screenToWorld(W * 0.05, H * 0.95), lead: 0.3, travel: 0.95 })
+      } break // 登場演出の始まりで、動画の録音(odin.mp3)を流す
       case 'vanish': once('vanish', e.fx === 'odin' ? 0.42 : 0, undefined, posOfEv(e)); break // オーディン: 雷のあと(ODIN_HIT_MS)に、ふつうの消滅の音
       case 'countdown': once('countdown', 0, undefined, posOfEv(e)); break
       case 'swap': once('swap', 0, undefined, posOfEv(e)); break
