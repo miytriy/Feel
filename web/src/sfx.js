@@ -222,6 +222,19 @@ function loadBuf(name) {
   } catch { BUFS[name].failed = true }
   return null
 }
+// 録音の一部(from〜to 秒)だけを鳴らす。頭は短く立ち上げ、終わりはなだらかに音量0まで(ぷつっと切れない)
+function playBufPart(t, name, gain, from, to, fadeIn, fallback) {
+  const buf = loadBuf(name)
+  if (!buf) { fallback(t); return }
+  const end = Math.min(to, buf.duration); const len = Math.max(0.05, end - from)
+  const s = ctx.createBufferSource(); s.buffer = buf
+  const g = ctx.createGain()
+  const fd = Math.min(0.3, len * 0.4)
+  const N = 64; const curve = new Float32Array(N); for (let i = 0; i < N; i++) curve[i] = gain * (0.5 + 0.5 * Math.cos(Math.PI * (i / (N - 1))))
+  if (fadeIn > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + fadeIn) } else g.gain.setValueAtTime(gain, t)
+  g.gain.setValueCurveAtTime(curve, t + len - fd, fd)
+  s.connect(g); g.connect(master); s.start(t, from, len)
+}
 function playBuf(t, name, gain, fallback) {
   const buf = loadBuf(name)
   if (!buf) { fallback(t); return }
@@ -512,6 +525,9 @@ const SOUNDS = {
   // オーディンの消滅の演出の音(試作。全部その場で合成。OdinFx.jsx と同じ時間割(動画と同じ順): 0.3〜1.25秒 馬が走る(蹄) / 1.1〜1.4 槍が落ちる / 1.4 爆発 / 1.9〜2.4 光の柱が降りる / 2.4 着弾)。終わりは必ず音量0へ
   // 動画(運命の黄昏_オーディン)の音そのもの(動画の0.40〜3.25秒。この動画は背景の音楽が入っていない)の録音(public/sfx/odin.mp3)。馬の蹄・いななき → 槍の風切り → 爆発 → 光の柱まで。動画の「消滅」の音(3.2秒〜)は切ってあり、着弾の瞬間(2.4秒)に、ふつうの消滅の音(vanish)を重ねる。読み込めないときは、下の合成音(odinSynth)
   odin: (t) => playBuf(t, 'odin', 0.45, (u) => SOUNDS.odinSynth(u)),
+  // 2つに分けて、鳴らす場所を変える: A(0〜2.05秒: 蹄・いななき・槍が刺さる・爆発)はオーディン本体の位置、B(1.95秒〜: 光の柱(電気)が落ちる)は選ばれた相手の位置
+  odinA: (t) => playBufPart(t, 'odin', 0.45, 0, 2.05, 0, (u) => SOUNDS.odinSynth(u)),
+  odinB: (t) => playBufPart(t, 'odin', 0.45, 1.95, 2.85, 0.03, () => {}),
   // 録音が間に合わないときの代わり。動画の音の帯域ごとの音量の時間変化を写した雑音 + 蹄・風切り・爆発(odinSynth.js)。音量は、録音(0.45)と同じになるよう測って合わせてある
   odinSynth: (t) => buildOdinSynth(ctx, master, noiseBuf, t, 0.31),
   turn: (t) => { tone(t, { f: 440, dur: 0.08, vol: 0.07 }); tone(t + 0.06, { f: 660, dur: 0.1, vol: 0.06 }) },
@@ -611,11 +627,12 @@ export function sfxForEvents(grp) {
       case 'act': once('act', 0, undefined, posOfEv(e)); break
       case 'finisher': once('finisherCharge', 0, undefined, posOfUid(e.src) || posOfEv(e)); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす
       case 'destroy': e.evid ? once('evidenceBreak', 0.1, undefined, posOfEv(e)) : once('destroy', dmg.length ? 0.08 : 0, undefined, posOfEv(e)); break // 【証拠】アミュレットの破壊は、動画(12/19 222628_1)の専用の音。映像より少しおくれて衝撃が来る
-      case 'cutin': if (e.name === 'odin') { // 蹄の音は、画面の左下から右上へ駆けていく(映像の0.3〜1.25秒)。その間、音の位置も左下→右上へ動かす
+      case 'cutin': if (e.name === 'odin') { // 蹄は、画面の左下からオーディン本体へ駆けていく(0.3〜1.25秒)。音の位置も、左下 → 本体へ動かし、いななき・槍が刺さる音・爆発は本体の位置で鳴らす
         const W = window.innerWidth, H = window.innerHeight
-        once('odin', 0, undefined, { ...screenToWorld(W * 0.95, H * 0.08), from: screenToWorld(W * 0.05, H * 0.95), lead: 0.3, travel: 0.95 })
-      } break // 登場演出の始まりで、動画の録音(odin.mp3)を流す
-      case 'vanish': once('vanish', e.fx === 'odin' ? 0.42 : 0, undefined, posOfEv(e)); break // オーディン: 雷のあと(ODIN_HIT_MS)に、ふつうの消滅の音
+        const at = posOfUid(e.src) || screenToWorld(W * 0.5, H * 0.5)
+        once('odinA', 0, undefined, { ...at, from: screenToWorld(W * 0.05, H * 0.95), lead: 0.3, travel: 0.95 })
+      } break
+      case 'vanish': if (e.fx === 'odin') once('odinB', 0, undefined, posOfEv(e)); once('vanish', e.fx === 'odin' ? 0.42 : 0, undefined, posOfEv(e)); break // オーディン: 雷(録音のB)と雷のあとの消滅の音は、選ばれた相手の位置 // オーディン: 雷のあと(ODIN_HIT_MS)に、ふつうの消滅の音
       case 'countdown': once('countdown', 0, undefined, posOfEv(e)); break
       case 'swap': once('swap', 0, undefined, posOfEv(e)); break
       case 'merge': if (e.kind === 'evidence') once('evidence', 0.56); else once('merge'); break // 証拠: 古いものの消滅(vanishの音)と同時に始まり、約0.56秒で数が増える閃光(動画の1.0秒)。玉が飛ぶ演出がないので「集まる」音は鳴らさない
