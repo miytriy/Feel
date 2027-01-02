@@ -3,6 +3,7 @@
 // 見た目のデータは、UnitCard が出すカードの記述(cards3d.js)から受け取る。演出と操作は今までどおりDOM側。
 // 傾けるのは、段の板(board3d.js の rowGroups)。ここでは、板の上(足もとが原点・上が +y・手前が +z)にまっすぐ作る。
 import * as THREE from 'three'
+import { artCrop } from './artCrop.js'
 
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/'
@@ -99,10 +100,11 @@ export function createUnitFactory(envMap) {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f6ecec'; g.fillText(text, 256, 52)
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t
   }
-  function artTex(src, fx, fy, ww, wh, mat, own) {
+  function artTex(src, fx, fy, z, ww, wh, mat, own) {
     const done = (t) => {
-      const ia = t.image.width / t.image.height; const wa = ww / wh
-      if (ia > wa) { t.repeat.set(wa / ia, 1); t.offset.set((1 - wa / ia) * (fx / 100), 0) } else { t.repeat.set(1, ia / wa); t.offset.set(0, (1 - ia / wa) * (1 - fy / 100)) }
+      const iw = t.image.width, ih = t.image.height
+      const c = artCrop(iw, ih, ww, wh, fx, fy, z) // 顔へ寄せた切り取り(DOM・板の絵と同じ計算)。テクスチャは下が原点
+      t.repeat.set(c.sw / iw, c.sh / ih); t.offset.set(c.sx / iw, 1 - (c.sy + c.sh) / ih)
       t.needsUpdate = true; mat.needsUpdate = true
     }
     // 同じ絵でも切り取りの位置が違うので、テクスチャは毎回複製(画像は共有)
@@ -115,7 +117,7 @@ export function createUnitFactory(envMap) {
 
   // d: カードの記述(cards3d.js)。W×H: カードの板の大きさ(幅=1 のとき H=縦横比)。下の7.7%は、HPバーの場所(枠は、その上)
   function makeUnit(d0, W, H) {
-    const d = { art: d0.art ? d0.art.src : null, fx: d0.art ? d0.art.fx : 50, fy: d0.art ? d0.art.fy : 30, img: d0.img, evo: d0.img === 'follower_evo', name: d0.name, atk: d0.atkP, hp: d0.hpP, cir: d0.cir, spd: d0.spd, atkV: d0.atk, atkUp: d0.atkUp, hpV: d0.hp, hpTone: d0.hpColor, ratio: d0.ratio, hpColor: d0.barColor, amulet: !!d0.amulet, ban: d0.ban }
+    const d = { art: d0.art ? d0.art.src : null, fx: d0.art ? d0.art.fx : 50, fy: d0.art ? d0.art.fy : 30, z: d0.art ? (d0.art.z || 1) : 1, img: d0.img, evo: d0.img === 'follower_evo', name: d0.name, atk: d0.atkP, hp: d0.hpP, cir: d0.cir, spd: d0.spd, atkV: d0.atk, atkUp: d0.atkUp, hpV: d0.hp, hpTone: d0.hpColor, ratio: d0.ratio, hpColor: d0.barColor, amulet: !!d0.amulet, ban: d0.ban }
     const barZone = 0.077 * W // 枠の下の、HPバーの場所
     const yo = barZone, Hf = H - barZone // 枠の下端の高さと、枠の高さ
     const root = new THREE.Group(); const card = new THREE.Group(); root.add(card); card.position.x = -W / 2
@@ -142,7 +144,7 @@ export function createUnitFactory(envMap) {
         const pos = artGeo.attributes.position, uv = artGeo.attributes.uv
         for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x0) / ww, (pos.getY(i) - y0) / wh)
         const artMat = keep(new THREE.MeshStandardMaterial({ color: d.art ? 0xffffff : 0x141c26, emissive: d.art ? 0xffffff : 0x0d1218, emissiveIntensity: d.art ? 0.4 : 1, roughness: 0.85, metalness: 0 }))
-        if (d.art) artTex(d.art, d.fx, d.fy, ww, wh, artMat, own)
+        if (d.art) artTex(d.art, d.fx, d.fy, d.z, ww, wh, artMat, own)
         const art = new THREE.Mesh(artGeo, artMat); art.position.z = SLAB * 0.25; card.add(art)
         const lip = new THREE.Mesh(keep(new THREE.ShapeGeometry(artShape, 1)), keep(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })))
         lip.position.z = SLAB * 0.25 + 0.002; card.add(lip)

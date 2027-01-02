@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { cardOf } from './cards3d.js'
+import { artCrop } from './artCrop.js'
 import { createUnitFactory } from './unit3d.js'
 import { createFx3D } from './fx3d.js'
 
@@ -62,9 +63,10 @@ function drawCard(g, d) {
   const lg = layer.getContext('2d')
   lg.save(); lg.beginPath(); lg.rect(wl, wt, ww, wh); lg.clip()
   if (artE && artE.ok) {
-    const im = artE.img, s = Math.max(ww / im.width, wh / im.height)
+    const im = artE.img
     lg.fillStyle = '#10161c'; lg.fillRect(wl, wt, ww, wh)
-    lg.drawImage(im, wl + (ww - im.width * s) * (d.art.fx / 100), wt + (wh - im.height * s) * (d.art.fy / 100), im.width * s, im.height * s)
+    const c = artCrop(im.width, im.height, ww, wh, d.art.fx, d.art.fy, d.art.z || 1)
+    lg.drawImage(im, c.sx, c.sy, c.sw, c.sh, wl, wt, ww, wh)
   } else { const gr = lg.createLinearGradient(0, wt, 0, wt + wh); gr.addColorStop(0, '#1c2733'); gr.addColorStop(1, '#0d1218'); lg.fillStyle = gr; lg.fillRect(wl, wt, ww, wh) }
   lg.restore()
   if (maskE && maskE.ok) { lg.globalCompositeOperation = 'destination-in'; lg.drawImage(maskE.img, 0, 0, layer.width, layer.height); lg.globalCompositeOperation = 'source-over' }

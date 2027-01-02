@@ -1,5 +1,6 @@
 import Board3DLayer from './Board3DLayer.jsx'
 import { publishCard, removeCard, useCards3D } from './cards3d.js'
+import { BOARD_ART_ZOOM, artFocus } from './artCrop.js'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useId } from 'react'
 import { seasonOpts } from './seasonOverride.js'
 import MergeFx, { CountUpFx, HitBurstFx, AMULET_POS, MERGE_HIT_MS } from './MergeFx.jsx'
@@ -629,7 +630,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
   const hpNow = Math.ceil(unit.alive || vanishing ? hpShown : 0)
   const hpTxtColor = (hpStyle(hpShown, unit, true) || {}).color || '#fff'
   const barColor = ratio > 0.5 ? '#37d67a' : ratio > 0.25 ? '#e0b030' : '#e04545'
-  const desc3d = framedMode ? JSON.stringify({ img: FR.img, follower: !!FR.follower, amulet: !!unit.isAmulet, win: fw, cir: FR.cir, atkP: FR.atk, hpP: FR.hp, ban: FR.ban, name: unit.name, art: art ? { src: art.src, fx: art.fx, fy: art.fy } : null, atk: atkNow, hp: hpNow, spd: Math.round(unit.spd), atkUp: unit.atk > unit.base?.atk, hpColor: hpTxtColor, ratio, barColor }) : null
+  const desc3d = framedMode ? JSON.stringify({ img: FR.img, follower: !!FR.follower, amulet: !!unit.isAmulet, win: fw, cir: FR.cir, atkP: FR.atk, hpP: FR.hp, ban: FR.ban, name: unit.name, art: art ? { src: art.src, fx: art.fx, fy: art.fy, z: unit.isAmulet ? 1 : BOARD_ART_ZOOM } : null, atk: atkNow, hp: hpNow, spd: Math.round(unit.spd), atkUp: unit.atk > unit.base?.atk, hpColor: hpTxtColor, ratio, barColor }) : null
   useLayoutEffect(() => { if (desc3d) publishCard(unit.uid, desc3d); else removeCard(unit.uid) }, [desc3d, unit.uid])
   useLayoutEffect(() => () => removeCard(unit.uid), [unit.uid])
   // カウントダウンの数字は、演出の途中(球と光が最も強いころ)で新しい数に切り替わる(動画のとおり)。それまでは、進む前の数を見せる
@@ -966,7 +967,7 @@ export function UnitCard({ unit, active, selected, checked = false, selectable, 
       {framedMode && (
         <div aria-hidden="false" data-testid="unit-framed" style={{ position: 'absolute', inset: FR.follower ? '0 0 7.7cqw 0' : '0 7.75cqw 7.7cqw 7.75cqw', pointerEvents: 'none', ...(cards3d ? { opacity: 0 } : {}), ...(vanishing ? { animation: `feel-d-fade2 0.03s ease-in ${vDelay}s forwards` } : {}) }}>
           <div style={{ position: 'absolute', inset: 0, ...(FR.follower ? { WebkitMaskImage: `url(${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}_mask.webp)`, maskImage: `url(${import.meta.env.BASE_URL || '/'}art/frame_${FR.img}_mask.webp)`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' } : null) }}> {/* フォロワー: 絵は、枠の窓の形(上が丸いアーチ)でくり抜く */}
-          <div style={{ position: 'absolute', left: FR.win[0], top: FR.win[1], width: FR.win[2], height: FR.win[3], overflow: 'hidden', background: art ? `#10161c url(${art.src}) ${art.fx}% ${art.fy}% / cover no-repeat` : 'linear-gradient(180deg, #1c2733, #0d1218)' }}>
+          <div style={{ position: 'absolute', left: FR.win[0], top: FR.win[1], width: FR.win[2], height: FR.win[3], overflow: 'hidden', background: art ? '#10161c' : 'linear-gradient(180deg, #1c2733, #0d1218)' }}>{art && (() => { const k = artFocus(art.fx, art.fy, unit.isAmulet ? 1 : BOARD_ART_ZOOM); return <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `url(${art.src}) ${art.fx}% ${art.fy}% / cover no-repeat`, transformOrigin: `${k.cx}% ${k.cy}%`, transform: k.z > 1 ? `translate(${50 - k.cx}%, ${50 - k.cy}%) scale(${k.z})` : undefined }} /> })()}
             {!unit.isAmulet && !FR.follower && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: big ? 5 : 4, background: '#1b3a43' }}>
               <div style={{ width: '100%', height: '100%', background: hpColor, transformOrigin: '0 50%', transform: `scaleX(${ratio})`, transition: 'transform 0.3s' }} />
               <LossBlink unit={unit} loss={loss} />
