@@ -525,7 +525,8 @@ const SOUNDS = {
 // 遠い音は、音量が下がり(距離の減衰)、高い音がなまる(空気の吸収)。響き(部屋の残響)は、位置を付けず、部屋全体から。
 function makeSpatial(pos, t) {
   const input = ctx.createGain(); input.gain.value = 1.35 // HRTF と距離で下がる分の補正(位置を付けない音と同じくらいの大きさに)
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5 // 空気の吸収は、ごく軽く(強いと籠って聞こえる)
+  const hs = ctx.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 3500; hs.gain.value = 5 // HRTFで削れる高音を戻す
   const pn = ctx.createPanner()
   pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = 1.6; pn.maxDistance = 30; pn.rolloffFactor = 0.55
   pn.coneInnerAngle = 360
@@ -533,13 +534,13 @@ function makeSpatial(pos, t) {
   const setP = (p, at) => { pn.positionX.setValueAtTime(p.x, at); pn.positionY.setValueAtTime(p.y, at); pn.positionZ.setValueAtTime(p.z, at) }
   const p0 = pos.from || pos
   setP(p0, t)
-  lp.frequency.setValueAtTime(Math.max(5500, 19000 - dist(p0) * 1500), t)
+  lp.frequency.setValueAtTime(Math.max(14000, 21000 - dist(p0) * 800), t)
   if (pos.from) {
     const t1 = t + (pos.travel || 0.25)
     pn.positionX.linearRampToValueAtTime(pos.x, t1); pn.positionY.linearRampToValueAtTime(pos.y, t1); pn.positionZ.linearRampToValueAtTime(pos.z, t1)
-    lp.frequency.linearRampToValueAtTime(Math.max(5500, 19000 - dist(pos) * 1500), t1)
+    lp.frequency.linearRampToValueAtTime(Math.max(14000, 21000 - dist(pos) * 800), t1)
   }
-  input.connect(lp); lp.connect(pn); pn.connect(realMaster)
+  input.connect(hs); hs.connect(lp); lp.connect(pn); pn.connect(realMaster)
   return input
 }
 // 画面の中の位置(px)を、聞き手からの位置(m)にする。画面の上(相手側)ほど奥、左右は画面のとおり
