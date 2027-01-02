@@ -143,6 +143,7 @@
   { "id": "nemesis_05", "name": "レゾリューション・ミリアム", "class": "ネメシス", "rarity": "gold", "rotation": "1" },
   { "id": "nemesis_06", "name": "新たなる少女・エース", "class": "ネメシス", "rarity": "legend", "rotation": "1" },
   { "id": "nemesis_07", "name": "ストラグルリーダー・ルキナ", "class": "ネメシス", "rarity": "silver", "rotation": "1" },
+  { "id": "nemesis_11_01", "name": "驚愕の召喚士・ヌビア", "class": "ネメシス", "rarity": "legend", "rotation": "11" },
   { "id": "nemesis_2_01", "name": "シンフォニアハート・ツヴァイ", "class": "ネメシス", "rarity": "legend", "rotation": "2" },
   { "id": "nemesis_2_02", "name": "マインドアーツ・カルラ", "class": "ネメシス", "rarity": "legend", "rotation": "2" },
   { "id": "nemesis_3_01", "name": "奏絶の顕現・リーシェナ", "class": "ネメシス", "rarity": "legend", "rotation": "3" },
