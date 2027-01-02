@@ -33,6 +33,8 @@ export const CHAR_ART = {
   royal_amulet_02: { src: `${base}art/royal_amulet_02.webp`, fx: 50, fy: 52 }, // 神域の物証(アミュレット)
   nemesis_08: { src: `${base}art/nemesis_08.webp`, fx: 53, fy: 41 }, // プロシードハート・オーキス
   nemesis_token_04: { src: `${base}art/nemesis_token_04.webp`, fx: 46, fy: 30 }, // ロイド
+  nemesis_2_01: { src: `${base}art/nemesis_2_01.webp`, fx: 50, fy: 25 }, // シンフォニアハート・ツヴァイ
+  nemesis_token_03: { src: `${base}art/nemesis_token_03.webp`, fx: 22, fy: 37 }, // ヴィクトリア(仮面の顔)
   nemesis_12_01: { src: `${base}art/nemesis_12_01.webp`, fx: 50, fy: 33 }, // ウィンターハート・オーキス&ツヴァイ
   royal_token_01: { src: `${base}art/royal_token_01.webp`, fx: 50, fy: 29 }, // ナイト
   royal_token_02: { src: `${base}art/royal_token_02.webp`, fx: 55, fy: 23 }, // スティールナイト
