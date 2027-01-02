@@ -35,6 +35,11 @@ export const CHAR_ART = {
   nemesis_token_04: { src: `${base}art/nemesis_token_04.webp`, fx: 46, fy: 30 }, // ロイド
   nemesis_2_01: { src: `${base}art/nemesis_2_01.webp`, fx: 50, fy: 25 }, // シンフォニアハート・ツヴァイ
   nemesis_token_03: { src: `${base}art/nemesis_token_03.webp`, fx: 22, fy: 37 }, // ヴィクトリア(仮面の顔)
+  nemesis_3_01: { src: `${base}art/nemesis_3_01.webp`, fx: 46, fy: 26 }, // 奏絶の顕現・リーシェナ
+  nemesis_3_02: { src: `${base}art/nemesis_3_02.webp`, fx: 51, fy: 31 }, // 破壊の継承者・アクシア
+  nemesis_amulet_03: { src: `${base}art/nemesis_amulet_03.webp`, fx: 46, fy: 47 }, // 新約・白の章(アミュレット)
+  nemesis_amulet_02: { src: `${base}art/nemesis_amulet_02.webp`, fx: 55, fy: 62 }, // 新約・黒の章(アミュレット)
+  nemesis_spell_06: { src: `${base}art/nemesis_spell_06.webp`, fx: 50, fy: 25 }, // 奏絶の独唱(スペル)
   nemesis_12_01: { src: `${base}art/nemesis_12_01.webp`, fx: 50, fy: 33 }, // ウィンターハート・オーキス&ツヴァイ
   royal_token_01: { src: `${base}art/royal_token_01.webp`, fx: 50, fy: 29 }, // ナイト
   royal_token_02: { src: `${base}art/royal_token_02.webp`, fx: 55, fy: 23 }, // スティールナイト
