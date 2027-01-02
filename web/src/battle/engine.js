@@ -64,6 +64,7 @@ export const KEYWORDS = {
   guard: { label: '守護', desc: '相手の場のフォロワーは守護を持つフォロワー以外を攻撃できない' },
   stealth: { label: '潜伏', desc: '相手の能力で選ばれず、相手のフォロワーから攻撃されない。攻撃するか能力によってダメージを与えたとき、潜伏を失う' },
   aura: { label: 'オーラ', desc: '相手の能力で選ばれない' },
+  abilityLure: { label: '能力の的', desc: '【常時】相手は能力でこれしか選べない' }, // 相手の単体指定の能力(選ぶ・ランダム1体)は、これがいれば、これしか選べない(複数いれば、そのなかから)
   intimidate: { label: '威圧', desc: '相手のフォロワーから攻撃されない' },
   rush: { label: '突進', desc: '場に出たターンでも召喚物を攻撃できる' },
   dash: { label: '疾走', desc: EXPERIMENTAL.dashNoAv ? '場に出たターンでもフォロワーを攻撃できる' : '場に出たターンでもフォロワーを攻撃できる。ラウンド開始時に行動順100%アップ' },
@@ -451,6 +452,8 @@ const enemiesSummonsOf = (state, u) => state.units.filter((x) => x.alive && x.fi
 const superGuard = (state, u) => !!u.superEvolved && !!state && state.active != null && getUnit(state, state.active)?.team === u.team
 const abilityProof = (u, state) => hasKw(u, 'earthSign') || hasKw(u, 'noAbilityDestroy') || superGuard(state, u)
 const untargetable = (u) => hasKw(u, 'earthSign') || hasKw(u, 'evidence') // 土の印・証拠は、相手の能力で選ばれない
+// 相手の単体指定の能力の候補: 【能力の的】を持つものがいれば、それだけ(複数なら、そのなかから選べる)
+const lureFilter = (list) => { const l = list.filter((u) => hasKw(u, 'abilityLure')); return l.length ? l : list }
 const abilityTargetable = (u) => u.alive && !u.stealth && !hasKw(u, 'aura')
 // 単体を選ぶ能力の候補: 相手の場のキャラ + 相手のアミュレット(アミュレットは、単体指定の能力で消滅させられる)
 const enemyOneList = (state, u) => [
@@ -1036,13 +1039,13 @@ function resolveTargets(state, source, key, ctx) {
         return [[...pool].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]].filter(Boolean)
       }
       case 'chosenRandom':
-        return chosenId ? [getUnit(state, chosenId)].filter((u) => u?.alive) : randomOf(pool)
+        return chosenId ? [getUnit(state, chosenId)].filter((u) => u?.alive) : randomOf(T.side === 'enemy' ? lureFilter(pool) : pool)
       case 'chosen': {
         if (chosenId) { // 選ぶ段階で候補が決まっている。召喚物・アミュレットも選べるので、広い範囲から探す
           const wide = T.scope === 'auto' ? poolOf(state, source, T.side, 'unit', eff) : pool
           return wide.filter((u) => u.alive && (u.uid === chosenId && u.uid !== source.uid || (!T.other && u.uid === chosenId))) // wide は生存しているものだけだが、念のため
         }
-        return pool.slice(0, 1) // 選ばれなかった(CPUの読み・テストなど)ときは先頭の1体
+        return (T.side === 'enemy' ? lureFilter(pool) : pool).slice(0, 1) // 選ばれなかった(CPUの読み・テストなど)ときは先頭の1体
       }
     }
   }
@@ -1328,6 +1331,7 @@ function candidatesOf(state, source, e, ctx = {}) {
     if (T.pool && !T.cand) list = poolOf(state, source, T.side, T.pool, e)
     if (T.other) list = list.filter((u) => u.uid !== source.uid)
     if (T.exclude && ctx.chosenMap?.[T.exclude]) list = list.filter((u) => u.uid !== ctx.chosenMap[T.exclude])
+    if (T.side === 'enemy') list = lureFilter(list)
   } else list = resolveTargets(state, source, key, { followers: e.followers, units: e.units })
   const f = filterOf(e, EFFECT_FILTER_KEYS)
   return hasFilter(f) ? list.filter((u) => matchUnit(u, f)) : list
@@ -3136,6 +3140,7 @@ export { fire as fireTrigger } // テスト用: きっかけ(trigger)を直接�
 export const beginTurnForTest = (state, unit, opts = {}) => beginTurn(state, unit, opts) // テスト用: 指定のユニットのターン開始の処理を直接呼ぶ
 export const endTurnForTest = (state, actor) => endTurn(state, actor) // テスト用: 指定のユニットのターン終了の処理を直接呼ぶ
 export const noteEnteredForTest = (state, u) => noteEntered(state, u) // テスト用
+export const _candidatesForTest = (state, source, e) => candidatesOf(state, source, e, {}) // テスト用: 能力の対象の候補
 export const summonForTest = (state, source, def, opts = {}) => summon(state, source, def, opts) // テスト用: ユニットを召喚する(召喚回数・【支援】の確認)
 export const makeUnitForTest = (def, team, idx, field, uid) => makeUnit(def, team, idx, field, uid) // テスト用
 export const checkWinnerForTest = (state) => checkWinner(state) // テスト用
