@@ -8,8 +8,10 @@ import { SUMMON_ENV } from './sfxdata.js'
 
 let ctx = null
 let master = null
+let realMaster = null // 本当の出口(立体音響の間は、master が、その音の専用の経路に差し替わる)
+let spatialActive = false
 let noiseBuf = null
-let cfg = { at: 0, on: true, vol: 0.6 }
+let cfg = { at: 0, on: true, vol: 0.6, spatial: true }
 let out = null // 部品のつなぎ先。ふつうは master。リバーブをかけたい音だけ、鳴らす間だけ差し替える
 let reverbIn = null
 let pinkBuf = null
@@ -40,7 +42,7 @@ export function refreshSfxConfig() { cfg = { ...cfg, at: 0 } }
 function config() {
   const now = Date.now()
   if (now - cfg.at > 800) {
-    try { const s = loadSettings(); cfg = { at: now, on: s.sound !== false, vol: typeof s.volume === 'number' ? s.volume : 0.6 } } catch { cfg = { ...cfg, at: now } }
+    try { const s = loadSettings(); cfg = { at: now, on: s.sound !== false, vol: typeof s.volume === 'number' ? s.volume : 0.6, spatial: s.spatial !== false } } catch { cfg = { ...cfg, at: now } }
   }
   return cfg
 }
@@ -72,7 +74,7 @@ function ensure() {
     if (!AC) return null
     try {
       ctx = new AC({ latencyHint: 'interactive' })
-      master = ctx.createGain()
+      master = ctx.createGain(); realMaster = master
       const comp = ctx.createDynamicsCompressor() // 重なっても音割れしないように
       master.connect(comp); comp.connect(ctx.destination)
       roomSetup(master, comp)
@@ -152,12 +154,13 @@ function reverbBus() {
   const wet = ctx.createGain(); wet.gain.value = 0.55
   const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220 // 低い音まで響かせない
   reverbIn = ctx.createGain()
-  reverbIn.connect(hp); hp.connect(cv); cv.connect(wet); wet.connect(master)
+  reverbIn.connect(hp); hp.connect(cv); cv.connect(wet); wet.connect(realMaster) // 響きは、立体にせず、部屋全体から(本当の出口へ)
   return reverbIn
 }
 // 左右に広げる(サラウンド風)。中・高域を左右で時間差(約9ms/17ms)と逆位相気味にずらし、頭の外側から包まれるように聞こえさせる。低域は中央のまま
 // ※本物の5.1chではなく、スピーカー/イヤホンの2chでの擬似的な広がり。スマホ内蔵スピーカーでは差が小さい
 function wide(src, amount = 1) {
+  if (spatialActive) return // 立体音響のときは、位置で左右に振るので、擬似的な広がりは足さない
   const m = ctx.createChannelMerger(2)
   const dl = ctx.createDelay(0.05), dr = ctx.createDelay(0.05)
   dl.delayTime.value = 0.009; dr.delayTime.value = 0.017
@@ -201,7 +204,7 @@ function reverb() {
   const len = Math.round(ctx.sampleRate * 1.3), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0)
   for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / ctx.sampleRate * 3.6)
   reverbNode = ctx.createConvolver(); reverbNode.buffer = buf
-  const wet = ctx.createGain(); wet.gain.value = 0.45; reverbNode.connect(wet); wet.connect(master)
+  const wet = ctx.createGain(); wet.gain.value = 0.45; reverbNode.connect(wet); wet.connect(realMaster)
   return reverbNode
 }
 const arp = (t, notes, gap, o) => notes.forEach((f, i) => tone(t + i * gap, { f, ...o }))
@@ -516,11 +519,46 @@ const SOUNDS = {
   lose: (t) => arp(t, [392, 349, 311, 262], 0.2, { dur: 0.6, vol: 0.16, type: 'triangle' }),
 }
 
-export function sfx(name, delay = 0, arg) {
+// ---- 立体音響(HRTF) ----
+// 位置 pos = { x, y, z, from?: {x,y,z}, travel?: 秒 } は、聞き手(盤面の手前の中央、画面の奥=盤面の向こうを向いている)からのメートル。x: 右が+、z: 奥が-。
+// from があれば、音は from から pos へ travel 秒かけて動く(攻撃の風切りなど)。HRTF(頭の形による聞こえ方の違い)で、ヘッドホンなら、音の方向・高さ・奥行きが分かる。
+// 遠い音は、音量が下がり(距離の減衰)、高い音がなまる(空気の吸収)。響き(部屋の残響)は、位置を付けず、部屋全体から。
+function makeSpatial(pos, t) {
+  const input = ctx.createGain(); input.gain.value = 1.35 // HRTF と距離で下がる分の補正(位置を付けない音と同じくらいの大きさに)
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5
+  const pn = ctx.createPanner()
+  pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = 1.6; pn.maxDistance = 30; pn.rolloffFactor = 0.55
+  pn.coneInnerAngle = 360
+  const dist = (p) => Math.hypot(p.x, p.y, p.z)
+  const setP = (p, at) => { pn.positionX.setValueAtTime(p.x, at); pn.positionY.setValueAtTime(p.y, at); pn.positionZ.setValueAtTime(p.z, at) }
+  const p0 = pos.from || pos
+  setP(p0, t)
+  lp.frequency.setValueAtTime(Math.max(5500, 19000 - dist(p0) * 1500), t)
+  if (pos.from) {
+    const t1 = t + (pos.travel || 0.25)
+    pn.positionX.linearRampToValueAtTime(pos.x, t1); pn.positionY.linearRampToValueAtTime(pos.y, t1); pn.positionZ.linearRampToValueAtTime(pos.z, t1)
+    lp.frequency.linearRampToValueAtTime(Math.max(5500, 19000 - dist(pos) * 1500), t1)
+  }
+  input.connect(lp); lp.connect(pn); pn.connect(realMaster)
+  return input
+}
+// 画面の中の位置(px)を、聞き手からの位置(m)にする。画面の上(相手側)ほど奥、左右は画面のとおり
+export function screenToWorld(cx, cy, W = window.innerWidth, H = window.innerHeight) {
+  const nx = Math.max(-1, Math.min(1, (cx / W - 0.5) * 2)), ny = Math.max(0, Math.min(1, cy / H))
+  return { x: nx * 3.4, y: 0.2, z: -(1 + (1 - ny) * 4.2) }
+}
+export function sfx(name, delay = 0, arg, pos) {
   const c = config()
   if (!c.on || c.vol <= 0) return
   const fn = SOUNDS[name]; if (!fn || !ensure()) return
-  try { master.gain.value = c.vol; fn(ctx.currentTime + 0.005 + delay, arg) } catch { /* 音が出せなくても、ゲームは続ける */ }
+  try {
+    realMaster.gain.value = c.vol
+    const t = ctx.currentTime + 0.005 + delay
+    if (pos && c.spatial && typeof ctx.createPanner === 'function') {
+      const saved = master
+      try { master = makeSpatial(pos, t); spatialActive = true; fn(t, arg) } finally { master = saved; spatialActive = false }
+    } else fn(t, arg)
+  } catch { /* 音が出せなくても、ゲームは続ける */ }
 }
 
 // 再生の1つのまとまり(同時に流れる出来事)に合う音を鳴らす。同じ音は1回にまとめ、攻撃が複数なら少しずらして重ねる(最大4つ)
@@ -528,37 +566,51 @@ export function sfx(name, delay = 0, arg) {
 export const HEAVY_DAMAGE = 500
 export const isHeavyMagic = (e) => e.type === 'damage' && !e.noNum && e.means !== '必殺' && e.dmgType === 'magic' && e.amount >= HEAVY_DAMAGE
 export const isHeavyHit = (e) => e.type === 'damage' && !e.noNum && e.means !== '必殺' && e.dmgType !== 'finisher' && (e.dmgType || 'physical') === 'physical' && e.amount >= HEAVY_DAMAGE
+// 出来事の音を、画面の位置に置く(立体音響)。ユニットの中心、なければチーム側(A=手前・B=奥)
+const posOfUid = (uid) => {
+  if (!uid || typeof document === 'undefined') return undefined
+  try {
+    const el = document.querySelector(`[data-uid="${uid}"], [data-crest="${uid}"]`)
+    if (!el) return undefined
+    const r = el.getBoundingClientRect()
+    if (!(r.width > 0)) return undefined
+    return screenToWorld(r.left + r.width / 2, r.top + r.height / 2)
+  } catch { return undefined }
+}
+const posOfTeam = (team) => (typeof window === 'undefined' ? undefined : screenToWorld(window.innerWidth / 2, window.innerHeight * (team === 'A' ? 0.82 : 0.18)))
+const posOfEv = (e) => posOfUid(e.target) || posOfUid(e.uid) || posOfUid(e.owner) || (e.team ? posOfTeam(e.team) : undefined)
 export function sfxForEvents(grp) {
   if (!grp || !grp.length) return
   const dmg = grp.filter((e) => e.type === 'damage' && (!e.noNum || e.means !== '必殺')) // 必殺で破壊される相手へのスキルのダメージ(数字は出さない)も、ふつうの攻撃音は鳴らす。必殺ぶんの音は、必殺の前半の出来事で鳴る
   const seen = new Set()
-  const once = (k, d = 0, a) => { if (!seen.has(k)) { seen.add(k); sfx(k, d, a) } }
+  const once = (k, d = 0, a, pos) => { if (!seen.has(k)) { seen.add(k); sfx(k, d, a, pos) } }
   dmg.slice(0, 4).forEach((e, i) => {
     const d = i * 0.05; const p = 1 - i * 0.12
-    if (e.means === '必殺' || e.dmgType === 'finisher') { sfx('hitFinisher', d); return }
-    sfx(e.dmgType === 'magic' ? (isHeavyMagic(e) ? 'hitMagicHeavy' : 'hitMagic') : e.dmgType === 'true' ? 'hitTrue' : isHeavyHit(e) ? 'hitHeavy' : 'hit', d, p)
-    if (e.crit && i === 0) sfx('crit', d + 0.02)
+    const hp = posOfUid(e.target)
+    if (e.means === '必殺' || e.dmgType === 'finisher') { sfx('hitFinisher', d, undefined, hp); return }
+    sfx(e.dmgType === 'magic' ? (isHeavyMagic(e) ? 'hitMagicHeavy' : 'hitMagic') : e.dmgType === 'true' ? 'hitTrue' : isHeavyHit(e) ? 'hitHeavy' : 'hit', d, p, hp)
+    if (e.crit && i === 0) sfx('crit', d + 0.02, undefined, hp)
   })
   for (const e of grp) {
     switch (e.type) {
-      case 'attack': once('swing'); break
-      case 'block': once('block'); break
-      case 'heal': once('heal'); break
-      case 'buff': once(/-\d/.test(e.text || '') ? 'debuff' : 'buff'); break
-      case 'keyword': once('keyword'); break
-      case 'summon': once(e.amulet ? 'summonAmulet' : 'summon'); break
-      case 'evolve': once('evolveFull'); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
+      case 'attack': { const f = posOfUid(e.src), t = posOfUid(e.target); once('swing', 0, undefined, t ? (f ? { ...t, from: f, travel: 0.28 } : t) : undefined); break }
+      case 'block': once('block', 0, undefined, posOfEv(e)); break
+      case 'heal': once('heal', 0, undefined, posOfEv(e)); break
+      case 'buff': once(/-\d/.test(e.text || '') ? 'debuff' : 'buff', 0, undefined, posOfEv(e)); break
+      case 'keyword': once('keyword', 0, undefined, posOfEv(e)); break
+      case 'summon': once(e.amulet ? 'summonAmulet' : 'summon', 0, undefined, posOfEv(e)); break
+      case 'evolve': once('evolveFull', 0, undefined, posOfEv(e)); break // 参考動画では、進化の音(しゅわあーん)は閃光の約0.7秒あと(鎖のころ)から鳴る
       case 'evolveReady': once('evolveReady'); break
-      case 'mpMax': once('mpMaxUp'); break
-      case 'crest': once('crestSet'); break
+      case 'mpMax': once('mpMaxUp', 0, undefined, posOfEv(e)); break
+      case 'crest': once('crestSet', 0, undefined, posOfEv(e)); break
       case 'evidence': once('evidence', 0, e.amount); break
-      case 'act': once('act'); break
-      case 'finisher': once('finisherCharge'); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす
-      case 'destroy': e.evid ? once('evidenceBreak', 0.1) : once('destroy', dmg.length ? 0.08 : 0); break // 【証拠】アミュレットの破壊は、動画(12/19 222628_1)の専用の音。映像より少しおくれて衝撃が来る
+      case 'act': once('act', 0, undefined, posOfEv(e)); break
+      case 'finisher': once('finisherCharge', 0, undefined, posOfUid(e.src) || posOfEv(e)); break // 必殺の前半(球と鎌)。音は、ここで録音を丸ごと鳴らす
+      case 'destroy': e.evid ? once('evidenceBreak', 0.1, undefined, posOfEv(e)) : once('destroy', dmg.length ? 0.08 : 0, undefined, posOfEv(e)); break // 【証拠】アミュレットの破壊は、動画(12/19 222628_1)の専用の音。映像より少しおくれて衝撃が来る
       case 'cutin': if (e.name === 'odin') once('odin'); break // 登場演出の始まりで、動画の録音(odin.mp3)を流す
-      case 'vanish': once('vanish', e.fx === 'odin' ? 0.42 : 0); break // オーディン: 雷のあと(ODIN_HIT_MS)に、ふつうの消滅の音
-      case 'countdown': once('countdown'); break
-      case 'swap': once('swap'); break
+      case 'vanish': once('vanish', e.fx === 'odin' ? 0.42 : 0, undefined, posOfEv(e)); break // オーディン: 雷のあと(ODIN_HIT_MS)に、ふつうの消滅の音
+      case 'countdown': once('countdown', 0, undefined, posOfEv(e)); break
+      case 'swap': once('swap', 0, undefined, posOfEv(e)); break
       case 'merge': if (e.kind === 'evidence') once('evidence', 0.56); else once('merge'); break // 証拠: 古いものの消滅(vanishの音)と同時に始まり、約0.56秒で数が増える閃光(動画の1.0秒)。玉が飛ぶ演出がないので「集まる」音は鳴らさない
       case 'ability': if (e.kind === 'スペル') once('spell'); else if (e.flag) once('flagGlow', 0.2); else once('ability'); break // 緑旗が光るとき(flag)は、旗の光の音
       case 'turn': once('turn'); break

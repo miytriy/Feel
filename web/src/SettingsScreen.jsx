@@ -166,8 +166,10 @@ export default function SettingsScreen({ user, settings, onChange, onLogin, onLo
         { type: 'check', label: '音量', checked: settings.sound !== false, onToggle: (on) => { onChange({ ...settings, sound: on }); refreshSfxConfig(); bgmRefresh(); if (on) setTimeout(() => sfx('hit'), 250) } },
         { type: 'slider', label: 'BGM(0〜100)', value: settings.bgmVolume ?? 0.5, disabled: settings.sound === false, onSet: (v) => { onChange({ ...settings, bgmVolume: v }); bgmRefresh() } },
         { type: 'slider', label: 'SE(効果音)', value: settings.volume ?? 0.6, disabled: settings.sound === false, onSet: (v) => { onChange({ ...settings, volume: v }); refreshSfxConfig() }, onDone: () => sfx('hit') },
+        // 立体音響: ヘッドホンで、音が盤面のユニットの位置(左右・手前奥・距離)から聞こえる。攻撃は、攻撃した側から相手へ音が動く
+        { type: 'check', label: '立体音響(ヘッドホン推奨)', checked: settings.spatial !== false, onToggle: (on) => { onChange({ ...settings, spatial: on }); refreshSfxConfig(); setTimeout(() => sfx('hit', 0, 1, { x: -3, y: 0.2, z: -3.5 }), 250) } },
       ],
-      note: 'チェックを外すと、すべての音が消えます。もう一度つけると、BGMとSEの大きさは外す前のままです。BGMは、対戦の中で流れます。この端末のブラウザに保存されます。',
+      note: 'チェックを外すと、すべての音が消えます。もう一度つけると、BGMとSEの大きさは外す前のままです。BGMは、対戦の中で流れます。「立体音響」は、ヘッドホンやイヤホンで、音が盤面のユニットの位置から聞こえます(スピーカーでは効果が小さいです)。この端末のブラウザに保存されます。',
     },
     {
       key: 'account', label: 'アカウント', Icon: IconAgents, head: 'アカウント',
