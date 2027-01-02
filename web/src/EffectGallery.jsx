@@ -85,7 +85,7 @@ function Demo({ title, note, ms, make, tick }) {
   )
 }
 
-const SOUNDS_TEST = [['odin', 'オーディン(録音まるごと)'], ['odinA', 'オーディン A: 登場(本体の位置で鳴らす)'], ['odinB', 'オーディン B: 雷(相手の位置で鳴らす)'], ['summon', '召喚 A(いま)'], ['summonB', '召喚 B つながる'], ['summonC', '召喚 C 登場感・余韻'], ['summonD', '召喚 D 低い太鼓'], ['summonAmulet', 'アミュレット召喚'], ['merge', 'アミュレットが集まる'], ['evidence', '証拠 増加'], ['flagGlow', '緑旗が光る'], ['evolve', '進化'], ['spell', 'スペル'], ['hit', '物理'], ['hitMagic', '魔法'], ['heal', '回復'], ['destroy', '破壊']]
+const SOUNDS_TEST = [['odin', 'オーディン(録音まるごと)'], ['odinA', 'オーディン A: 蹄(左下→右上)'], ['odinA2', 'オーディン A2: いななき・槍・爆発(本体の位置)'], ['odinB', 'オーディン B: 雷(相手の位置で鳴らす)'], ['summon', '召喚 A(いま)'], ['summonB', '召喚 B つながる'], ['summonC', '召喚 C 登場感・余韻'], ['summonD', '召喚 D 低い太鼓'], ['summonAmulet', 'アミュレット召喚'], ['merge', 'アミュレットが集まる'], ['evidence', '証拠 増加'], ['flagGlow', '緑旗が光る'], ['evolve', '進化'], ['spell', 'スペル'], ['hit', '物理'], ['hitMagic', '魔法'], ['heal', '回復'], ['destroy', '破壊']]
 
 export default function EffectGallery() {
   const [tick, setTick] = useState(0)
