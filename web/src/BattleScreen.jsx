@@ -2905,7 +2905,7 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
   const shown = (u) => u.field === 'summon' && (u.alive || dyingUids.has(u.uid))
   const enemySummons = view.units.filter((u) => u.team !== ME && shown(u))
   const playerSummons = view.units.filter((u) => u.team === ME && shown(u))
-  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: `var(--ph, ${desktop ? 114 : 106}px)`, minHeight: `var(--phm, ${desktop ? 114 : 0}px)`, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }}>召喚物なし</div>) // 召喚物がいなくても場所は空けておく(画面が動かないように)
+  const summonCards = (list) => (list.length ? list.map(card) : <div aria-hidden="true" style={{ gridColumn: '1 / -1', height: `var(--ph, ${desktop ? 114 : 106}px)`, minHeight: `var(--phm, ${desktop ? 114 : 0}px)`, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 8, border: `1px dashed ${C.line}`, color: C.mute, fontSize: 11, opacity: 0.6 }} />) // 召喚物がいなくても場所は空けておく(画面が動かないように)
   const resultText = state.winner === ME ? '勝利!' : state.winner === 'A' || state.winner === 'B' ? '敗北…' : '引き分け'
   const inspected = inspect && inspect !== selected ? getUnit(state, inspect) : null // 選択中の相手は、操作パネルに詳しく出すので、ここでは重ねて出さない
   const modeTrait = mode ? actor.traits.find((t) => t.id === mode) : null
@@ -3379,9 +3379,9 @@ export default function BattleScreen({ format = 'rotation', settingsView = null,
       <div style={{ flex: 'none', overflowX: 'clip' }}>{/* 端のユニットの演出が、画面の横幅をはみ出して、スマホで盤面がずれる(ページが広がる)のを防ぐ。縦は、はみ出してよい */}
         <div ref={boardRef} className="fit-board">
       <Row extra={<><TeamStatus state={view} team={OPP()} inline flagFx={flagFx} onPick={pickCrest} /><SupportCard state={view} team={OPP()} /></>} title="相手" color={C.enemy} align={alignOpp} n={enemies.length}>{enemies.map(card)}</Row>
-      <Row tight title="相手の召喚物" color={C.enemy} align={alignOpp} n={enemySummons.length}>{summonCards(enemySummons)}</Row>
+      <Row tight title="相手の召喚場" color={C.enemy} align={alignOpp} n={enemySummons.length}>{summonCards(enemySummons)}</Row>
 
-      <Row tight title="自分の召喚物" color={C.player} align={alignMe} n={playerSummons.length}>{summonCards(playerSummons)}</Row>
+      <Row tight title="自分の召喚場" color={C.player} align={alignMe} n={playerSummons.length}>{summonCards(playerSummons)}</Row>
       <Row extra={<><TeamStatus state={view} team={ME} inline flagFx={flagFx} onPick={pickCrest} /><ExtraMpButton state={view} team={ME} onExtra={playerTurn && !view.pending ? () => act({ type: legal.some((a) => a.type === 'cancelExtraMp') ? 'cancelExtraMp' : 'extraMp' }) : null} canExtra={legal.some((a) => a.type === 'extraMp' || a.type === 'cancelExtraMp')} canceling={legal.some((a) => a.type === 'cancelExtraMp')} /><SupportCard state={view} team={ME} onPick={pickCrest} inspected={inspect === `support:${ME}`} /></>} title="自分" color={C.player} align={alignMe} n={players.length}>{players.map(card)}</Row>
       {spellsBlock && <div aria-hidden="false" style={{ height: SPELL_PEEK + 8 }} />}{/* 画面の下に固定する札のぶんの余白 */}
       {artifactBlock && <div style={{ marginTop: 8 }}>{artifactBlock}</div>}

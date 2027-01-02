@@ -203,7 +203,7 @@ if (typeof document !== 'undefined' && !document.getElementById('feel-base-style
     @keyframes feel-earth-spin { to { transform: rotate(360deg); } }
     @keyframes feel-earth-idle { 0%, 100% { opacity: 0.85; transform: translate(-50%, -50%) scale(0.985); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.015); } }
     @keyframes feel-d-fade { 0% { opacity: 0.35; } 100% { opacity: 0; } }
-    [data-row-grid].feel-row-shift > * { translate: calc(var(--shift) * (100% + var(--rgap))) 0; }
+    [data-row-grid].feel-row-shift > * { position: relative; left: calc(var(--shift) * (100% + var(--rgap))); } /* 揃え: translate は召喚物のスライド(useSummonSlide)が使うので、left で寄せる(offsetLeft にも入る) */
 @keyframes feel-d-fadem { 0% { opacity: 0.35; scale: 1.04 1.14; } 100% { opacity: 0; scale: 1 1; } }
     @keyframes feel-d-glow { 0% { opacity: 0; } 100% { opacity: 0.45; } }
     @keyframes feel-int-f16 { 0%, 6.2% { opacity: 1; } 6.3%, 100% { opacity: 0; } }
